@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postfly — open source webhook gateway (design reference)</title>
+<!--
+  DESIGN REFERENCE for postfly.org — the source of truth for layout, copy, colors, type and the hero animation.
+  Open this file in a browser. Implement it in apps/www as described in IMPLEMENTATION_PLAN.md, Phase 10.
+  Placeholders: <owner> = the maintainer's GitHub username; "#docs", "#github" etc. = real links.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAFAF9;color:#1C1917;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#C2410C}a:not(.btn):hover{color:#9A3412}
+.wrap{max-width:1200px;margin:0 auto;padding-left:32px;padding-right:32px;box-sizing:border-box}
+.d{font-family:Outfit,Inter,sans-serif;letter-spacing:-0.015em}
+.m{font-family:'JetBrains Mono',ui-monospace,monospace}
+.btn{font-family:Outfit,Inter,sans-serif;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;border-radius:10px;font-weight:600;font-size:15px;text-decoration:none;box-sizing:border-box}
+.btn:hover{opacity:.88}
+.card{background:#fff;border:1px solid #E7E5E4;border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:12px}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#C2410C}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px}
+.code{margin:0;padding:22px 24px;font-size:13px;line-height:1.75;color:#E7E5E4;overflow-x:auto;white-space:pre}
+@media (max-width:640px){.wrap{padding-left:20px;padding-right:20px}.sec{padding-top:64px!important;padding-bottom:64px!important}.flow-panel{padding:16px 14px 20px!important}.cta-inner{padding:48px 20px!important}}
+.nav-wide{display:flex}.nav-burger,.nav-panel,.only-narrow{display:none}
+@media (max-width:960px){.nav-wide{display:none}.nav-burger{display:inline-flex}.nav-panel{display:block}}
+@media (max-width:760px){.only-wide{display:none}.only-narrow{display:block}}
+.pk{fill:none;stroke-width:4;stroke-linecap:round;stroke-dasharray:22px 3000px;animation:fly 8s cubic-bezier(.45,0,.25,1) infinite both}
+@keyframes fly{0%{stroke-dashoffset:22px}20%,100%{stroke-dashoffset:calc(-1 * var(--l))}}
+.hit{position:absolute;inset:0;border-radius:inherit;opacity:0;pointer-events:none;animation:hit 8s linear infinite both}
+@keyframes hit{0%{opacity:0}1%{opacity:1}8%{opacity:1}14%,100%{opacity:0}}
+.pop{opacity:0;animation:pop 8s linear infinite both}
+@keyframes pop{0%{opacity:0}1%{opacity:1}16%{opacity:1}20%,100%{opacity:0}}
+.live{animation:live 1.6s ease-in-out infinite}@keyframes live{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.pk,.hit,.pop,.live{animation:none}}
+</style>
+</head>
+<body>
+<div style="min-width:320px">
+
+<div aria-hidden="true" style="height:6px;background:repeating-linear-gradient(-45deg,#F97316 0 12px,#FAFAF9 12px 18px,#1C1917 18px 30px,#FAFAF9 30px 36px)"></div>
+
+<header style="position:sticky;top:0;z-index:50;background:rgba(250,250,249,.72);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);border-bottom:1px solid rgba(214,211,209,.6)">
+<div class="wrap" style="display:flex;align-items:center;justify-content:space-between;gap:12px 32px;padding-top:8px;padding-bottom:8px">
+<a href="#top" style="display:flex;padding:6px 0"><img src="brand/postfly-logo-light.svg" alt="Postfly" style="height:26px;width:auto;display:block"></a>
+<nav class="nav-wide" aria-label="Main" style="align-items:center;gap:4px 26px;font-size:14px;font-weight:500">
+<a href="#how" style="color:#44403C;text-decoration:none;padding:8px 0">How it works</a>
+<a href="#features" style="color:#44403C;text-decoration:none;padding:8px 0">Features</a>
+<a href="#self-host" style="color:#44403C;text-decoration:none;padding:8px 0">Self-hosting</a>
+<a href="#faq" style="color:#44403C;text-decoration:none;padding:8px 0">FAQ</a>
+<a href="#docs" style="color:#44403C;text-decoration:none;padding:8px 0">Docs</a>
+</nav>
+<div class="nav-wide" style="gap:10px">
+<a class="btn" href="#github" style="min-height:40px;padding:0 16px;font-size:14px;background:#fff;color:#1C1917;border:1px solid #D6D3D1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>Star on GitHub</a>
+<a class="btn" href="#start" style="min-height:40px;padding:0 16px;font-size:14px;background:#EA580C;color:#FFFFFF">Get started</a>
+</div>
+<button class="nav-burger" type="button" aria-label="Menu" aria-controls="mobile-menu" aria-expanded="false" data-menu-toggle style="width:44px;height:44px;border:1px solid #E7E5E4;border-radius:10px;background:rgba(255,255,255,.7);color:#1C1917;align-items:center;justify-content:center;cursor:pointer;padding:0">
+<span class="menu-icon-open" style="display:inline-flex"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></span>
+<span class="menu-icon-close" style="display:none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px"><path d="M18 6 6 18M6 6l12 12"></path></svg></span>
+</button>
+</div>
+<div data-menu-panel style="display:none">
+<div id="mobile-menu" class="nav-panel" style="border-top:1px solid rgba(214,211,209,.6)">
+<nav class="wrap" aria-label="Mobile" style="display:flex;flex-direction:column;padding-top:4px;padding-bottom:20px">
+<a href="#how" data-menu-close style="display:flex;align-items:center;min-height:48px;border-bottom:1px solid #E7E5E4;color:#1C1917;text-decoration:none;font-size:16px;font-weight:500">How it works</a>
+<a href="#features" data-menu-close style="display:flex;align-items:center;min-height:48px;border-bottom:1px solid #E7E5E4;color:#1C1917;text-decoration:none;font-size:16px;font-weight:500">Features</a>
+<a href="#self-host" data-menu-close style="display:flex;align-items:center;min-height:48px;border-bottom:1px solid #E7E5E4;color:#1C1917;text-decoration:none;font-size:16px;font-weight:500">Self-hosting</a>
+<a href="#faq" data-menu-close style="display:flex;align-items:center;min-height:48px;border-bottom:1px solid #E7E5E4;color:#1C1917;text-decoration:none;font-size:16px;font-weight:500">FAQ</a>
+<a href="#docs" data-menu-close style="display:flex;align-items:center;min-height:48px;border-bottom:1px solid #E7E5E4;color:#1C1917;text-decoration:none;font-size:16px;font-weight:500">Docs</a>
+<div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">
+<a class="btn" href="#github" data-menu-close style="justify-content:center;background:#fff;color:#1C1917;border:1px solid #D6D3D1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>Star on GitHub</a>
+<a class="btn" href="#start" data-menu-close style="justify-content:center;background:#EA580C;color:#FFFFFF">Get started</a>
+</div>
+</nav>
+</div>
+</div>
+</header>
+
+<section id="top" style="padding-top:36px;padding-bottom:96px">
+<div class="wrap" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px">
+<div style="display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:#fff;border:1px solid #E7E5E4;font-size:13px;font-weight:500;color:#44403C"><span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:#F97316"></span>Open source webhook gateway · Apache-2.0</div>
+<h1 class="d" style="margin:0;font-size:clamp(36px,5.2vw,70px);line-height:1.02;font-weight:700">A safe landing for every <span style="color:#EA580C">webhook.</span></h1>
+<p style="margin:0;font-size:19px;line-height:1.5;color:#57534E;max-width:980px">Postfly verifies, stores, routes and retries every webhook, so none get lost on the way to your services.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:8px">
+<a class="btn" href="#start" style="background:#EA580C;color:#FFFFFF">Get started<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></a>
+<a class="btn" href="#github" style="background:#fff;color:#1C1917;border:1px solid #D6D3D1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>View on GitHub</a>
+</div>
+</div>
+<div class="wrap" style="margin-top:32px">
+<div class="flow-panel" style="background-color:#fff;background-image:radial-gradient(#E7E5E4 1px,transparent 1.5px);background-size:22px 22px;border:1px solid #E7E5E4;border-radius:24px;padding:18px 28px 24px;box-shadow:0 30px 60px -36px rgba(28,25,23,.28)">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;margin-bottom:16px">
+<div style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:#1C1917"><span class="live" aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#F97316;box-shadow:0 0 0 4px rgba(249,115,22,.22)"></span>Webhooks in flight</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:#57534E"><span style="display:inline-flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#F97316"></span>Verified event</span><span style="display:inline-flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#EF4444"></span>Forged request</span><span style="display:inline-flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#10B981"></span>Delivered</span><span style="display:inline-flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#F59E0B"></span>Retrying</span></div>
+</div>
+<div class="only-wide" style="overflow-x:auto">
+<div style="position:relative;width:100%;min-width:760px;aspect-ratio:1136 / 340;container-type:inline-size">
+<svg aria-hidden="true" viewBox="0 0 1136 340" style="position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible">
+<path d="M 232 56 C 340.0 56, 340.0 118, 448 118" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round"></path>
+<path d="M 232 132 C 340.0 132, 340.0 162, 448 162" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round"></path>
+<path d="M 232 208 C 340.0 208, 340.0 206, 448 206" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round"></path>
+<path d="M 232 284 C 340.0 284, 340.0 250, 448 250" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round"></path>
+<path d="M 688 118 C 796.0 118, 796.0 56, 904 56" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round"></path>
+<path d="M 688 162 C 796.0 162, 796.0 132, 904 132" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round"></path>
+<path d="M 688 206 C 796.0 206, 796.0 208, 904 208" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round"></path>
+<path d="M 688 250 C 796.0 250, 796.0 284, 904 284" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round"></path>
+<path class="pk" d="M 232 56 C 340.0 56, 340.0 118, 448 118" style="stroke:#F97316;--l:228px;animation-delay:0.0s;filter:drop-shadow(0 0 5px rgba(249,115,22,.45))"></path>
+<path class="pk" d="M 232 132 C 340.0 132, 340.0 162, 448 162" style="stroke:#F97316;--l:219px;animation-delay:2.0s;filter:drop-shadow(0 0 5px rgba(249,115,22,.45))"></path>
+<path class="pk" d="M 232 208 C 340.0 208, 340.0 206, 448 206" style="stroke:#F97316;--l:216px;animation-delay:5.4s;filter:drop-shadow(0 0 5px rgba(249,115,22,.45))"></path>
+<path class="pk" d="M 232 284 C 340.0 284, 340.0 250, 448 250" style="stroke:#EF4444;--l:220px;animation-delay:3.6s;filter:drop-shadow(0 0 5px rgba(239,68,68,.45))"></path>
+<path class="pk" d="M 688 118 C 796.0 118, 796.0 56, 904 56" style="stroke:#F97316;--l:228px;animation-delay:2.2s;filter:drop-shadow(0 0 5px rgba(249,115,22,.45))"></path>
+<path class="pk" d="M 688 162 C 796.0 162, 796.0 132, 904 132" style="stroke:#F97316;--l:219px;animation-delay:2.2s;filter:drop-shadow(0 0 5px rgba(249,115,22,.45))"></path>
+<path class="pk" d="M 688 162 C 796.0 162, 796.0 132, 904 132" style="stroke:#F97316;--l:219px;animation-delay:4.6s;filter:drop-shadow(0 0 5px rgba(249,115,22,.45))"></path>
+<path class="pk" d="M 688 206 C 796.0 206, 796.0 208, 904 208" style="stroke:#F97316;--l:216px;animation-delay:4.2s;filter:drop-shadow(0 0 5px rgba(249,115,22,.45))"></path>
+<path class="pk" d="M 688 250 C 796.0 250, 796.0 284, 904 284" style="stroke:#F97316;--l:220px;animation-delay:7.6s;filter:drop-shadow(0 0 5px rgba(249,115,22,.45))"></path>
+</svg>
+<div style="position:absolute;left:0.000%;top:0;width:20.423%;text-align:left;font-size:0.968cqw;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#57534E">Senders</div>
+<div style="position:absolute;left:39.437%;top:0;width:21.127%;text-align:center;font-size:0.968cqw;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#57534E">Postfly</div>
+<div style="position:absolute;left:79.577%;top:0;width:20.423%;text-align:right;font-size:0.968cqw;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#57534E">Your services</div>
+<div style="position:absolute;left:0.000%;top:8.235%;width:20.423%;height:16.471%;box-sizing:border-box;border-radius:1.056cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.408cqw;display:flex;flex-direction:column;justify-content:center;gap:0.264cqw"><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:0.0s"></span><span style="position:relative;font-size:1.320cqw;font-weight:600;color:#1C1917">Stripe</span><span class="m" style="position:relative;font-size:1.056cqw;color:#57534E">invoice.paid</span></div>
+<div style="position:absolute;left:0.000%;top:30.588%;width:20.423%;height:16.471%;box-sizing:border-box;border-radius:1.056cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.408cqw;display:flex;flex-direction:column;justify-content:center;gap:0.264cqw"><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:2.0s"></span><span style="position:relative;font-size:1.320cqw;font-weight:600;color:#1C1917">GitHub</span><span class="m" style="position:relative;font-size:1.056cqw;color:#57534E">push</span></div>
+<div style="position:absolute;left:0.000%;top:52.941%;width:20.423%;height:16.471%;box-sizing:border-box;border-radius:1.056cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.408cqw;display:flex;flex-direction:column;justify-content:center;gap:0.264cqw"><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:5.4s"></span><span style="position:relative;font-size:1.320cqw;font-weight:600;color:#1C1917">Any HMAC sender</span><span class="m" style="position:relative;font-size:1.056cqw;color:#57534E">order.created</span></div>
+<div style="position:absolute;left:0.000%;top:75.294%;width:20.423%;height:16.471%;box-sizing:border-box;border-radius:1.056cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.408cqw;display:flex;flex-direction:column;justify-content:center;gap:0.264cqw"><span class="hit" style="background:rgba(239,68,68,.10);box-shadow:inset 0 0 0 1.5px #EF4444;animation-delay:3.6s"></span><span style="position:relative;font-size:1.320cqw;font-weight:600;color:#1C1917">Unknown sender</span><span class="m" style="position:relative;font-size:1.056cqw;color:#DC2626">forged signature</span></div>
+<div style="position:absolute;left:79.577%;top:8.235%;width:20.423%;height:16.471%;box-sizing:border-box;border-radius:1.056cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.408cqw;display:flex;flex-direction:column;justify-content:center;gap:0.264cqw"><span class="hit" style="background:rgba(16,185,129,.10);box-shadow:inset 0 0 0 1.5px #10B981;animation-delay:3.8s"></span><span class="m" style="position:relative;font-size:1.276cqw;font-weight:500;color:#1C1917">billing-api</span><span style="position:relative;font-size:1.056cqw;color:#57534E">200 · 84 ms</span></div>
+<div style="position:absolute;left:79.577%;top:30.588%;width:20.423%;height:16.471%;box-sizing:border-box;border-radius:1.056cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.408cqw;display:flex;flex-direction:column;justify-content:center;gap:0.264cqw"><span class="hit" style="background:rgba(245,158,11,.12);box-shadow:inset 0 0 0 1.5px #F59E0B;animation-delay:3.8s"></span><span class="hit" style="background:rgba(16,185,129,.10);box-shadow:inset 0 0 0 1.5px #10B981;animation-delay:6.2s"></span><span class="m" style="position:relative;font-size:1.276cqw;font-weight:500;color:#1C1917">ledger-worker</span><span style="position:relative;font-size:1.056cqw;color:#57534E">503, then 200 on retry<span class="hit" style="background:#FEF4E2;color:#92400E;font-weight:600;display:flex;align-items:center;white-space:nowrap;animation-delay:3.8s">503 · retrying</span></span></div>
+<div style="position:absolute;left:79.577%;top:52.941%;width:20.423%;height:16.471%;box-sizing:border-box;border-radius:1.056cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.408cqw;display:flex;flex-direction:column;justify-content:center;gap:0.264cqw"><span class="hit" style="background:rgba(16,185,129,.10);box-shadow:inset 0 0 0 1.5px #10B981;animation-delay:5.8s"></span><span class="m" style="position:relative;font-size:1.276cqw;font-weight:500;color:#1C1917">ci-runner</span><span style="position:relative;font-size:1.056cqw;color:#57534E">200 · 41 ms</span></div>
+<div style="position:absolute;left:79.577%;top:75.294%;width:20.423%;height:16.471%;box-sizing:border-box;border-radius:1.056cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.408cqw;display:flex;flex-direction:column;justify-content:center;gap:0.264cqw"><span class="hit" style="background:rgba(16,185,129,.10);box-shadow:inset 0 0 0 1.5px #10B981;animation-delay:9.2s"></span><span class="m" style="position:relative;font-size:1.276cqw;font-weight:500;color:#1C1917">slack-alerts</span><span style="position:relative;font-size:1.056cqw;color:#57534E">200 · 120 ms</span></div>
+<div style="position:absolute;left:39.437%;top:10.588%;width:21.127%;height:87.059%;box-sizing:border-box;border-radius:1.761cqw;background:#FFFFFF;border:1px solid #FDBA74;box-shadow:0 0 0 0.528cqw rgba(249,115,22,.10);padding:1.232cqw 1.408cqw;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:0.616cqw">
+<img src="brand/postfly-logo-light.svg" alt="Postfly" style="height:2.289cqw;width:auto;align-self:center;margin-bottom:0.440cqw">
+<div style="position:relative;height:3.521cqw;border-radius:0.792cqw;background:#FAFAF9;border:1px solid #E7E5E4;display:flex;align-items:center;gap:0.792cqw;padding:0 1.056cqw;font-size:1.144cqw;font-weight:500;color:#292524"><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:1.6s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:3.6s"></span><span class="hit" style="background:rgba(239,68,68,.10);box-shadow:inset 0 0 0 1.5px #EF4444;animation-delay:5.2s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:7.0s"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="position:relative;width:1.408cqw;height:1.408cqw;color:#C2410C"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg><span style="position:relative">Verify signature</span></div>
+<div style="position:relative;height:3.521cqw;border-radius:0.792cqw;background:#FAFAF9;border:1px solid #E7E5E4;display:flex;align-items:center;gap:0.792cqw;padding:0 1.056cqw;font-size:1.144cqw;font-weight:500;color:#292524"><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:1.8s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:3.8s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:7.2s"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="position:relative;width:1.408cqw;height:1.408cqw;color:#C2410C"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"></path><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"></path></svg><span style="position:relative">Store in Postgres</span></div>
+<div style="position:relative;height:3.521cqw;border-radius:0.792cqw;background:#FAFAF9;border:1px solid #E7E5E4;display:flex;align-items:center;gap:0.792cqw;padding:0 1.056cqw;font-size:1.144cqw;font-weight:500;color:#292524"><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:2.0s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:4.0s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:7.4s"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="position:relative;width:1.408cqw;height:1.408cqw;color:#C2410C"><path d="M16 3h5v5"></path><path d="M8 3H3v5"></path><path d="M12 22v-8.3a4 4 0 0 0-1.2-2.9L3 3"></path><path d="m15 9 6-6"></path></svg><span style="position:relative">Route and filter</span></div>
+<div style="position:relative;height:3.521cqw;border-radius:0.792cqw;background:#FAFAF9;border:1px solid #E7E5E4;display:flex;align-items:center;gap:0.792cqw;padding:0 1.056cqw;font-size:1.144cqw;font-weight:500;color:#292524"><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:2.2s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:4.2s"></span><span class="hit" style="background:rgba(245,158,11,.12);box-shadow:inset 0 0 0 1.5px #F59E0B;animation-delay:4.6s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:7.6s"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="position:relative;width:1.408cqw;height:1.408cqw;color:#C2410C"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path><path d="M21 3v5h-5"></path></svg><span style="position:relative">Deliver and retry</span></div>
+<div class="pop" style="text-align:center;font-size:1.012cqw;font-weight:600;color:#DC2626;animation-delay:5.2s">Forged request rejected · 401</div>
+</div>
+</div>
+</div>
+<div class="only-narrow">
+<div style="position:relative;width:100%;aspect-ratio:340 / 470;container-type:inline-size">
+<svg aria-hidden="true" viewBox="0 0 340 470" style="position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible">
+<path d="M 39.5 64 C 39.5 88.0, 110 88.0, 110 112" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 5;stroke-linecap:round"></path>
+<path d="M 126.5 64 C 126.5 88.0, 150 88.0, 150 112" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 5;stroke-linecap:round"></path>
+<path d="M 213.5 64 C 213.5 88.0, 190 88.0, 190 112" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 5;stroke-linecap:round"></path>
+<path d="M 300.5 64 C 300.5 88.0, 230 88.0, 230 112" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 5;stroke-linecap:round"></path>
+<path d="M 110 348 C 110 372.0, 39.5 372.0, 39.5 396" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 5;stroke-linecap:round"></path>
+<path d="M 150 348 C 150 372.0, 126.5 372.0, 126.5 396" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 5;stroke-linecap:round"></path>
+<path d="M 190 348 C 190 372.0, 213.5 372.0, 213.5 396" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 5;stroke-linecap:round"></path>
+<path d="M 230 348 C 230 372.0, 300.5 372.0, 300.5 396" style="fill:none;stroke:#D6D3D1;stroke-width:1.5;stroke-dasharray:2 5;stroke-linecap:round"></path>
+<path class="pk" d="M 39.5 64 C 39.5 88.0, 110 88.0, 110 112" style="stroke:#F97316;--l:90px;animation-delay:0.0s;filter:drop-shadow(0 0 4px rgba(249,115,22,.45))"></path>
+<path class="pk" d="M 126.5 64 C 126.5 88.0, 150 88.0, 150 112" style="stroke:#F97316;--l:55px;animation-delay:2.0s;filter:drop-shadow(0 0 4px rgba(249,115,22,.45))"></path>
+<path class="pk" d="M 213.5 64 C 213.5 88.0, 190 88.0, 190 112" style="stroke:#F97316;--l:55px;animation-delay:5.4s;filter:drop-shadow(0 0 4px rgba(249,115,22,.45))"></path>
+<path class="pk" d="M 300.5 64 C 300.5 88.0, 230 88.0, 230 112" style="stroke:#EF4444;--l:90px;animation-delay:3.6s;filter:drop-shadow(0 0 4px rgba(239,68,68,.45))"></path>
+<path class="pk" d="M 110 348 C 110 372.0, 39.5 372.0, 39.5 396" style="stroke:#F97316;--l:90px;animation-delay:2.2s;filter:drop-shadow(0 0 4px rgba(249,115,22,.45))"></path>
+<path class="pk" d="M 150 348 C 150 372.0, 126.5 372.0, 126.5 396" style="stroke:#F97316;--l:55px;animation-delay:2.2s;filter:drop-shadow(0 0 4px rgba(249,115,22,.45))"></path>
+<path class="pk" d="M 150 348 C 150 372.0, 126.5 372.0, 126.5 396" style="stroke:#F97316;--l:55px;animation-delay:4.6s;filter:drop-shadow(0 0 4px rgba(249,115,22,.45))"></path>
+<path class="pk" d="M 190 348 C 190 372.0, 213.5 372.0, 213.5 396" style="stroke:#F97316;--l:55px;animation-delay:4.2s;filter:drop-shadow(0 0 4px rgba(249,115,22,.45))"></path>
+<path class="pk" d="M 230 348 C 230 372.0, 300.5 372.0, 300.5 396" style="stroke:#F97316;--l:90px;animation-delay:7.6s;filter:drop-shadow(0 0 4px rgba(249,115,22,.45))"></path>
+</svg>
+<div style="position:absolute;left:0;top:0.000%;font-size:2.941cqw;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#57534E">Senders</div>
+<div style="position:absolute;left:0.000%;top:4.255%;width:23.235%;height:9.362%;box-sizing:border-box;border-radius:2.941cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.176cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.588cqw;text-align:center"><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:0.0s"></span><span style="position:relative;font-size:3.529cqw;font-weight:600;color:#1C1917">Stripe</span></div>
+<div style="position:absolute;left:25.588%;top:4.255%;width:23.235%;height:9.362%;box-sizing:border-box;border-radius:2.941cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.176cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.588cqw;text-align:center"><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:2.0s"></span><span style="position:relative;font-size:3.529cqw;font-weight:600;color:#1C1917">GitHub</span></div>
+<div style="position:absolute;left:51.176%;top:4.255%;width:23.235%;height:9.362%;box-sizing:border-box;border-radius:2.941cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.176cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.588cqw;text-align:center"><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:5.4s"></span><span style="position:relative;font-size:3.529cqw;font-weight:600;color:#1C1917">HMAC</span></div>
+<div style="position:absolute;left:76.765%;top:4.255%;width:23.235%;height:9.362%;box-sizing:border-box;border-radius:2.941cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.176cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.588cqw;text-align:center"><span class="hit" style="background:rgba(239,68,68,.10);box-shadow:inset 0 0 0 1.5px #EF4444;animation-delay:3.6s"></span><span style="position:relative;font-size:3.529cqw;font-weight:600;color:#DC2626">Unknown</span></div>
+<div style="position:absolute;left:11.765%;top:23.830%;width:76.471%;height:50.213%;box-sizing:border-box;border-radius:4.706cqw;background:#FFFFFF;border:1px solid #FDBA74;box-shadow:0 0 0 1.471cqw rgba(249,115,22,.10);padding:3.529cqw 4.118cqw;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:1.765cqw">
+<img src="brand/postfly-logo-light.svg" alt="Postfly" style="height:6.471cqw;width:auto;align-self:center;margin-bottom:1.176cqw">
+<div style="position:relative;height:10.588cqw;border-radius:2.353cqw;background:#FAFAF9;border:1px solid #E7E5E4;display:flex;align-items:center;gap:2.353cqw;padding:0 2.941cqw;font-size:3.676cqw;font-weight:500;color:#292524"><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:1.6s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:3.6s"></span><span class="hit" style="background:rgba(239,68,68,.10);box-shadow:inset 0 0 0 1.5px #EF4444;animation-delay:5.2s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:7.0s"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="position:relative;width:4.412cqw;height:4.412cqw;color:#C2410C"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg><span style="position:relative">Verify signature</span></div>
+<div style="position:relative;height:10.588cqw;border-radius:2.353cqw;background:#FAFAF9;border:1px solid #E7E5E4;display:flex;align-items:center;gap:2.353cqw;padding:0 2.941cqw;font-size:3.676cqw;font-weight:500;color:#292524"><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:1.8s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:3.8s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:7.2s"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="position:relative;width:4.412cqw;height:4.412cqw;color:#C2410C"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"></path><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"></path></svg><span style="position:relative">Store in Postgres</span></div>
+<div style="position:relative;height:10.588cqw;border-radius:2.353cqw;background:#FAFAF9;border:1px solid #E7E5E4;display:flex;align-items:center;gap:2.353cqw;padding:0 2.941cqw;font-size:3.676cqw;font-weight:500;color:#292524"><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:2.0s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:4.0s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:7.4s"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="position:relative;width:4.412cqw;height:4.412cqw;color:#C2410C"><path d="M16 3h5v5"></path><path d="M8 3H3v5"></path><path d="M12 22v-8.3a4 4 0 0 0-1.2-2.9L3 3"></path><path d="m15 9 6-6"></path></svg><span style="position:relative">Route and filter</span></div>
+<div style="position:relative;height:10.588cqw;border-radius:2.353cqw;background:#FAFAF9;border:1px solid #E7E5E4;display:flex;align-items:center;gap:2.353cqw;padding:0 2.941cqw;font-size:3.676cqw;font-weight:500;color:#292524"><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:2.2s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:4.2s"></span><span class="hit" style="background:rgba(245,158,11,.12);box-shadow:inset 0 0 0 1.5px #F59E0B;animation-delay:4.6s"></span><span class="hit" style="background:rgba(249,115,22,.10);box-shadow:inset 0 0 0 1.5px #F97316;animation-delay:7.6s"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="position:relative;width:4.412cqw;height:4.412cqw;color:#C2410C"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path><path d="M21 3v5h-5"></path></svg><span style="position:relative">Deliver and retry</span></div>
+<div class="pop" style="text-align:center;font-size:3.235cqw;font-weight:600;color:#DC2626;animation-delay:5.2s">Forged request rejected · 401</div>
+</div>
+<div style="position:absolute;left:0.000%;top:84.255%;width:23.235%;height:10.213%;box-sizing:border-box;border-radius:2.941cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.176cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.588cqw;text-align:center"><span class="hit" style="background:rgba(16,185,129,.10);box-shadow:inset 0 0 0 1.5px #10B981;animation-delay:3.8s"></span><span class="m" style="position:relative;font-size:3.382cqw;font-weight:500;color:#1C1917">billing</span><span style="position:relative;font-size:2.941cqw;color:#57534E">200</span></div>
+<div style="position:absolute;left:25.588%;top:84.255%;width:23.235%;height:10.213%;box-sizing:border-box;border-radius:2.941cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.176cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.588cqw;text-align:center"><span class="hit" style="background:rgba(245,158,11,.12);box-shadow:inset 0 0 0 1.5px #F59E0B;animation-delay:3.8s"></span><span class="hit" style="background:rgba(16,185,129,.10);box-shadow:inset 0 0 0 1.5px #10B981;animation-delay:6.2s"></span><span class="m" style="position:relative;font-size:3.382cqw;font-weight:500;color:#1C1917">ledger</span><span style="position:relative;font-size:2.941cqw;color:#57534E">503 → 200</span></div>
+<div style="position:absolute;left:51.176%;top:84.255%;width:23.235%;height:10.213%;box-sizing:border-box;border-radius:2.941cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.176cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.588cqw;text-align:center"><span class="hit" style="background:rgba(16,185,129,.10);box-shadow:inset 0 0 0 1.5px #10B981;animation-delay:5.8s"></span><span class="m" style="position:relative;font-size:3.382cqw;font-weight:500;color:#1C1917">ci-runner</span><span style="position:relative;font-size:2.941cqw;color:#57534E">200</span></div>
+<div style="position:absolute;left:76.765%;top:84.255%;width:23.235%;height:10.213%;box-sizing:border-box;border-radius:2.941cqw;background:#FFFFFF;border:1px solid #E7E5E4;padding:0 1.176cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.588cqw;text-align:center"><span class="hit" style="background:rgba(16,185,129,.10);box-shadow:inset 0 0 0 1.5px #10B981;animation-delay:9.2s"></span><span class="m" style="position:relative;font-size:3.382cqw;font-weight:500;color:#1C1917">slack</span><span style="position:relative;font-size:2.941cqw;color:#57534E">200</span></div>
+<div style="position:absolute;left:0;top:96.170%;font-size:2.941cqw;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#57534E">Your services</div>
+</div>
+</div>
+</div>
+<div style="margin-top:24px;display:flex;justify-content:center">
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;font-size:14px;color:#57534E">
+<span style="margin-right:4px">Signature presets</span>
+<span class="m" style="padding:5px 10px;border-radius:999px;background:#F5F5F4;border:1px solid #E7E5E4;font-size:13px;color:#292524">GitHub</span>
+<span class="m" style="padding:5px 10px;border-radius:999px;background:#F5F5F4;border:1px solid #E7E5E4;font-size:13px;color:#292524">Stripe</span>
+<span class="m" style="padding:5px 10px;border-radius:999px;background:#F5F5F4;border:1px solid #E7E5E4;font-size:13px;color:#292524">Any HMAC-SHA256</span>
+</div>
+</div>
+</div>
+</section>
+
+<section id="how" style="background:#fff;border-top:1px solid #E7E5E4;border-bottom:1px solid #E7E5E4">
+<div class="sec wrap" style="padding-top:104px;padding-bottom:104px">
+<div style="max-width:720px;display:flex;flex-direction:column;gap:16px">
+<div class="eyebrow">How it works</div>
+<h2 class="d" style="margin:0;font-size:clamp(34px,4vw,52px);line-height:1.05;font-weight:700">One flight path for every event</h2>
+<p style="margin:0;font-size:18px;line-height:1.6;color:#57534E">Senders point at a Postfly URL. Postfly does the careful part, then hands each event to the services that should get it.</p>
+</div>
+<ol style="list-style:none;margin:64px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:40px 28px">
+<li style="display:flex;flex-direction:column;gap:12px;border-top:2px dashed #FB923C;padding-top:22px">
+<span class="m" style="font-size:13px;font-weight:500;color:#C2410C">01</span>
+<h3 class="d" style="margin:0;font-size:24px;font-weight:700">Receive</h3>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#57534E">Each source gets a stable URL, like <span class="m" style="font-size:13px;color:#292524">/in/stripe-prod</span>. Point the sender at it once.</p>
+</li>
+<li style="display:flex;flex-direction:column;gap:12px;border-top:2px dashed #FB923C;padding-top:22px">
+<span class="m" style="font-size:13px;font-weight:500;color:#C2410C">02</span>
+<h3 class="d" style="margin:0;font-size:24px;font-weight:700">Verify</h3>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#57534E">The signature is checked against the raw bytes. Forged or tampered requests never get in.</p>
+</li>
+<li style="display:flex;flex-direction:column;gap:12px;border-top:2px dashed #FB923C;padding-top:22px">
+<span class="m" style="font-size:13px;font-weight:500;color:#C2410C">03</span>
+<h3 class="d" style="margin:0;font-size:24px;font-weight:700">Store</h3>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#57534E">The event is written to Postgres before Postfly answers 200. Nothing lives only in memory.</p>
+</li>
+<li style="display:flex;flex-direction:column;gap:12px;border-top:2px dashed #FB923C;padding-top:22px">
+<span class="m" style="font-size:13px;font-weight:500;color:#C2410C">04</span>
+<h3 class="d" style="margin:0;font-size:24px;font-weight:700">Route</h3>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#57534E">Connections fan one event out to many destinations. Filter rules decide who gets what.</p>
+</li>
+<li style="display:flex;flex-direction:column;gap:12px;border-top:2px solid #F97316;padding-top:22px">
+<span class="m" style="font-size:13px;font-weight:500;color:#C2410C">05</span>
+<h3 class="d" style="margin:0;font-size:24px;font-weight:700">Deliver</h3>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#57534E">Each destination gets the original body, with retries and backoff until it answers 2xx.</p>
+</li>
+</ol>
+</div>
+</section>
+
+<section id="inspector" class="sec wrap" style="padding-top:104px;padding-bottom:104px;display:flex;flex-wrap:wrap;gap:56px;align-items:center">
+<div style="flex:1 1 400px;min-width:0;display:flex;flex-direction:column;gap:20px">
+<div class="eyebrow">Inspector</div>
+<h2 class="d" style="margin:0;font-size:clamp(34px,4vw,52px);line-height:1.05;font-weight:700">See every attempt. Replay any event.</h2>
+<p style="margin:0;font-size:18px;line-height:1.6;color:#57534E">When something breaks downstream, you shouldn't be digging through logs. Postfly shows each event, every delivery and every response, and gets you back on track in one click.</p>
+<ul style="margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px;font-size:16px;color:#44403C">
+<li style="display:flex;gap:10px;align-items:flex-start"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#C2410C;margin-top:2px"><path d="M20 6 9 17l-5-5"></path></svg>Filter by source, status and time, or search by event ID</li>
+<li style="display:flex;gap:10px;align-items:flex-start"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#C2410C;margin-top:2px"><path d="M20 6 9 17l-5-5"></path></svg>Retry one failure, or bulk-retry a whole outage</li>
+<li style="display:flex;gap:10px;align-items:flex-start"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#C2410C;margin-top:2px"><path d="M20 6 9 17l-5-5"></path></svg>Replays are new deliveries, so history is never rewritten</li>
+</ul>
+</div>
+<div style="flex:1 1 480px;min-width:0">
+<div style="background:#0C0A09;border:1px solid #292524;border-radius:20px;overflow:hidden;color:#E7E5E4;box-shadow:0 40px 80px -32px rgba(28,25,23,.5)">
+<div style="display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid #292524">
+<span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:#44403C"></span>
+<span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:#44403C"></span>
+<span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:#44403C"></span>
+<span class="m" style="margin-left:10px;font-size:12px;color:#A8A29E;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Events / 0193f2a8-7c41-7a3e</span>
+</div>
+<div style="padding:22px;display:flex;flex-direction:column;gap:18px">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+<span class="m" style="padding:4px 10px;border-radius:6px;background:#292524;font-size:12px;color:#E7E5E4">stripe-prod</span>
+<span class="m" style="font-size:16px;font-weight:500;color:#FAFAF9">invoice.paid</span>
+<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:rgba(52,211,153,.12);color:#34D399;font-size:12px;font-weight:600"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>Signature verified</span>
+<span style="margin-left:auto;font-size:13px;color:#A8A29E">Received 14:02:11</span>
+</div>
+<div style="font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#A8A29E">3 deliveries</div>
+
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:14px 16px;border:1px solid #292524;border-radius:12px;background:#1C1917">
+<span class="m" style="flex:1 1 140px;font-size:14px;color:#FAFAF9">billing-api</span>
+<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;background:rgba(52,211,153,.12);color:#34D399;font-size:12px;font-weight:600"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><path d="M20 6 9 17l-5-5"></path></svg>Succeeded</span>
+<span class="m" style="flex-basis:100%;font-size:12px;color:#A8A29E">200 OK · 84 ms · attempt 1</span>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:14px 16px;border:1px solid #57534E;border-radius:12px;background:#1C1917">
+<span class="m" style="flex:1 1 140px;font-size:14px;color:#FAFAF9">ledger-worker</span>
+<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;background:rgba(251,191,36,.12);color:#FBBF24;font-size:12px;font-weight:600"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path><path d="M21 3v5h-5"></path></svg>Retrying</span>
+<span class="m" style="flex-basis:100%;font-size:12px;color:#A8A29E">503 on attempt 3 of 8 · next try in 2m</span>
+<div style="flex-basis:100%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px">
+<div><div style="height:4px;border-radius:2px;background:#F87171"></div><div class="m" style="font-size:11px;color:#A8A29E;margin-top:6px">10s</div></div>
+<div><div style="height:4px;border-radius:2px;background:#F87171"></div><div class="m" style="font-size:11px;color:#A8A29E;margin-top:6px">30s</div></div>
+<div><div style="height:4px;border-radius:2px;background:#FBBF24"></div><div class="m" style="font-size:11px;color:#FBBF24;margin-top:6px">2m</div></div>
+<div><div style="height:4px;border-radius:2px;background:#44403C"></div><div class="m" style="font-size:11px;color:#A8A29E;margin-top:6px">10m</div></div>
+<div><div style="height:4px;border-radius:2px;background:#44403C"></div><div class="m" style="font-size:11px;color:#A8A29E;margin-top:6px">1h</div></div>
+<div><div style="height:4px;border-radius:2px;background:#44403C"></div><div class="m" style="font-size:11px;color:#A8A29E;margin-top:6px">6h</div></div>
+<div><div style="height:4px;border-radius:2px;background:#44403C"></div><div class="m" style="font-size:11px;color:#A8A29E;margin-top:6px">12h</div></div>
+</div>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:14px 16px;border:1px solid #292524;border-radius:12px;background:#1C1917">
+<span class="m" style="flex:1 1 140px;font-size:14px;color:#FAFAF9">slack-alerts</span>
+<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;background:rgba(168,162,158,.14);color:#D6D3D1;font-size:12px;font-weight:600"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><circle cx="12" cy="12" r="9"></circle><path d="m5.7 5.7 12.6 12.6"></path></svg>Filtered</span>
+<span class="m" style="flex-basis:100%;font-size:12px;color:#A8A29E">rule: $.data.object.amount_paid ≥ 100000</span>
+</div>
+</div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px 22px;border-top:1px solid #292524;background:#1C1917">
+<button type="button" style="min-height:40px;padding:0 16px;border:0;border-radius:8px;background:#FB923C;color:#0C0A09;font:600 14px Inter,sans-serif;display:flex;align-items:center;gap:6px;cursor:pointer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>Replay</button>
+<button type="button" style="min-height:40px;padding:0 16px;border:1px solid #44403C;border-radius:8px;background:transparent;color:#E7E5E4;font:600 14px Inter,sans-serif;cursor:pointer">View payload</button>
+<span style="margin-left:auto;font-size:12px;color:#A8A29E">Stored before 200 · kept 30 days</span>
+</div>
+</div>
+</div>
+</section>
+
+<section id="features" style="background:#fff;border-top:1px solid #E7E5E4">
+<div class="sec wrap" style="padding-top:104px;padding-bottom:104px">
+<div style="max-width:760px;display:flex;flex-direction:column;gap:16px">
+<div class="eyebrow">Features</div>
+<h2 class="d" style="margin:0;font-size:clamp(34px,4vw,52px);line-height:1.05;font-weight:700">Built for the receiving end</h2>
+<p style="margin:0;font-size:18px;line-height:1.6;color:#57534E">Most webhook tools are built for sending. Postfly is built for the other side, where events quietly go missing.</p>
+</div>
+<div class="grid" style="margin-top:56px">
+<div class="card">
+<span style="width:40px;height:40px;border-radius:10px;background:#FFEDD5;color:#C2410C;display:flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg></span>
+<h3 class="d" style="margin:4px 0 0;font-size:21px;font-weight:700">Verified on raw bytes</h3>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#57534E">Signatures are checked against the exact bytes the sender signed, before anything parses them. Presets for GitHub, Stripe and generic HMAC.</p>
+</div>
+<div class="card">
+<span style="width:40px;height:40px;border-radius:10px;background:#FFEDD5;color:#C2410C;display:flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"></path><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"></path></svg></span>
+<h3 class="d" style="margin:4px 0 0;font-size:21px;font-weight:700">Stored before 200</h3>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#57534E">Every request is in Postgres before Postfly answers. If the sender got a 200, the event is safe, whatever happens next.</p>
+</div>
+<div class="card">
+<span style="width:40px;height:40px;border-radius:10px;background:#FFEDD5;color:#C2410C;display:flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5"></path><path d="M8 3H3v5"></path><path d="M12 22v-8.3a4 4 0 0 0-1.2-2.9L3 3"></path><path d="m15 9 6-6"></path></svg></span>
+<h3 class="d" style="margin:4px 0 0;font-size:21px;font-weight:700">Fan-out with filters</h3>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#57534E">One source, many destinations. JSONPath and header rules decide who gets what, and filtered events stay visible.</p>
+</div>
+<div class="card">
+<span style="width:40px;height:40px;border-radius:10px;background:#FFEDD5;color:#C2410C;display:flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7l10-5z"></path><path d="m2 17 10 5 10-5"></path><path d="m2 12 10 5 10-5"></path></svg></span>
+<h3 class="d" style="margin:4px 0 0;font-size:21px;font-weight:700">Duplicates dropped</h3>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#57534E">Dedupe on the provider's event ID, a body hash or any header. Senders retry; your services hear it once.</p>
+</div>
+<div class="card">
+<span style="width:40px;height:40px;border-radius:10px;background:#FFEDD5;color:#C2410C;display:flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
+<h3 class="d" style="margin:4px 0 0;font-size:21px;font-weight:700">Retries that back off</h3>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#57534E">Eight attempts from 10 seconds to 12 hours, with jitter. Every attempt carries the same Idempotency-Key.</p>
+</div>
+<div class="card">
+<span style="width:40px;height:40px;border-radius:10px;background:#FFEDD5;color:#C2410C;display:flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
+<h3 class="d" style="margin:4px 0 0;font-size:21px;font-weight:700">Safe destinations</h3>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#57534E">Every resolved IP is checked before each attempt. Cloud metadata addresses are always blocked, and an allowlist can lock destinations down further.</p>
+</div>
+</div>
+<p style="margin:32px 0 0;font-size:15px;line-height:1.7;color:#57534E"><strong style="color:#1C1917">Also included:</strong> secrets encrypted with AES-256-GCM · API keys for automation · Prometheus metrics · an OpenAPI spec</p>
+</div>
+</section>
+
+<section id="self-host" style="background:#0C0A09;color:#E7E5E4">
+<div class="sec wrap" style="padding-top:104px;padding-bottom:104px;display:flex;flex-wrap:wrap;gap:56px;align-items:center">
+<div style="flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:20px">
+<div class="eyebrow" style="color:#FB923C">Self-hosting</div>
+<h2 class="d" style="margin:0;font-size:clamp(34px,4vw,52px);line-height:1.05;font-weight:700;color:#FAFAF9">The whole stack: one container and Postgres</h2>
+<p style="margin:0;font-size:18px;line-height:1.6;color:#A8A29E">The queue is a Postgres table. Backups, upgrades and monitoring work the way they already do for your database, and there's nothing else to babysit.</p>
+<div style="display:flex;flex-direction:column;gap:12px;margin-top:8px">
+<span style="font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#A8A29E">Everything it needs</span>
+<div style="display:flex;flex-wrap:wrap;gap:10px">
+<span style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid #292524;border-radius:999px;font-size:14px;color:#D6D3D1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px;color:#FB923C"><path d="M20 6 9 17l-5-5"></path></svg>Docker</span>
+<span style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid #292524;border-radius:999px;font-size:14px;color:#D6D3D1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px;color:#FB923C"><path d="M20 6 9 17l-5-5"></path></svg>PostgreSQL 18+</span>
+<span style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid #292524;border-radius:999px;font-size:14px;color:#D6D3D1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px;color:#FB923C"><path d="M20 6 9 17l-5-5"></path></svg>One open port</span>
+</div>
+</div>
+<p style="margin:8px 0 0;font-size:15px;line-height:1.6;color:#A8A29E">Runs wherever Docker runs: a small VPS, a home lab, or next to your services in Kubernetes. Several instances can share one database.</p>
+</div>
+<div style="flex:1 1 480px;min-width:0;background:#1C1917;border:1px solid #292524;border-radius:16px;overflow:hidden">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid #292524">
+<span class="m" style="font-size:13px;color:#D6D3D1">compose.yml</span>
+<span style="font-size:12px;color:#A8A29E">the entire deployment</span>
+</div>
+<pre class="code m"><span style="color:#FDBA74">name:</span> postfly
+<span style="color:#FDBA74">services:</span>
+  <span style="color:#FDBA74">postgres:</span>
+    image: postgres:18
+    environment:
+      POSTGRES_DB: postfly
+      POSTGRES_USER: postfly
+      POSTGRES_PASSWORD: ${POSTFLY_DB_PASSWORD:-postfly}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postfly"]
+
+  <span style="color:#FDBA74">postfly:</span>
+    image: ghcr.io/&lt;owner&gt;/postfly:latest
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports:
+      - "8080:8080"
+    environment:
+      POSTFLY_DATABASE_URL: jdbc:postgresql://postgres/postfly
+      POSTFLY_DATABASE_USERNAME: postfly
+      POSTFLY_DATABASE_PASSWORD: ${POSTFLY_DB_PASSWORD:-postfly}
+    volumes:
+      - postfly-data:/data   # encryption key lives here
+
+<span style="color:#FDBA74">volumes:</span>
+  pgdata:
+  postfly-data:</pre>
+</div>
+</div>
+</section>
+
+<section style="background:#fff;border-bottom:1px solid #E7E5E4">
+<div class="sec wrap" style="padding-top:104px;padding-bottom:104px;display:flex;flex-wrap:wrap;gap:56px;align-items:center">
+<div style="flex:1 1 400px;min-width:0;display:flex;flex-direction:column;gap:20px">
+<div class="eyebrow">At your service</div>
+<h2 class="d" style="margin:0;font-size:clamp(34px,4vw,52px);line-height:1.05;font-weight:700">Exactly what the sender sent. Plus what you need.</h2>
+<p style="margin:0;font-size:18px;line-height:1.6;color:#57534E">Postfly forwards the body byte for byte. Its headers tell your handler which event this is, which attempt, and how to stay idempotent.</p>
+<dl style="margin:8px 0 0;display:flex;flex-direction:column;gap:16px">
+<div><dt class="m" style="font-size:14px;font-weight:500;color:#C2410C">Idempotency-Key</dt><dd style="margin:4px 0 0;font-size:15px;line-height:1.55;color:#57534E">The same on every retry of a delivery. Store it, and a repeat is a no-op.</dd></div>
+<div><dt class="m" style="font-size:14px;font-weight:500;color:#C2410C">Postfly-Attempt</dt><dd style="margin:4px 0 0;font-size:15px;line-height:1.55;color:#57534E">Which try this is, so you can log and alert sensibly.</dd></div>
+<div><dt class="m" style="font-size:14px;font-weight:500;color:#C2410C">Postfly-Signature</dt><dd style="margin:4px 0 0;font-size:15px;line-height:1.55;color:#57534E">An optional HMAC, so your service can check the request came from Postfly.</dd></div>
+</dl>
+</div>
+<div style="flex:1 1 520px;min-width:0;background:#1C1917;border-radius:16px;overflow:hidden">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid #292524">
+<span class="m" style="font-size:13px;color:#D6D3D1">What billing-api receives</span>
+<span style="font-size:12px;color:#A8A29E">attempt 3</span>
+</div>
+<pre class="code m"><span style="color:#FB923C">POST</span> /webhooks/stripe HTTP/1.1
+Host: billing-api.internal
+Content-Type: application/json
+<span style="color:#FDBA74">Idempotency-Key:</span> 0193f2a8-7c41…:0193e011-52aa…
+<span style="color:#FDBA74">Postfly-Event-Id:</span> 0193f2a8-7c41-7a3e-9b1d-5e0c2f8a4d11
+<span style="color:#FDBA74">Postfly-Delivery-Id:</span> 0193f2a9-0b17-7f52-a1c4-88d6e3b0c9f2
+<span style="color:#FDBA74">Postfly-Attempt:</span> 3
+<span style="color:#FDBA74">Postfly-Signature:</span> t=1765894931,v1=5f2c9e…
+
+<span style="color:#A8A29E">{"id":"evt_1QxR…","type":"invoice.paid", …}</span></pre>
+</div>
+</div>
+</section>
+
+<section class="sec wrap" style="padding-top:104px;padding-bottom:104px">
+<div style="display:flex;flex-wrap:wrap;gap:24px 48px;align-items:flex-end;justify-content:space-between">
+<div style="max-width:680px;display:flex;flex-direction:column;gap:16px">
+<div class="eyebrow">Open source</div>
+<h2 class="d" style="margin:0;font-size:clamp(34px,4vw,52px);line-height:1.05;font-weight:700">Open source, all of it</h2>
+<p style="margin:0;font-size:18px;line-height:1.6;color:#57534E">Postfly is Apache-2.0 licensed and runs on your own servers. Your webhook payloads never pass through anyone else's.</p>
+</div>
+<div style="display:flex;gap:12px;flex-wrap:wrap">
+<a class="btn" href="#github" style="background:#1C1917;color:#FAFAF9">View on GitHub</a>
+<a class="btn" href="#issues" style="background:transparent;color:#1C1917;border:1px solid #D6D3D1">Good first issues</a>
+</div>
+</div>
+<div class="grid" style="margin-top:48px">
+<div class="card">
+<h3 class="d" style="margin:0;font-size:21px;font-weight:700">Self-hosted by design</h3>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#57534E">Events, secrets and logs stay in your Postgres. No account to create, nothing phoning home to run it.</p>
+</div>
+<div class="card">
+<h3 class="d" style="margin:0;font-size:21px;font-weight:700">Add a provider in an afternoon</h3>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#57534E">Implement one verifier, add a test, open a pull request. Shopify, Slack, Twilio, Paddle and Linear are waiting.</p>
+</div>
+<div class="card">
+<h3 class="d" style="margin:0;font-size:21px;font-weight:700">No paperwork to contribute</h3>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#57534E">No CLA. Sign off your commits with <span class="m" style="font-size:13px;color:#292524">git commit -s</span> and you're done.</p>
+</div>
+</div>
+</section>
+
+<section id="faq" style="background:#fff;border-top:1px solid #E7E5E4;border-bottom:1px solid #E7E5E4">
+<div class="sec wrap" style="padding-top:104px;padding-bottom:104px">
+<h2 class="d" style="margin:0;font-size:clamp(34px,4vw,52px);line-height:1.05;font-weight:700">Questions</h2>
+<div style="margin-top:48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:40px 56px">
+<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid #E7E5E4;padding-top:24px"><h3 style="margin:0;font-size:18px;font-weight:600">How is this different from a webhook sending service?</h3><p style="margin:0;font-size:15px;line-height:1.65;color:#57534E">Sending services deliver your webhooks to your customers. Postfly is the other side: it receives webhooks from providers and delivers them to your own services.</p></div>
+<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid #E7E5E4;padding-top:24px"><h3 style="margin:0;font-size:18px;font-weight:600">What do I need to run it?</h3><p style="margin:0;font-size:15px;line-height:1.65;color:#57534E">Just Docker. The compose file runs PostgreSQL for you, or you can point Postfly at your own PostgreSQL 18+. Postfly is one container that serves the dashboard, the API and the webhook endpoints on one port.</p></div>
+<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid #E7E5E4;padding-top:24px"><h3 style="margin:0;font-size:18px;font-weight:600">What happens when my service is down?</h3><p style="margin:0;font-size:15px;line-height:1.65;color:#57534E">Postfly keeps trying on a backoff schedule, up to eight attempts over about a day. After that the delivery is marked failed, and you can retry or replay it from the dashboard.</p></div>
+<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid #E7E5E4;padding-top:24px"><h3 style="margin:0;font-size:18px;font-weight:600">Can my service still get a duplicate?</h3><p style="margin:0;font-size:15px;line-height:1.65;color:#57534E">Postfly drops duplicate requests from senders, but delivery is at-least-once: a timed-out attempt may have succeeded. Use the Idempotency-Key header and repeats are harmless.</p></div>
+<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid #E7E5E4;padding-top:24px"><h3 style="margin:0;font-size:18px;font-weight:600">Can I run more than one instance?</h3><p style="margin:0;font-size:15px;line-height:1.65;color:#57534E">Yes. Instances share one database safely: deliveries are claimed with row locks, so two instances never send the same attempt.</p></div>
+<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid #E7E5E4;padding-top:24px"><h3 style="margin:0;font-size:18px;font-weight:600">Which providers are supported?</h3><p style="margin:0;font-size:15px;line-height:1.65;color:#57534E">GitHub, Stripe, and any sender that signs with HMAC-SHA256. Adding another provider is a small, self-contained contribution.</p></div>
+</div>
+</div>
+</section>
+
+<section id="start" class="sec wrap" style="padding-top:104px;padding-bottom:104px">
+<div style="padding:8px;border-radius:26px;background:repeating-linear-gradient(-45deg,#F97316 0 16px,#FAFAF9 16px 24px,#1C1917 24px 40px,#FAFAF9 40px 48px)">
+<div class="cta-inner" style="background:#FAFAF9;border-radius:19px;padding:72px 32px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:24px">
+<svg viewBox="5 -12 112 112" role="img" aria-label="Postfly bird" style="width:72px;height:72px"><path d="M40 66 C34 48 34 32 40 18 C50 30 58 44 64 56 Z" fill="#FDBA74"></path><path d="M112 50 L98 41 C90 39 82 43 74 49 L10 80 L58 76 C74 76 88 70 96 58 Z" fill="#F97316"></path><path d="M48 63 C50 40 56 22 66 8 C74 22 80 36 84 48 Z" fill="#EA580C"></path><circle cx="96" cy="49" r="2.4" fill="#FFFFFF"></circle></svg>
+<h2 class="d" style="margin:0;font-size:clamp(34px,4.4vw,56px);line-height:1.05;font-weight:700;max-width:700px">Point your next webhook at Postfly</h2>
+<p style="margin:0;font-size:18px;line-height:1.6;color:#57534E;max-width:560px">Two commands to a running gateway on your own machine. No config files to edit, no keys to generate.</p>
+<div style="background:#1C1917;border-radius:14px;width:100%;max-width:640px;overflow:hidden;text-align:left">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 0 24px">
+<span style="font-size:13px;font-weight:500;color:#A8A29E">Quickstart</span>
+<button type="button" data-copy-commands aria-label="Copy the install commands" style="min-height:36px;padding:0 14px;border:0;border-radius:8px;background:#292524;color:#FAFAF9;font:600 13px Inter,sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px">
+<span class="copy-idle" style="display:inline-flex;align-items:center;gap:6px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>Copy</span>
+<span class="copy-done" style="display:none;align-items:center;gap:6px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;color:#34D399"><path d="M20 6 9 17l-5-5"></path></svg>Copied</span>
+</button>
+</div>
+<pre class="code m" style="padding-top:12px"><span style="color:#FB923C">$</span> curl -fsSLO https://postfly.org/compose.yml
+<span style="color:#FB923C">$</span> docker compose up -d</pre>
+</div>
+<div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+<a class="btn" href="#docs" style="background:#EA580C;color:#FFFFFF">Read the quickstart</a>
+<a class="btn" href="#github" style="background:transparent;color:#1C1917;border:1px solid #D6D3D1">View on GitHub</a>
+</div>
+</div>
+</div>
+</section>
+
+<footer style="background:#0C0A09;color:#A8A29E">
+<div class="wrap" style="padding-top:72px;padding-bottom:40px;display:flex;flex-direction:column;gap:48px">
+<div style="display:flex;flex-wrap:wrap;gap:40px 64px;justify-content:space-between">
+<div style="display:flex;flex-direction:column;gap:16px;max-width:320px">
+<img src="brand/postfly-logo-dark.svg" alt="Postfly" style="height:30px;width:auto;align-self:flex-start">
+<p style="margin:0;font-size:15px;line-height:1.6">The open source webhook gateway. Receive, verify, store, route and deliver, on your own servers.</p>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:32px 72px">
+<nav aria-label="Product" style="display:flex;flex-direction:column;gap:10px;font-size:15px"><span style="font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#FAFAF9">Product</span><a href="#docs" style="color:#D6D3D1;text-decoration:none">Quickstart</a><a href="#docs" style="color:#D6D3D1;text-decoration:none">Documentation</a><a href="#providers" style="color:#D6D3D1;text-decoration:none">Providers</a><a href="#changelog" style="color:#D6D3D1;text-decoration:none">Changelog</a></nav>
+<nav aria-label="Project" style="display:flex;flex-direction:column;gap:10px;font-size:15px"><span style="font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#FAFAF9">Project</span><a href="#github" style="color:#D6D3D1;text-decoration:none">GitHub</a><a href="#issues" style="color:#D6D3D1;text-decoration:none">Good first issues</a><a href="#contributing" style="color:#D6D3D1;text-decoration:none">Contributing</a><a href="#security" style="color:#D6D3D1;text-decoration:none">Security policy</a></nav>
+</div>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;padding-top:24px;border-top:1px solid #292524;font-size:14px">
+<span>© 2026 Postfly</span>
+<span>Released under the Apache-2.0 license</span>
+</div>
+</div>
+</footer>
+
+</div>
+<script>
+// Copy button: copies the quickstart commands, then shows "Copied" for 1.6 s.
+document.querySelectorAll('[data-copy-commands]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var cmd = 'curl -fsSLO https://postfly.org/compose.yml\ndocker compose up -d';
+    try { navigator.clipboard && navigator.clipboard.writeText(cmd); } catch (e) {}
+    var idle = btn.querySelector('.copy-idle'), done = btn.querySelector('.copy-done');
+    idle.style.display = 'none'; done.style.display = 'inline-flex';
+    clearTimeout(btn._t);
+    btn._t = setTimeout(function () { idle.style.display = 'inline-flex'; done.style.display = 'none'; }, 1600);
+  });
+});
+// Mobile menu: the hamburger toggles the panel; any link in it closes it.
+(function () {
+  var btn = document.querySelector('[data-menu-toggle]'), panel = document.querySelector('[data-menu-panel]');
+  if (!btn || !panel) return;
+  function set(open) {
+    panel.style.display = open ? '' : 'none';
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.querySelector('.menu-icon-open').style.display = open ? 'none' : 'inline-flex';
+    btn.querySelector('.menu-icon-close').style.display = open ? 'inline-flex' : 'none';
+  }
+  btn.addEventListener('click', function () { set(panel.style.display === 'none'); });
+  panel.querySelectorAll('[data-menu-close]').forEach(function (a) { a.addEventListener('click', function () { set(false); }); });
+})();
+</script>
+</body>
+</html>

@@ -19,6 +19,7 @@ Deployment is one app container plus PostgreSQL. Protect that in every decision.
 - `brand/`: the source logo files. `deploy/`: the Docker Compose files, and the load test in
   `deploy/loadtest/`. The root `Dockerfile` builds the web app, embeds it in the backend jar
   and produces one image.
+- `design/website-reference/`: the approved design of the homepage of postfly.org.
 
 Keep the names the shadcn CLI generated (`apps/web`, `packages/ui`, the config packages, the
 `@workspace/*` scope).
@@ -751,6 +752,11 @@ Whole stack, built from the checkout:
   and the mark, `favicon.ico` and `apple-icon.png` as its icons in `apps/web/app/`. A file in
   `brand/` is replaced together with its copies. `logo.test.ts` compares them byte for byte,
   which is why the tests of the web app are run again when `brand/` changes (`turbo.json`).
+- `design/website-reference/` is the approved design of the homepage of postfly.org, as the
+  maintainer handed it over. `index.html` is the source of truth for its words, its layout, its
+  colors, fonts and spacing, and its animation, and the README there lists the tokens and the
+  timeline. Read exact values from its source, and never edit it. Its `brand/` has the logos
+  of `brand/`, byte for byte and without content credentials (`logo.test.ts`).
 - `.github/assets/postfly-flow.svg` is the animated diagram at the top of the README. Use it as
   it is, as an image (`<img>`): GitHub plays the CSS animations of an SVG in an image, and
   strips an `<svg>` or a `<style>` that is pasted into Markdown. Don't edit it by hand. An
@@ -781,7 +787,8 @@ Whole stack, built from the checkout:
   `./mvnw verify` fails on unformatted code; `./mvnw spotless:apply` fixes it.
 - Exceptions: lines that cannot be broken (URLs, long Tailwind class strings, Markdown table
   rows) and generated or tool-managed content (lockfiles, the copy of the OpenAPI document
-  and the client generated from it, the Next.js block in `apps/web/AGENTS.md`).
+  and the client generated from it, the Next.js block in `apps/web/AGENTS.md`), and the design
+  reference as it was handed over.
 
 ## Out of scope for v0.1
 
