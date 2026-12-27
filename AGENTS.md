@@ -790,5 +790,4 @@ Whole stack, built from the checkout:
 - A local CLI tunnel (`postfly listen`)
 - Object storage for large payloads, full-text body search
 - Verification challenge handlers (for example Slack `url_verification`, Meta `hub.challenge`)
-- Providers beyond GitHub, Stripe and generic HMAC
 - Horizontal scaling guarantees beyond "multiple instances can share one database safely"
