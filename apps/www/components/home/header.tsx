@@ -8,6 +8,9 @@ import { ButtonLink, WRAP } from "@/components/home/parts"
 import { LINKS, SECTIONS } from "@/lib/links"
 import { cn } from "@workspace/ui/lib/utils"
 
+/** The light button of the header, as the docs show it in their dark theme. */
+const LIGHT_ON_DARK = "dark:border-stone-700 dark:bg-stone-900 dark:text-stone-50"
+
 const NAV = [
   { href: SECTIONS.how, label: "How it works" },
   { href: SECTIONS.features, label: "Features" },
@@ -26,8 +29,10 @@ function NavLink({ href, className, ...props }: { href: string } & ComponentProp
 }
 
 /**
- * The header stays at the top while the page scrolls. Up to 960 pixels wide, a menu button
- * takes the place of its links and buttons, and opens them in a panel below it.
+ * The header of the site, at the top of the homepage and of the docs, where it stays while the
+ * page scrolls. Up to 960 pixels wide, a menu button takes the place of its links and buttons,
+ * and opens them in a panel below it. The homepage is light, and the docs can be dark too: the
+ * header has the colors of the homepage's dark sections there (`dark:`).
  */
 export function Header() {
   const [open, setOpen] = useState(false)
@@ -36,7 +41,7 @@ export function Header() {
 
   return (
     <header
-      className="sticky top-0 z-50 border-b border-stone-300/60 bg-stone-50/72 backdrop-blur-[16px] backdrop-saturate-[180%]"
+      className="sticky top-0 z-50 border-b border-stone-300/60 bg-stone-50/72 backdrop-blur-[16px] backdrop-saturate-[180%] dark:border-stone-800 dark:bg-stone-950/72"
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           close()
@@ -49,7 +54,12 @@ export function Header() {
           <img
             src="/brand/postfly-logo-light.svg"
             alt="Postfly"
-            className="block h-[26px] w-auto"
+            className="block h-[26px] w-auto dark:hidden"
+          />
+          <img
+            src="/brand/postfly-logo-dark.svg"
+            alt="Postfly"
+            className="hidden h-[26px] w-auto dark:block"
           />
         </a>
         <nav
@@ -57,13 +67,17 @@ export function Header() {
           className="flex items-center gap-x-[26px] gap-y-1 text-[14px] font-medium upto-960:hidden"
         >
           {NAV.map(({ href, label }) => (
-            <NavLink key={label} href={href} className="py-2 text-stone-700 no-underline">
+            <NavLink
+              key={label}
+              href={href}
+              className="py-2 text-stone-700 no-underline dark:text-stone-300"
+            >
               {label}
             </NavLink>
           ))}
         </nav>
         <div className="flex gap-2.5 upto-960:hidden">
-          <ButtonLink href={LINKS.github} look="light" small>
+          <ButtonLink href={LINKS.github} look="light" small className={LIGHT_ON_DARK}>
             <Icon name="star" className="size-[18px]" />
             Star on GitHub
           </ButtonLink>
@@ -78,20 +92,23 @@ export function Header() {
           aria-controls="mobile-menu"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="hidden size-11 cursor-pointer items-center justify-center rounded-[10px] border border-stone-200 bg-white/70 p-0 text-stone-900 upto-960:inline-flex"
+          className="hidden size-11 cursor-pointer items-center justify-center rounded-[10px] border border-stone-200 bg-white/70 p-0 text-stone-900 dark:border-stone-800 dark:bg-stone-900/70 dark:text-stone-50 upto-960:inline-flex"
         >
           <Icon name={open ? "close" : "menu"} className="size-[22px]" />
         </button>
       </div>
       <div hidden={!open}>
-        <div id="mobile-menu" className="hidden border-t border-stone-300/60 upto-960:block">
+        <div
+          id="mobile-menu"
+          className="hidden border-t border-stone-300/60 dark:border-stone-800 upto-960:block"
+        >
           <nav aria-label="Mobile" className={cn(WRAP, "flex flex-col pt-1 pb-5")}>
             {NAV.map(({ href, label }) => (
               <NavLink
                 key={label}
                 href={href}
                 onClick={close}
-                className="box-content flex min-h-12 items-center border-b border-stone-200 text-[16px] font-medium text-stone-900 no-underline"
+                className="box-content flex min-h-12 items-center border-b border-stone-200 text-[16px] font-medium text-stone-900 no-underline dark:border-stone-800 dark:text-stone-100"
               >
                 {label}
               </NavLink>
@@ -101,7 +118,7 @@ export function Header() {
                 href={LINKS.github}
                 look="light"
                 onClick={close}
-                className="justify-center"
+                className={cn("justify-center", LIGHT_ON_DARK)}
               >
                 <Icon name="star" className="size-[18px]" />
                 Star on GitHub

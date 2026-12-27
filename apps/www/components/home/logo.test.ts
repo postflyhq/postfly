@@ -58,4 +58,17 @@ describe("the website", () => {
       expect(image, file).toMatch(/\salt="Postfly[^"]*"/)
     }
   })
+
+  // The homepage is light. The docs can be dark, and their header has the logo for a dark
+  // background there, which shows its wordmark in light.
+  it("shows the logo for each theme in the header, each where the other is hidden", () => {
+    const header = images.filter(({ file }) => file === "header.tsx").map(({ image }) => image)
+
+    expect(header.map((image) => /src="\/brand\/([^"]+)"/.exec(image)?.[1])).toEqual([
+      "postfly-logo-light.svg",
+      "postfly-logo-dark.svg",
+    ])
+    expect(header[0]).toContain("dark:hidden")
+    expect(header[1]).toMatch(/"hidden [^"]*dark:block/)
+  })
 })

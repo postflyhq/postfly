@@ -779,7 +779,17 @@ Whole stack, built from the checkout:
   (`self-hosting.test.ts`). Its links lead to a section of the page, a guide or the
   repository (`page.test.ts`).
 - The homepage is light, whatever the theme of the docs (`forcedTheme` on `/`), and no key
-  changes the theme (`hotKey: false`).
+  changes the theme (`hotKey: false`). The docs follow the system until the reader picks a
+  theme, light or dark in the homepage's colors: the tokens of Fumadocs (`--color-fd-*`) are
+  steps of its palette, those of its dark sections in `.dark`. `dark:` goes by that class, not
+  by the system, so it never applies on the homepage. Orange text on a tint of orange takes the
+  darker step, as the open page in the sidebar does.
+- The docs have the header of the site above the layout of Fumadocs, which starts below a band
+  of the header's height (`--fd-banner-height` in `app/docs/layout.tsx`). A change of the
+  header's height changes the band.
+- The sidebar has the guides in groups (`GROUPS` in `lib/sidebar.ts`), and so has the list of
+  the guides at `/docs`. Every guide is in one group (`sidebar.test.ts`), so a new guide goes
+  into one. The groups are code and not a `meta.json`, which would be a file of `docs/`.
 - A picture that code draws is a route whose name has the extension of a picture, such as
   `og.png`, which a static host serves as one. A picture of the metadata that code draws
   (`opengraph-image.tsx`) would be a file without an extension.
