@@ -213,6 +213,19 @@ class ReleaseWorkflowTests {
         assertThat(notes("0.3.0", changelog).status()).isEqualTo(1);
     }
 
+    /**
+     * GitHub draws every line break in the notes of a release as a break, so the lines of a
+     * paragraph or a list item are joined, and what keeps its lines keeps them.
+     */
+    @Test
+    void releaseNotesJoinTheLinesOfAParagraphOrAListItem(@TempDir Path folder)
+            throws IOException, InterruptedException {
+        Path changelog = folder.resolve("CHANGELOG.md");
+        Files.writeString(changelog, "# Changelog\n\n## [0.2.0] - 2027-02-01\n\n" + WRAPPED);
+
+        assertThat(notes("0.2.0", changelog)).isEqualTo(new Result(0, JOINED));
+    }
+
     @Test
     void releaseWithoutNotesIsRefused(@TempDir Path folder)
             throws IOException, InterruptedException {
@@ -260,6 +273,68 @@ class ReleaseWorkflowTests {
     }
 
     // Helpers
+
+    /** The notes of a release as CHANGELOG.md has them, wrapped at a width. */
+    private static final String WRAPPED =
+            """
+            The second release, with a paragraph that is
+            wrapped over two lines.
+
+            ### Added
+
+            - An item that is wrapped
+              over two lines.
+            - An item of one line.
+              - An item in an item that is
+                wrapped.
+            1. An item with a number that
+               is wrapped.
+
+            A line that ends in a hard break\\
+            stays apart, and so does one that ends in two spaces.\s\s
+            Like this one.
+
+            | A | table |
+            |---|---|
+            | stays | as it is |
+
+            > A quote
+            > stays.
+
+            ```sh
+            a command
+              that is indented
+            ```
+            """;
+
+    /** What GitHub is to be given of them. */
+    private static final String JOINED =
+            """
+            The second release, with a paragraph that is wrapped over two lines.
+
+            ### Added
+
+            - An item that is wrapped over two lines.
+            - An item of one line.
+              - An item in an item that is wrapped.
+            1. An item with a number that is wrapped.
+
+            A line that ends in a hard break\\
+            stays apart, and so does one that ends in two spaces.\s\s
+            Like this one.
+
+            | A | table |
+            |---|---|
+            | stays | as it is |
+
+            > A quote
+            > stays.
+
+            ```sh
+            a command
+              that is indented
+            ```
+            """;
 
     private record Result(int status, String output) {}
 

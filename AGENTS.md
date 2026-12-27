@@ -195,6 +195,9 @@ Whole stack, built from the checkout:
 - `CONTRIBUTING.md` says how to make a release. Every section of `CHANGELOG.md` is a release,
   the newest first, with its version and its day (`## [0.1.0] - 2026-12-23`) and with notes, so
   that a tag finds them (`ReleaseWorkflowTests`). There is no section for what is not released.
+  GitHub draws every line break in the notes of a release as a break, so the script joins the
+  lines of a paragraph or a list item. `CHANGELOG.md` wraps at 100 characters, as every file
+  does.
 - The release logs in to GHCR with `GITHUB_TOKEN`, and has no secret of its own. The jobs that
   publish have `packages: write`, the others read. `ReleaseWorkflowTests` holds the workflow to
   this, because it runs for the first time when it publishes.
