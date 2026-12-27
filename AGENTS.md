@@ -757,9 +757,30 @@ Whole stack, built from the checkout:
   matter and leaves that heading out (`remarkGuideTitle`). A link to another guide names its
   file, as GitHub reads it (`deliveries.md#sending-again`), and goes to its page
   (`createRelativeLink`).
-- What the build reads outside `apps/www`, such as `docs/`, is an input of its task in
-  `apps/www/turbo.json`. Turborepo would otherwise answer with a build of the files that were.
-- The fonts are files of the site (`next/font/google`): no page asks Google for anything.
+- What the build or a test reads outside `apps/www`, such as `docs/`, is an input of its task
+  in `apps/www/turbo.json`. Turborepo would otherwise answer with a result of the files that
+  were.
+- The fonts are files of the site (`next/font/google`): no page asks Google for anything. Their
+  stacks are those of the design, and next/font adds no fallback of its own (`fallback: []`):
+  its fallback is Arial, which would draw a character that a font lacks, such as →, before the
+  fonts that the design names.
+- The homepage is `design/website-reference/index.html`, as components in `components/home/`.
+  Its colors are the design's, in the `@theme` of `app/global.css`: Tailwind's own stone and
+  orange are other colors (`orange-600` is not `#EA580C`). Its text sizes are `text-[15px]`,
+  because a named size sets a line height too, and its lines have the browser's height unless
+  the design sets one (`leading-[normal]` on the page). `upto-960:` and its kin are
+  `max-width` as the design's queries are: Tailwind's `max-*` leaves out the width itself.
+  The design measures some boxes without their borders, and those are `box-content`.
+- What moves on the homepage is CSS (`flight-*` in `app/global.css`), and the times and paths
+  are those of the design (`flight-panel.test.ts`). The Compose file that it shows is
+  shorter than `deploy/compose.yml` and has its image, settings and volumes
+  (`self-hosting.test.ts`). Its links lead to a section of the page, a guide or the
+  repository (`page.test.ts`).
+- The homepage is light, whatever the theme of the docs (`forcedTheme` on `/`), and no key
+  changes the theme (`hotKey: false`).
+- A picture that code draws is a route whose name has the extension of a picture, such as
+  `og.png`, which a static host serves as one. A picture of the metadata that code draws
+  (`opengraph-image.tsx`) would be a file without an extension.
 - The image has nothing of the site: `.dockerignore` leaves `apps/www` out, and the image
   builds the web UI alone (`DeployFilesTests`).
 
@@ -774,10 +795,11 @@ Whole stack, built from the checkout:
   round corners and without transparency, 180 and 1024 pixels wide. The avatar is the picture
   of the organization on GitHub. A change of the SVG makes all three again. `logo.test.ts`
   reads the colors of the bird out of the pictures and out of `favicon.ico`.
-- The web app has copies of these files: the logos and the mark in `apps/web/public/brand/`,
-  and the mark, `favicon.ico` and `apple-icon.png` as its icons in `apps/web/app/`. A file in
-  `brand/` is replaced together with its copies. `logo.test.ts` compares them byte for byte,
-  which is why the tests of the web app are run again when `brand/` changes (`turbo.json`).
+- The web app and the website have copies of these files: the logos and the mark in
+  `public/brand/`, and the mark, `favicon.ico` and `apple-icon.png` as their icons in `app/`.
+  A file in `brand/` is replaced together with its copies. The `logo.test.ts` of each compares
+  them byte for byte, which is why their tests are run again when `brand/` changes
+  (`turbo.json`).
 - `design/website-reference/` is the approved design of the homepage of postfly.org, as the
   maintainer handed it over. `index.html` is the source of truth for its words, its layout, its
   colors, fonts and spacing, and its animation, and the README there lists the tokens and the

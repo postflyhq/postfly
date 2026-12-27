@@ -52,6 +52,18 @@ describe("the site is a static export", () => {
     }
   })
 
+  // A picture of the metadata that code draws, such as `opengraph-image.tsx`, is written as a
+  // file without an extension, which Cloudflare serves as no picture. The picture that a shared
+  // link shows is a route whose name has one (`og.png`).
+  test("draws every picture into a file with the extension of a picture", () => {
+    const drawn = files.filter((file) =>
+      /(^|\/)(opengraph-image|twitter-image|icon|apple-icon)\.[jt]sx?$/.test(file)
+    )
+
+    expect(drawn).toEqual([])
+    expect(files).toContain("og.png/route.tsx")
+  })
+
   test("has no middleware and no proxy", () => {
     const beside = readdirSync(WWW).filter((name) => /^(middleware|proxy)\.[jt]sx?$/.test(name))
 

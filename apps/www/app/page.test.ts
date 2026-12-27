@@ -1,0 +1,56 @@
+import { existsSync } from "node:fs"
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
+import { describe, expect, it } from "vitest"
+
+import { GITHUB, SECTIONS } from "../lib/links"
+import Home from "./page"
+
+/*
+ * Every link of the homepage leads somewhere: to a section of the page, to a guide that there
+ * is, or to the repository on GitHub. The design has placeholders (`#docs`, `#github`) where
+ * the site has these.
+ */
+
+const ROOT = new URL("../../../", import.meta.url)
+const html = renderToStaticMarkup(createElement(Home))
+const ENTITIES: Record<string, string> = { amp: "&", quot: '"', "#x27": "'" }
+const links = [...html.matchAll(/<a\s[^>]*?href="([^"]*)"/g)].map(([, href]) =>
+  href!.replace(/&(amp|quot|#x27);/g, (_, name) => ENTITIES[name]!)
+)
+const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id))
+
+describe("the homepage", () => {
+  it("has links", () => {
+    expect(links.length).toBeGreaterThan(20)
+  })
+
+  it("has every section that the header leads to", () => {
+    for (const section of Object.values(SECTIONS)) {
+      expect(ids, section).toContain(section.slice(2))
+    }
+  })
+
+  it("leads to sections of the page, guides and the repository, and nowhere else", () => {
+    for (const link of links) {
+      if (link.startsWith("/#")) {
+        expect(ids, link).toContain(link.slice(2))
+      } else if (link.startsWith("/docs")) {
+        const guide = /^\/docs(?:\/([a-z-]+))?$/.exec(link)
+        expect(guide, link).not.toBeNull()
+        if (guide?.[1]) expect(existsSync(new URL(`docs/${guide[1]}.md`, ROOT)), link).toBe(true)
+      } else {
+        expect(link === GITHUB || link.startsWith(`${GITHUB}/`), link).toBe(true)
+      }
+    }
+  })
+
+  it("leads to files of the repository that there are", () => {
+    const files = links.flatMap((link) => /\/blob\/main\/(.+)$/.exec(link)?.[1] ?? [])
+
+    expect(files.length).toBeGreaterThan(0)
+    for (const file of files) {
+      expect(existsSync(new URL(file, ROOT)), file).toBe(true)
+    }
+  })
+})

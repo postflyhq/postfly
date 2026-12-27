@@ -3,7 +3,15 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "inputs": ["$TURBO_DEFAULT$", ".env*", "$TURBO_ROOT$/docs/**"]
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/docs/**"]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/docs/**",
+        "$TURBO_ROOT$/deploy/compose.yml",
+        "$TURBO_ROOT$/SECURITY.md"
+      ]
     }
   }
 }

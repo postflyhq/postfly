@@ -1,14 +1,40 @@
-import Link from "next/link"
+import { Faq } from "@/components/home/faq"
+import { Features } from "@/components/home/features"
+import { FinalCta } from "@/components/home/final-cta"
+import { Footer } from "@/components/home/footer"
+import { Header } from "@/components/home/header"
+import { Hero } from "@/components/home/hero"
+import { HowItWorks } from "@/components/home/how-it-works"
+import { Inspector } from "@/components/home/inspector"
+import { OpenSource } from "@/components/home/open-source"
+import { SelfHosting } from "@/components/home/self-hosting"
+import { ServiceRequest } from "@/components/home/service-request"
 
-/** A stand-in, until the homepage of the design reference takes its place. */
+/** The striped band at the very top, which scrolls away under the header. */
+const STRIPES =
+  "h-1.5 bg-[repeating-linear-gradient(-45deg,var(--color-orange-500)_0_12px,var(--color-stone-50)_12px_18px,var(--color-stone-900)_18px_30px,var(--color-stone-50)_30px_36px)]"
+
+/**
+ * The homepage, as design/website-reference/index.html draws it. It is light whatever the
+ * theme of the docs, and its lines have the browser's own height unless a part sets one.
+ */
 export default function HomePage() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-      <h1 className="font-display text-4xl font-bold">Postfly</h1>
-      <p className="text-fd-muted-foreground">Open source, self-hosted webhook gateway.</p>
-      <Link href="/docs" className="font-medium underline">
-        Documentation
-      </Link>
-    </main>
+    <div className="min-w-[320px] bg-stone-50 leading-[normal] text-stone-900 [color-scheme:light]">
+      <div aria-hidden="true" className={STRIPES} />
+      <Header />
+      <main>
+        <Hero />
+        <HowItWorks />
+        <Inspector />
+        <Features />
+        <SelfHosting />
+        <ServiceRequest />
+        <OpenSource />
+        <Faq />
+        <FinalCta />
+      </main>
+      <Footer />
+    </div>
   )
 }
