@@ -756,7 +756,9 @@ Whole stack, built from the checkout:
 - A guide starts with its title as a heading, for GitHub. Its page shows the title of the front
   matter and leaves that heading out (`remarkGuideTitle`). A link to another guide names its
   file, as GitHub reads it (`deliveries.md#sending-again`), and goes to its page
-  (`createRelativeLink`).
+  (`createRelativeLink`). Fumadocs takes only a link that starts with `./` or `../` for one to
+  a file, so `remarkGuideLinks` writes such a link from `./`. `guide-links.test.ts` asks
+  Fumadocs about every link between the guides.
 - What the build or a test reads outside `apps/www`, such as `docs/`, is an input of its task
   in `apps/www/turbo.json`. Turborepo would otherwise answer with a result of the files that
   were.
