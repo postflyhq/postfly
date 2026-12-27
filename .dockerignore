@@ -6,6 +6,9 @@
 **/out
 **/target
 
+# The website, postfly.org. The image has the web UI and the backend, and nothing of the site.
+apps/www
+
 # A local copy of the web export; the image gets a fresh one from the web build stage.
 backend/src/main/resources/static
 

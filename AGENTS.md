@@ -14,6 +14,9 @@ Deployment is one app container plus PostgreSQL. Protect that in every decision.
 - `apps/web/`: the Next.js app. It is built as a static export and served by Spring Boot from
   the same origin. It has its own `AGENTS.md` with the Next.js rules; read it before changing
   the web app.
+- `apps/www/`: the website, postfly.org: the homepage and the guides of `docs/`, on Next.js and
+  Fumadocs. It is a static export of its own and no part of the image. Its `AGENTS.md` has the
+  Next.js rules and where the docs of Fumadocs are.
 - `packages/ui/`: shared shadcn/ui components and the theme CSS, imported as `@workspace/ui/...`.
 - `packages/eslint-config/`, `packages/typescript-config/`: shared tooling config.
 - `brand/`: the source logo files. `deploy/`: the Docker Compose files, and the load test in
@@ -42,7 +45,8 @@ container.
 Web, run at the repository root. The pnpm version is pinned in `package.json`.
 
 - `pnpm install`: install dependencies.
-- `pnpm dev`: start the web app on port 3000. It proxies `/api` to the backend on port 8080.
+- `pnpm dev`: start the web app on port 3000 and the website on port 3001. The web app proxies
+  `/api` to the backend on port 8080.
 - `pnpm format`: format with Prettier. `pnpm format:check` only checks.
 - `pnpm exec turbo run lint typecheck test build`: what CI runs. Lint fails on warnings.
 - `pnpm --filter web test`: run the tests of the web app (Vitest).
@@ -737,6 +741,28 @@ Whole stack, built from the checkout:
   `static-export.test.ts` for what needs a server of Next.js. CI fails on a warning of the
   build of the export.
 
+### Website
+
+- `apps/www` is postfly.org, files on Cloudflare with no server of Next.js behind them
+  (`output: "export"`). The build writes every address as a file: a dynamic segment has
+  `generateStaticParams` and `dynamicParams = false`, and a route handler is a `GET` with
+  `revalidate = false`, which the build answers once, such as the index of the search at
+  `/api/search`. Nothing else that needs a server is there (`static-export.test.ts`).
+- The guides are the files of `docs/`, read where they are (`dir: "../../docs"` in
+  `lib/source.ts`) and never copied into `apps/www`. A file outside `apps/www` finds none of
+  its packages, which pnpm installs in `apps/www/node_modules`, so a compiled guide imports
+  nothing: a guide is Markdown without components, and the Markdown that Fumadocs renders
+  again for each page is off (`includeProcessedMarkdown: false`).
+- A guide starts with its title as a heading, for GitHub. Its page shows the title of the front
+  matter and leaves that heading out (`remarkGuideTitle`). A link to another guide names its
+  file, as GitHub reads it (`deliveries.md#sending-again`), and goes to its page
+  (`createRelativeLink`).
+- What the build reads outside `apps/www`, such as `docs/`, is an input of its task in
+  `apps/www/turbo.json`. Turborepo would otherwise answer with a build of the files that were.
+- The fonts are files of the site (`next/font/google`): no page asks Google for anything.
+- The image has nothing of the site: `.dockerignore` leaves `apps/www` out, and the image
+  builds the web UI alone (`DeployFilesTests`).
+
 ### Brand
 
 - Use the logo files in `brand/` as they are. Don't redraw, recolor or re-typeset the logo.
@@ -787,8 +813,8 @@ Whole stack, built from the checkout:
   `./mvnw verify` fails on unformatted code; `./mvnw spotless:apply` fixes it.
 - Exceptions: lines that cannot be broken (URLs, long Tailwind class strings, Markdown table
   rows) and generated or tool-managed content (lockfiles, the copy of the OpenAPI document
-  and the client generated from it, the Next.js block in `apps/web/AGENTS.md`), and the design
-  reference as it was handed over.
+  and the client generated from it, the Next.js block in the `AGENTS.md` of each app), and
+  the design reference as it was handed over.
 
 ## Out of scope for v0.1
 
