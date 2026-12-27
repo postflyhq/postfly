@@ -167,7 +167,9 @@ rest, and publishes nothing until every check has passed.
    again. When Postfly is the reason, fix it and release the next version: a tag that was
    pushed stays where it is.
 5. Set the version of the pom (`revision` in `backend/pom.xml`) to the next version, such as
-   `0.3.0-SNAPSHOT`, so that a build from the checkout is not taken for the release.
+   `0.3.0-SNAPSHOT`, so that a build from the checkout is not taken for the release. The OpenAPI
+   document has that version, so write its copy again, as
+   [After a change of the API](#after-a-change-of-the-api) says.
 
 After the first release, the package of the image is private, as every new package on GitHub
 is. Make it public, so that the Compose file can pull it without a sign-in: on the page of the

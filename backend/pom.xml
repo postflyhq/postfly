@@ -28,7 +28,7 @@
     </licenses>
 
     <properties>
-        <revision>0.1.0-SNAPSHOT</revision>
+        <revision>0.2.0-SNAPSHOT</revision>
         <java.version>25</java.version>
         <bouncycastle.version>1.87</bouncycastle.version>
         <springdoc.version>3.3.0</springdoc.version>
