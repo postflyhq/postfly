@@ -5,7 +5,7 @@ What changed in each release of Postfly. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1.0, a new minor version can
 still change a setting or a part of the API, and its notes say so.
 
-## [0.1.0] - 2026-12-23
+## [0.1.0] - 2026-12-27
 
 The first release of Postfly: a self-hosted gateway for the webhooks that come to you. Start it
 with the [quickstart](https://github.com/postflyhq/postfly/blob/main/docs/quickstart.md).
