@@ -59,7 +59,10 @@ test("the homepage has the accessibility that Lighthouse asks of a page on a pho
       "--only-categories=accessibility,performance",
       "--output=json",
       "--output-path=stdout",
-      "--chrome-flags=--headless=new",
+      // Without the sandbox of Chromium, as Playwright starts its browsers: Ubuntu 24.04, the
+      // system of CI's runners, keeps a Chromium of Playwright's from making it, and the browser
+      // stops before Lighthouse can reach it. The page is the export on this machine.
+      "--chrome-flags=--headless=new --no-sandbox",
     ],
     { env: { ...process.env, CHROME_PATH: chromium.executablePath() }, maxBuffer: 2 ** 26 }
   )
