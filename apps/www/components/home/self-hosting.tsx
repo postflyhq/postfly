@@ -11,14 +11,15 @@ const Key = ({ children }: { children: string }) => (
 
 /**
  * The Compose file, shorter than deploy/compose.yml: what it starts, and how. Its image, its
- * settings and its volumes are those of the file (`self-hosting.test.ts`).
+ * settings and its volumes are those of the file (`self-hosting.test.ts`). Its box is as wide as
+ * its longest line, or else below the text, so that it scrolls sideways only on a phone.
  */
 function ComposeFile() {
   return (
     <CodeWindow
       name="compose.yml"
       note="the entire deployment"
-      className="box-content flex-[1_1_480px] border border-stone-800"
+      className="box-content flex-[1_1_max-content] border border-stone-800"
     >
       <Key>name:</Key> postfly{"\n"}
       <Key>services:</Key>

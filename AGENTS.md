@@ -784,8 +784,9 @@ Whole stack, built from the checkout:
 - What moves on the homepage is CSS (`flight-*` in `app/global.css`), and the times and paths
   are those of the design (`flight-panel.test.ts`). The Compose file that it shows is
   shorter than `deploy/compose.yml` and has its image, settings and volumes
-  (`self-hosting.test.ts`). Its links lead to a section of the page, a guide or the
-  repository (`page.test.ts`).
+  (`self-hosting.test.ts`). Its box is as wide as its longest line (`max-content`), and goes
+  below the text where that does not fit beside it, so that it scrolls sideways only on a
+  phone. Its links lead to a section of the page, a guide or the repository (`page.test.ts`).
 - The site has the theme of the reader's system until they click the theme switch of the
   header (`ThemeToggle`), which turns it from light to dark or back, and keeps that. There are
   the two themes and no third. The switch is one button, in the header at every width and not

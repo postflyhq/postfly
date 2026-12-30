@@ -45,7 +45,15 @@ const jdbc = (url: string) => url.replace(/^(jdbc:postgresql:\/\/[^/:]+)\//, "$1
 /** The settings of the shell (`${NAME:-default}`) in a text, each with its default. */
 const variables = (text: string) => [...new Set(text.match(/\$\{[^}]*\}/g))].sort()
 
-const shown = preText(renderToStaticMarkup(createElement(SelfHosting)))
+/** The classes of the box of the file: the element around the bar with its name, and its lines. */
+function boxOf(html: string) {
+  const before = html.slice(0, html.indexOf(">compose.yml<"))
+  const lists = [...before.matchAll(/<div class="([^"]*)"/g)].map(([, list]) => list!.split(" "))
+  return lists.at(-2) ?? []
+}
+
+const html = renderToStaticMarkup(createElement(SelfHosting))
+const shown = preText(html)
 const snippet = parse(shown) as Compose
 const file = parse(COMPOSE) as Compose
 
@@ -78,6 +86,13 @@ describe("the Compose file on the homepage", () => {
     for (const variable of variables(shown)) {
       expect(COMPOSE, variable).toContain(variable)
     }
+  })
+
+  it("is as wide as its longest line, so that it scrolls sideways only on a phone", () => {
+    // The box starts at the width of its lines, and goes below the text where they do not fit
+    // beside it. On a phone it gets narrower than its lines and scrolls, as code does there.
+    expect(boxOf(html)).toEqual(expect.arrayContaining(["flex-[1_1_max-content]", "min-w-0"]))
+    expect(boxOf('<div class="a b"><div class="c"><span>compose.yml</span>')).toEqual(["a", "b"])
   })
 
   it("has the ports, the volumes and the order of start of deploy/compose.yml", () => {
