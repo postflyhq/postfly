@@ -65,6 +65,8 @@ Under **Settings > Build**:
   - `packages/*`
   - `docs/*`
   - `deploy/compose.yml`
+  - `.github/assets/screenshot-light.png`
+  - `.github/assets/screenshot-dark.png`
   - `apps/web/lib/api/openapi.json`
   - `package.json`
   - `pnpm-lock.yaml`

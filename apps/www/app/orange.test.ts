@@ -7,9 +7,9 @@ import Home from "./page"
 
 /*
  * The orange of words is the orange of the primary buttons, in both themes: on the homepage and
- * in the docs, where it is the primary color of Fumadocs. The pictures on the homepage, the
- * flight panel and the page of the web UI, have the colors of what they are pictures of, and
- * the code has colors of its own.
+ * in the docs, where it is the primary color of Fumadocs. The flight panel, a picture, has the
+ * colors of what it is a picture of, the screenshot of the web UI is a file, and the code has
+ * colors of its own.
  */
 
 const ORANGE = "orange-600"
@@ -17,8 +17,7 @@ const html = renderToStaticMarkup(createElement(Home))
 const CSS = readFileSync(new URL("global.css", import.meta.url), "utf8")
 
 /** A part that has colors of its own: a picture, or code. */
-const ownColors = (tag: string, name: string) =>
-  name === "pre" || /\sdata-stage="/.test(tag) || /\sclass="[^"]*\bshadow-inspector\b/.test(tag)
+const ownColors = (tag: string, name: string) => name === "pre" || /\sdata-stage="/.test(tag)
 
 /** The orange text colors of the page, outside the parts that have colors of their own. */
 function orangeWords(markup: string) {

@@ -35,12 +35,6 @@ const SHAPES = {
       <path d="M21 3v5h-5" />
     </>
   ),
-  filtered: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="m5.7 5.7 12.6 12.6" />
-    </>
-  ),
   github: (
     <path
       fill="currentColor"
@@ -63,12 +57,6 @@ const SHAPES = {
   ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z" />,
-  replay: (
-    <>
-      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-      <path d="M3 3v5h5" />
-    </>
-  ),
   route: (
     <>
       <path d="M16 3h5v5" />

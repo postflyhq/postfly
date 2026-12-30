@@ -773,14 +773,17 @@ Whole stack, built from the checkout:
   because a named size sets a line height too, and its lines have the browser's height unless
   the design sets one (`leading-[normal]` on the page). `upto-960:` and its kin are
   `max-width` as the design's queries are: Tailwind's `max-*` leaves out the width itself.
-  The design measures some boxes without their borders, and those are `box-content`.
+  The design measures some boxes without their borders, and those are `box-content`. The
+  Inspector section is the maintainer's own: its title alone, on one line at every width (as
+  large as the other titles where it fits, smaller where it does not), and below it the
+  screenshot of the README, as wide as the column. The design's text there and its drawing of
+  the page of an event are not on the homepage.
 - Orange words, and the orange icons beside words, are the orange of the primary buttons
   (`orange-600`, `#EA580C`) in both themes, on the homepage and in the docs, where it is the
   primary color of Fumadocs (`--color-fd-primary`). The design has `#C2410C` for them, and this
   is the maintainer's decision: on light it has 3.0:1 to 3.6:1, below the 4.5:1 that WCAG asks
-  of text, and on dark 4.9:1 or more. The pictures of the homepage, the flight panel and the
-  page of the web UI, have the colors of what they show, and code has colors of its own
-  (`orange.test.ts`).
+  of text, and on dark 4.9:1 or more. The flight panel, a picture, has the colors of what it
+  shows, and code has colors of its own (`orange.test.ts`).
 - What moves on the homepage is CSS (`flight-*` in `app/global.css`), and the times and paths
   are those of the design (`flight-panel.test.ts`). The Compose file that it shows is
   shorter than `deploy/compose.yml` and has its image, settings and volumes
@@ -876,7 +879,10 @@ Whole stack, built from the checkout:
 - The screenshot of the README (`.github/assets/screenshot-light.png` and `-dark.png`, chosen
   by the theme of the reader) is the page of an event, as `e2e/readme-screenshot.spec.ts`
   makes it. Never edit it by hand. When that page looks different, take it again with
-  `POSTFLY_SCREENSHOTS=1 pnpm --filter web e2e readme-screenshot`.
+  `POSTFLY_SCREENSHOTS=1 pnpm --filter web e2e readme-screenshot`. The homepage of the website
+  shows the same files, each in its theme, and has no copy of them: the build writes them as
+  `/screenshots/light.png` and `dark.png` (`app/screenshots/[file]/route.ts`,
+  `inspector.test.ts`).
 - No hard-coded hex colors in components. Use the theme tokens from
   `packages/ui/src/styles/globals.css` or Tailwind's `orange` and `stone` classes.
 - Orange is for Postfly and for what the admin does, never for a state. A state has a color
