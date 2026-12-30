@@ -118,19 +118,15 @@ class DeployFilesTests {
     @Test
     void composeFileStartsTheReleasedImage() throws IOException {
         Matcher repository =
-                Pattern.compile(
-                                "https://raw\\.githubusercontent\\.com/([\\w-]+)/postfly/main/"
-                                        + "deploy/compose\\.yml")
-                        .matcher(Files.readString(README));
-        assertThat(repository.find()).as("the README says where the Compose file is").isTrue();
-        assertThat(Files.readString(CONTRIBUTING))
-                .contains("git clone https://github.com/" + repository.group(1) + "/postfly.git");
+                Pattern.compile("\ngit clone https://github\\.com/([\\w-]+)/postfly\\.git\n")
+                        .matcher(Files.readString(CONTRIBUTING));
+        assertThat(repository.find()).as("the repository that CONTRIBUTING.md clones").isTrue();
 
         assertThat(postfly.get("image"))
                 .isEqualTo("ghcr.io/" + repository.group(1) + "/postfly:latest");
         assertThat(composeText)
                 .as("the Compose file says where the guide to the settings is")
-                .contains("https://github.com/" + repository.group(1) + "/postfly.");
+                .contains(" " + website() + "/docs/configuration.\n");
         assertThat(postgres.get("image")).isEqualTo("postgres:18");
         assertThat(Files.readString(GUIDE)).contains("Postfly needs PostgreSQL 18 or newer.");
     }
@@ -445,24 +441,21 @@ class DeployFilesTests {
                                 + " --build`");
     }
 
-    /** As someone starts Postfly who has Docker and nothing else, the quickstart above all. */
+    /**
+     * As someone starts Postfly who has Docker and nothing else, the quickstart above all. It
+     * downloads the Compose file from the website of the pom, which serves {@code
+     * deploy/compose.yml} as it is, at the name of the file (the tests of the website and CI hold
+     * it to that).
+     */
     @Test
     void quickstartStartsTheComposeFileOfTheRepositoryAsItIs() throws IOException {
-        List<String> commands = codeOf(QUICKSTART, "Start Postfly");
-        Matcher download =
-                Pattern.compile(
-                                "curl -fsSLO https://raw\\.githubusercontent\\.com/([\\w-]+)"
-                                        + "/postfly/main/(\\S+)")
-                        .matcher(commands.get(0));
-
-        assertThat(download.matches()).as(commands.get(0)).isTrue();
-        assertThat(ROOT.resolve(download.group(2)).normalize()).isEqualTo(COMPOSE.normalize());
+        assertThat(codeOf(QUICKSTART, "Start Postfly"))
+                .containsExactly(
+                        "curl -fsSLO " + website() + "/" + COMPOSE.getFileName(),
+                        "docker compose up -d");
         assertThat(COMPOSE.getFileName())
                 .as("a name that Compose finds by itself in the folder")
                 .hasToString("compose.yml");
-        assertThat(postfly.get("image"))
-                .isEqualTo("ghcr.io/" + download.group(1) + "/postfly:latest");
-        assertThat(commands).containsExactly(commands.get(0), "docker compose up -d");
     }
 
     /**
@@ -584,6 +577,15 @@ class DeployFilesTests {
         assertThat(list(postfly.get("env_file")))
                 .as("the key in .env reaches Postfly")
                 .containsExactly(Map.of("path", ".env", "required", false));
+    }
+
+    /** The address of the website, postfly.org: the {@code url} of the pom. */
+    static String website() throws IOException {
+        Matcher url =
+                Pattern.compile("\n    <url>(https://[\\w.-]+)</url>\n")
+                        .matcher(Files.readString(Path.of("pom.xml")));
+        assertThat(url.find()).as("the url of the pom").isTrue();
+        return url.group(1);
     }
 
     /** The last stage of the Dockerfile: what the image is. */

@@ -37,7 +37,7 @@ next to PostgreSQL: no Redis, no Kafka, no other services.
 You need Docker with Compose.
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/postflyhq/postfly/main/deploy/compose.yml
+curl -fsSLO https://postfly.org/compose.yml
 docker compose up -d
 ```
 

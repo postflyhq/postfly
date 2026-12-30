@@ -21,7 +21,8 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/brand/**",
         "$TURBO_ROOT$/design/website-reference/**",
-        "$TURBO_ROOT$/CONTRIBUTING.md"
+        "$TURBO_ROOT$/docs/**",
+        "$TURBO_ROOT$/backend/pom.xml"
       ]
     },
     "e2e": {

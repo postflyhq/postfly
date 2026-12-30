@@ -90,22 +90,20 @@ describe("the links of the user menu", () => {
     expect(API_KEYS_PATH.split("#")[0]).toBe(SETTINGS_NAV.href)
   })
 
-  test("lead to the guides in the repository that CONTRIBUTING.md names", () => {
-    const contributing = readFileSync(new URL("CONTRIBUTING.md", ROOT), "utf8")
-    const repository = /git clone (https:\/\/github\.com\/[\w-]+\/[\w-]+)\.git/.exec(
-      contributing
-    )?.[1]
+  test("lead to the guides on the website that the pom names", () => {
+    const pom = readFileSync(new URL("backend/pom.xml", ROOT), "utf8")
+    const site = /\n {4}<url>(https:\/\/[\w.-]+)<\/url>\n/.exec(pom)?.[1]
 
-    expect(repository).toBeDefined()
-    expect(DOCS_URL).toBe(`${repository}/tree/main/docs`)
-    expect(existsSync(new URL("docs/", ROOT))).toBe(true)
+    expect(site).toBeDefined()
+    expect(DOCS_URL).toBe(`${site}/docs`)
   })
 })
 
 describe("a link to a guide", () => {
-  test.each(GUIDES)("leads to a heading that the guide has, as GitHub names it: %s", (link) => {
+  // The website names a heading as GitHub does (github-slugger, in Fumadocs).
+  test.each(GUIDES)("leads to a heading that the guide has, as the site names it: %s", (link) => {
     const [guide = "", heading] = link.slice(DOCS_URL.length + 1).split("#")
-    const text = readFileSync(new URL(`docs/${guide}`, ROOT), "utf8")
+    const text = readFileSync(new URL(`docs/${guide}.md`, ROOT), "utf8")
     const headings = [...text.matchAll(/^#{1,6} (.+)$/gm)].map((match) =>
       (match[1] ?? "")
         .toLowerCase()

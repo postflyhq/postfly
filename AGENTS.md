@@ -109,7 +109,8 @@ Whole stack, built from the checkout:
 - A new issue starts with a form of `.github/ISSUE_TEMPLATE`, and a vulnerability goes to
   `SECURITY.md` instead. GitHub leaves out a form that it cannot read, so `IssueTemplatesTests`
   holds the forms to its schema. A form links a file by its address on GitHub, as a guide does:
-  a relative link leads nowhere from an issue.
+  a relative link leads nowhere from an issue. The guides as a whole are read on the website:
+  the chooser and the Compose file lead to their pages there.
 - A guide says what Postfly does in the words of the web UI, and the tests hold it to the code:
   `ProvidersGuideTests` what `docs/providers.md` says about the verifiers, and
   `DeployFilesTests` the commands of `docs/quickstart.md` and `docs/backup-and-upgrade.md` and
@@ -719,6 +720,9 @@ Whole stack, built from the checkout:
 - A page of the sidebar is an item in `lib/navigation.ts`. Which item is marked, the
   breadcrumbs and the title in the sidebar come from there. `navigation.test.ts` looks for
   the file of every page.
+- A link to a guide is there too (`*_GUIDE`, `GUIDES`): to its page on the website, whose
+  address is the `url` of the pom (`DOCS_URL`), and to a heading by the name that GitHub and
+  the site give it. `navigation.test.ts` looks for the heading in the guide.
 - Nothing reads a cookie when the pages are built. What depends on one, such as whether the
   sidebar is open, is read in the browser as an outside store (`useSidebarOpen`), so that the
   page as it was built and the page in the browser do not disagree.
@@ -868,7 +872,9 @@ Whole stack, built from the checkout:
 - `/compose.yml` is `deploy/compose.yml` byte for byte, which a route handler returns
   (`app/compose.yml/route.ts`). There is one Compose file, and nothing copies it. CI holds the
   file of the export to it (`cmp`), and fails on a warning of the build of the site, as it does
-  for the web app: a warning is about something that may not work as a file.
+  for the web app: a warning is about something that may not work as a file. The quickstart and
+  the README download it from there, the address of the site in the pom (`DeployFilesTests`),
+  and the homepage shows the commands of the quickstart (`deploy.test.ts`).
 - Cloudflare builds the site from GitHub and deploys `out/` as a Worker with static assets
   and no script (Workers Builds, `wrangler.jsonc`): `main` goes live, and a pull request gets a
   preview. GitHub has no token of Cloudflare. The settings in the dashboard are in

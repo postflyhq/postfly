@@ -40,37 +40,35 @@ export const FAILED_DELIVERIES_PATH = "/failed-deliveries"
 /** Where the user menu leads to for the API keys. */
 export const API_KEYS_PATH = "/settings#api-keys"
 
-/**
- * The guides. They are in the repository until the website has them.
- */
-export const DOCS_URL = "https://github.com/postflyhq/postfly/tree/main/docs"
+/** The guides, on the website, which publishes them from the main branch of the repository. */
+export const DOCS_URL = "https://postfly.org/docs"
 
 /** Where the guides say how to set the address that the URL of every source starts with. */
-export const PUBLIC_URL_GUIDE = `${DOCS_URL}/configuration.md#the-public-url`
+export const PUBLIC_URL_GUIDE = `${DOCS_URL}/configuration#the-public-url`
 
 /** Where the guides say how a destination checks that a request comes from Postfly. */
-export const SIGNING_GUIDE = `${DOCS_URL}/deliveries.md#checking-that-a-request-comes-from-postfly`
+export const SIGNING_GUIDE = `${DOCS_URL}/deliveries#checking-that-a-request-comes-from-postfly`
 
 /** Where the guides say which headers a destination can have, and how they are sent. */
-export const HEADERS_GUIDE = `${DOCS_URL}/deliveries.md#2-the-headers-of-the-destination`
+export const HEADERS_GUIDE = `${DOCS_URL}/deliveries#2-the-headers-of-the-destination`
 
 /** Where the guides say what a test request to a destination is. */
-export const TEST_REQUEST_GUIDE = `${DOCS_URL}/deliveries.md#a-test-request`
+export const TEST_REQUEST_GUIDE = `${DOCS_URL}/deliveries#a-test-request`
 
 /** Where the guides say what the filter rules of a connection are, and how they compare. */
-export const FILTERS_GUIDE = `${DOCS_URL}/filters.md#operators`
+export const FILTERS_GUIDE = `${DOCS_URL}/filters#operators`
 
 /** Where the guides say what the retry policy of a connection is. */
-export const RETRY_POLICY_GUIDE = `${DOCS_URL}/retries.md#the-retry-policy`
+export const RETRY_POLICY_GUIDE = `${DOCS_URL}/retries#the-retry-policy`
 
 /** The guide to a retry of a failed delivery, and to a replay. */
-export const RETRY_GUIDE = `${DOCS_URL}/deliveries.md#sending-again`
+export const RETRY_GUIDE = `${DOCS_URL}/deliveries#sending-again`
 
 /** Where the guides say what an API key is, and what it can do. */
-export const API_KEY_GUIDE = `${DOCS_URL}/api.md#an-api-key`
+export const API_KEY_GUIDE = `${DOCS_URL}/api#an-api-key`
 
 /** Where the guides say how long Postfly keeps an event, and how to change it. */
-export const OLD_EVENTS_GUIDE = `${DOCS_URL}/configuration.md#old-events`
+export const OLD_EVENTS_GUIDE = `${DOCS_URL}/configuration#old-events`
 
 /** The guides that the pages link to, for a test to look for their headings. */
 export const GUIDES = [

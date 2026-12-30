@@ -87,8 +87,11 @@ Build**, where the settings of the form can be changed too:
 
 ### The domain
 
-1. In the Worker `postfly-www`, under **Settings > Domains & Routes**, add a **Custom Domain**:
-   `postfly.org`. Cloudflare creates its DNS record.
+1. In the Worker `postfly-www`, in its tab **Domains**, add a **Custom domain**: `postfly.org`.
+   Cloudflare creates its DNS record and its certificate. A resolver that was asked for the
+   name before may keep the answer that there is none for 30 minutes, and some keep it longer,
+   such as that of a mobile network. Another resolver tells whether the site is there:
+   `dig +short postfly.org @1.1.1.1`.
 2. In the DNS records of `postfly.org`, add an `A` record for `www` with the address `192.0.2.0`,
    **Proxied**. The address is a placeholder: no request goes there, and the redirect below
    answers it.
