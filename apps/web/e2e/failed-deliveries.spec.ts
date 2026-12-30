@@ -93,7 +93,7 @@ test.describe("the list of failed deliveries", () => {
     await page.goto(PATH)
     const list = failedPage(page)
 
-    await expect(list.guide).toHaveAttribute("href", /\/docs\/deliveries\.md#sending-again$/)
+    await expect(list.guide).toHaveAttribute("href", /\/docs\/deliveries#sending-again$/)
     await expect(list.guide).toHaveAttribute("target", "_blank")
     await list.failedEvents.click()
 

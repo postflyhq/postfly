@@ -650,12 +650,12 @@ test.describe("the form of a new destination", () => {
 
     await expect(headers).toHaveAttribute(
       "href",
-      /\/docs\/deliveries\.md#2-the-headers-of-the-destination$/
+      /\/docs\/deliveries#2-the-headers-of-the-destination$/
     )
     await expect(signing).toHaveText("how to check a signature")
     await expect(signing).toHaveAttribute(
       "href",
-      /\/docs\/deliveries\.md#checking-that-a-request-comes-from-postfly$/
+      /\/docs\/deliveries#checking-that-a-request-comes-from-postfly$/
     )
     for (const link of [headers, signing]) {
       await expect(link).toHaveAttribute("target", "_blank")
@@ -742,7 +742,7 @@ test.describe("the page of a destination", () => {
       name: "what a test request is",
     })
 
-    await expect(link).toHaveAttribute("href", /\/docs\/deliveries\.md#a-test-request$/)
+    await expect(link).toHaveAttribute("href", /\/docs\/deliveries#a-test-request$/)
     await expect(link).toHaveAttribute("target", "_blank")
     await expect(link).toHaveAttribute("rel", "noreferrer")
   })

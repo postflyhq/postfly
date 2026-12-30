@@ -823,7 +823,7 @@ test.describe("the page of a source", () => {
     await page.goto(pathOf(stage.plain.id))
     const link = sourcePages(page).sendTo.getByRole("link", { name: "POSTFLY_PUBLIC_URL" })
 
-    await expect(link).toHaveAttribute("href", /\/docs\/configuration\.md#the-public-url$/)
+    await expect(link).toHaveAttribute("href", /\/docs\/configuration#the-public-url$/)
     await expect(link).toHaveAttribute("target", "_blank")
     await expect(link).toHaveAttribute("rel", "noreferrer")
   })
