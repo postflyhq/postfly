@@ -40,7 +40,7 @@ describe("/compose.yml", () => {
  * Cloudflare's can check. They are held here to what the repository has.
  */
 describe("the deploy to Cloudflare", () => {
-  test("serves the files of the export alone, with the 404 page of the export", () => {
+  test("serves the files of the export alone, live and as a preview", () => {
     expect(wrangler).toEqual({
       name: "postfly-www",
       compatibility_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
@@ -49,6 +49,7 @@ describe("the deploy to Cloudflare", () => {
         html_handling: "auto-trailing-slash",
         not_found_handling: "404-page",
       },
+      previews: {},
     })
   })
 
