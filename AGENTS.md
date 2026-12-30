@@ -761,7 +761,8 @@ Whole stack, built from the checkout:
   Fumadocs about every link between the guides.
 - What the build or a test reads outside `apps/www`, such as `docs/`, is an input of its task
   in `apps/www/turbo.json`. Turborepo would otherwise answer with a result of the files that
-  were.
+  were. What the build reads is a build watch path in `apps/www/README.md` too, or Cloudflare
+  does not build the site again when it changes (`deploy.test.ts`).
 - The fonts are files of the site (`next/font/google`): no page asks Google for anything. Their
   stacks are those of the design, and next/font adds no fallback of its own (`fallback: []`):
   its fallback is Arial, which would draw a character that a font lacks, such as →, before the
@@ -807,6 +808,14 @@ Whole stack, built from the checkout:
   Markdown without the front matter, and a link to another guide goes to its page
   (`guideText`). Fumadocs writes no Markdown of an operation, and no page has a `.md` file of
   its own: the addresses below `/docs/` are those of the pages (`llms.test.ts`).
+- `/compose.yml` is `deploy/compose.yml` byte for byte, which a route handler returns
+  (`app/compose.yml/route.ts`). There is one Compose file, and nothing copies it.
+- Cloudflare builds the site from GitHub and deploys `out/` as a Worker with static assets
+  and no script (Workers Builds, `wrangler.jsonc`): `main` goes live, and a pull request gets a
+  preview. GitHub has no token of Cloudflare. The settings in the dashboard are in
+  `apps/www/README.md`, and `deploy.test.ts` holds them to `wrangler.jsonc`, the package and
+  the Node.js of CI. Wrangler is no dependency: the build runs `npx wrangler@4`, which every
+  install of the workspace would otherwise download with its runtime.
 - A picture that code draws is a route whose name has the extension of a picture, such as
   `og.png`, which a static host serves as one. A picture of the metadata that code draws
   (`opengraph-image.tsx`) would be a file without an extension.

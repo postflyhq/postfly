@@ -28,6 +28,9 @@ dist
 # turbo
 .turbo
 
+# what `wrangler dev` keeps of a local preview of the website
+.wrangler/
+
 # misc
 .DS_Store
 *.pem

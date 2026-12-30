@@ -182,6 +182,7 @@ class DocsLinksTests {
         pages.add(ROOT.resolve("CHANGELOG.md"));
         pages.add(ROOT.resolve("AGENTS.md"));
         pages.add(ROOT.resolve("deploy/loadtest/README.md"));
+        pages.add(ROOT.resolve("apps/www/README.md"));
         try (Stream<Path> docs = Files.list(ROOT.resolve("docs"))) {
             docs.filter(page -> page.toString().endsWith(".md")).sorted().forEach(pages::add);
         }

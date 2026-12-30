@@ -6,7 +6,8 @@
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/docs/**",
-        "$TURBO_ROOT$/apps/web/lib/api/openapi.json"
+        "$TURBO_ROOT$/apps/web/lib/api/openapi.json",
+        "$TURBO_ROOT$/deploy/compose.yml"
       ]
     },
     "test": {
@@ -15,7 +16,8 @@
         "$TURBO_ROOT$/docs/**",
         "$TURBO_ROOT$/apps/web/lib/api/openapi.json",
         "$TURBO_ROOT$/deploy/compose.yml",
-        "$TURBO_ROOT$/SECURITY.md"
+        "$TURBO_ROOT$/SECURITY.md",
+        "$TURBO_ROOT$/.github/workflows/ci.yml"
       ]
     }
   }

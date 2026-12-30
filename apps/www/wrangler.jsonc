@@ -1,0 +1,14 @@
+// postfly.org on Cloudflare Workers: the files of the static export (`pnpm build` writes them
+// to out/), with no Worker script. Workers Builds deploys it from GitHub, with the settings of
+// README.md.
+{
+  "name": "postfly-www",
+  "compatibility_date": "2026-12-30",
+  "assets": {
+    "directory": "./out",
+    // /docs/quickstart is docs/quickstart.html, and /docs/quickstart.html leads there.
+    "html_handling": "auto-trailing-slash",
+    // An address that is no file gets the 404 page of the export, with the status 404.
+    "not_found_handling": "404-page"
+  }
+}

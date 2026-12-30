@@ -84,6 +84,12 @@ SPRING_WEB_RESOURCES_STATIC_LOCATIONS=file:../apps/web/out/ ./mvnw spring-boot:r
 
 This needs the database too, as above.
 
+### Website
+
+`pnpm dev` also starts the website, postfly.org, on <http://localhost:3001>: the homepage, the
+guides of `docs/` and the API reference. [apps/www/README.md](apps/www/README.md) says how it is
+built and deployed.
+
 ### Checks
 
 These are the checks CI runs:
