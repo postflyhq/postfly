@@ -83,7 +83,7 @@ export function Header({ wrap = WRAP }: { wrap?: string }) {
           <ThemeToggle className={NEXT_TO_MENU} />
           <div className="flex gap-2.5 upto-960:hidden">
             <ButtonLink href={LINKS.github} look="light" small>
-              <Icon name="star" className="size-[18px]" />
+              <Icon name="github" className="size-[18px]" />
               Star on GitHub
             </ButtonLink>
             <ButtonLink href={SECTIONS.start} look="primary" small>
@@ -126,7 +126,7 @@ export function Header({ wrap = WRAP }: { wrap?: string }) {
                 onClick={close}
                 className="justify-center"
               >
-                <Icon name="star" className="size-[18px]" />
+                <Icon name="github" className="size-[18px]" />
                 Star on GitHub
               </ButtonLink>
               <ButtonLink

@@ -27,7 +27,7 @@ export function Hero() {
             <Icon name="arrow" className="size-[18px]" />
           </ButtonLink>
           <ButtonLink href={LINKS.github} look="light">
-            <Icon name="star" className="size-[18px]" />
+            <Icon name="github" className="size-[18px]" />
             View on GitHub
           </ButtonLink>
         </div>

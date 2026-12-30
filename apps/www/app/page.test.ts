@@ -3,6 +3,7 @@ import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
+import { Icon } from "../components/home/icons"
 import { GITHUB, SECTIONS } from "../lib/links"
 import Home from "./page"
 
@@ -19,6 +20,14 @@ const links = [...html.matchAll(/<a\s[^>]*?href="([^"]*)"/g)].map(([, href]) =>
   href!.replace(/&(amp|quot|#x27);/g, (_, name) => ENTITIES[name]!)
 )
 const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id))
+
+/** What an icon draws: the inside of its `<svg>`. */
+const shapesOf = (markup: string) =>
+  [...markup.matchAll(/<svg[^>]*>(.*?)<\/svg>/gs)].map(([, s]) => s)
+const GITHUB_MARK = shapesOf(renderToStaticMarkup(createElement(Icon, { name: "github" })))[0]
+const onGitHubLinks = [...html.matchAll(/<a\s[^>]*?href="(https:[^"]*)"[^>]*>(.*?)<\/a>/gs)]
+  .filter(([, href]) => href === GITHUB || href!.startsWith(`${GITHUB}/`))
+  .flatMap(([, , inside]) => shapesOf(inside!))
 
 describe("the homepage", () => {
   it("has links", () => {
@@ -43,6 +52,13 @@ describe("the homepage", () => {
         expect(link === GITHUB || link.startsWith(`${GITHUB}/`), link).toBe(true)
       }
     }
+  })
+
+  it("has GitHub's mark on the buttons that lead to GitHub, and no other icon there", () => {
+    // The header, its menu for a phone, and the hero.
+    expect(onGitHubLinks.length).toBeGreaterThanOrEqual(3)
+    for (const icon of onGitHubLinks) expect(icon).toBe(GITHUB_MARK)
+    expect(GITHUB_MARK).toMatch(/^<path fill="currentColor" stroke="none" d="M10\.226 17\.284c/)
   })
 
   it("leads to files of the repository that there are", () => {
