@@ -20,8 +20,37 @@ env:
   TURBO_TELEMETRY_DISABLED: 1
 
 jobs:
+  # Which part of the repository a pull request changes (.github/scripts/ci-scope.sh): the
+  # website alone, the backend alone, or everything. The other jobs leave out what only the other
+  # part needs. A push to main and a release run everything.
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # A pull request is checked out as its merge, whose first parent is the base.
+          fetch-depth: 2
+      - id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            git diff --name-only HEAD^1 HEAD | .github/scripts/ci-scope.sh >> "$GITHUB_OUTPUT"
+          else
+            echo "scope=everything" >> "$GITHUB_OUTPUT"
+          fi
+
+  # A job that is left out counts as passed for the checks that main requires. So each job runs
+  # unless the scope says otherwise, also when the scope is missing, as after a failure of the
+  # job that tells it.
   backend:
     name: Backend
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.scope != 'website' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -42,7 +71,11 @@ jobs:
 
   web:
     name: Web
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    env:
+      SCOPE: ${{ needs.changes.outputs.scope }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -61,31 +94,46 @@ jobs:
       # repository. This fails when the copy was changed and the types were not generated again.
       # The backend job fails when the copy is not the document that the API serves.
       - name: Check that the API client is generated from the committed document
+        if: env.SCOPE != 'website'
         run: |
           pnpm --filter web generate:api
           git diff --exit-code -- apps/web/lib/api
+      # Turborepo runs the tasks of the website alone for a change of the website, and leaves
+      # them out for a change of the backend, which they read nothing of (deploy.test.ts).
       - name: Lint, typecheck, test and build
-        run: pnpm exec turbo run lint typecheck test build
+        run: |
+          case "$SCOPE" in
+            website) only=(--filter=www) ;;
+            backend) only=(--filter='!www') ;;
+            *) only=() ;;
+          esac
+          pnpm exec turbo run lint typecheck test build "${only[@]}"
       # Spring Boot serves the web app as files. What Next.js warns about when it writes them
       # is something that may not work as a file, so no warning is let through.
       - name: Check that the export builds without a warning
+        if: env.SCOPE != 'website'
         run: |
           pnpm --filter web build 2>&1 | tee build.log
           ! grep --ignore-case --extended-regexp 'warn|⚠' build.log
       # postfly.org is files on Cloudflare, with no server of Next.js behind them, so the same
       # holds for the website.
       - name: Check that the website builds without a warning
+        if: env.SCOPE != 'backend'
         run: |
           pnpm --filter www build 2>&1 | tee www-build.log
           ! grep --ignore-case --extended-regexp 'warn|⚠' www-build.log
       # The quickstart downloads https://postfly.org/compose.yml, which is this file of the
       # export, and has to be the one of the repository.
       - name: Check that the website serves deploy/compose.yml as it is
+        if: env.SCOPE != 'backend'
         run: cmp apps/www/out/compose.yml deploy/compose.yml
 
   e2e:
     name: End-to-end
-    needs: [backend, web]
+    needs: [changes, backend, web]
+    if: >-
+      ${{ !cancelled() && needs.changes.outputs.scope != 'website'
+      && needs.backend.result == 'success' && needs.web.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -121,7 +169,10 @@ jobs:
 
   docker:
     name: Docker image
-    needs: [backend, web]
+    needs: [changes, backend, web]
+    if: >-
+      ${{ !cancelled() && needs.changes.outputs.scope != 'website'
+      && needs.backend.result == 'success' && needs.web.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       # What "docker compose" reads below: the file that people download, and on top of it the

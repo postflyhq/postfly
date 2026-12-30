@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 
 import { describe, expect, test } from "vitest"
 
@@ -18,6 +18,14 @@ const setting = (name: string) =>
 
 /** The build watch paths that README.md lists. */
 const watched = [...readme.matchAll(/^ {2}- `([^`]+)`$/gm)].map(([, path]) => path!)
+
+/** The code and the settings of the website, without what is installed or built. */
+const sources = (folder = WWW): URL[] =>
+  readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name.startsWith(".") || ["node_modules", "out"].includes(entry.name)) return []
+    if (entry.isDirectory()) return sources(new URL(`${entry.name}/`, folder))
+    return /\.(ts|tsx|js|mjs|json|jsonc)$/.test(entry.name) ? [new URL(entry.name, folder)] : []
+  })
 
 describe("/compose.yml", () => {
   test("is deploy/compose.yml, byte for byte", async () => {
@@ -82,6 +90,30 @@ describe("the deploy to Cloudflare", () => {
         watched.some((rule) => covers(rule, path)),
         path
       ).toBe(true)
+    }
+  })
+})
+
+/**
+ * CI leaves out the tasks of the website for a pull request that changes the backend alone
+ * (.github/scripts/ci-scope.sh), so neither the build of the website nor its tests read a file
+ * of the backend.
+ */
+describe("the scope of CI", () => {
+  test("has the website read nothing of the backend", () => {
+    const { tasks } = JSON.parse(read("turbo.json"))
+    const inputs = Object.values<{ inputs: string[] }>(tasks).flatMap(({ inputs }) => inputs)
+    // This test names the folder of the backend itself.
+    const files = sources().filter((file) => file.href !== import.meta.url)
+    const names = files.map((file) => file.href.slice(WWW.href.length))
+
+    expect(inputs.length).toBeGreaterThan(0)
+    expect(names).toEqual(expect.arrayContaining(["next.config.ts", "lib/openapi.ts"]))
+    for (const input of inputs) expect(input).not.toMatch(/backend/)
+    for (const file of files) {
+      const text = readFileSync(file, "utf8")
+
+      expect(text, String(file)).not.toMatch(/[/"'`]backend\b|\bbackend\//)
     }
   })
 })

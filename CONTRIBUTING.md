@@ -113,6 +113,11 @@ The first command downloads the browser, once. The second one builds the web app
 backend on port 18080 with a PostgreSQL container of its own, and runs the tests in
 `apps/web/e2e/`. It needs JDK 25 and Docker, and throws its data away when it is done.
 
+A pull request that changes the website alone, `apps/www` without its `README.md` and its
+`package.json`, which the backend's tests read, gets the checks of the website alone. One that
+changes `backend/` alone gets every check but those of the website. Any other pull request, and
+every push to `main`, gets all of them.
+
 ### After a change of the API
 
 The API describes itself in an OpenAPI document, at `/api/openapi.json`. The repository has a
@@ -141,8 +146,8 @@ the result, and has the numbers of the last measured run.
   [Developer Certificate of Origin](https://developercertificate.org/). There is no CLA.
 - **Every behavior that a change promises has a test,** and the guides in `docs/` change in the
   same pull request as the behavior that they describe.
-- **The checks above pass** before a pull request is reviewed. CI runs them on every pull
-  request.
+- **The checks above pass** before a pull request is reviewed. CI runs those that the change can
+  affect on every pull request, as above.
 
 To add signature verification for another provider, follow
 [docs/adding-a-verifier.md](docs/adding-a-verifier.md).

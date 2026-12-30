@@ -210,6 +210,24 @@ Whole stack, built from the checkout:
   in CI and in a release. It fills the cache of the builder in use, so a job that sets up a
   builder of its own does that first.
 
+### CI
+
+- A pull request runs what its change can affect (`.github/scripts/ci-scope.sh`, the job
+  `changes` of `ci.yml`). One that changes the website alone (`apps/www`) leaves out the
+  backend, the end-to-end tests and the image, and `web` runs the tasks of the website alone
+  (`--filter=www`). One that changes `backend/` alone leaves out the tasks and the checks of the
+  website. Any other pull request, every push to `main` and a release run everything.
+- A file of one part that the tests of another part read belongs to both, and changes
+  everything: the `README.md` of `apps/www`, which `DocsLinksTests` follows, and its
+  `package.json`, which `DeployFilesTests` looks for. So does every file outside `apps/www` and
+  `backend/`. A test that starts to read a file of the website from the backend or the web app
+  fails `CiScopeTests` until the script names the file. The website reads nothing of the backend
+  (`deploy.test.ts`).
+- GitHub counts a job that was left out as one that passed, for the checks that `main` requires.
+  So a job is left out by the scope alone (`scope != 'website'`) and runs also when the scope is
+  missing: its `if` starts with `!cancelled()`, in the place of the `success()` that GitHub would
+  add. A step goes by `env.SCOPE != ...` alike. `CiScopeTests` holds the workflow to this.
+
 ### Health, metrics and the log
 
 - Of the actuator, `/actuator/health` and its two groups are open, to anyone, and they say no
