@@ -55,6 +55,9 @@ Web, run at the repository root. The pnpm version is pinned in `package.json`.
 - `pnpm --filter web e2e`: build the export, start a throwaway Postfly with it on port 18080
   and run the end-to-end tests (Playwright). It needs JDK 25 and Docker, as the backend tests
   do, and once the browser: `pnpm --filter web exec playwright install chromium`.
+- `pnpm --filter www e2e`: build the website, serve its export on port 18081 as Cloudflare
+  serves it and run its end-to-end tests (Playwright). They use the browser of the web app's
+  tests, one version of Playwright for both.
 
 Whole stack, built from the checkout:
 `docker compose -f deploy/compose.yml -f deploy/compose.build.yml up --build`.
@@ -868,6 +871,19 @@ Whole stack, built from the checkout:
   (`opengraph-image.tsx`) would be a file without an extension.
 - The image has nothing of the site: `.dockerignore` leaves `apps/www` out, and the image
   builds the web UI alone (`DeployFilesTests`).
+- What takes a browser is a test in `apps/www/e2e/`, run by Playwright against the export as
+  Cloudflare serves it, by the settings of `wrangler.jsonc` (`e2e/support/serve.ts`): a page
+  without `.html`, and the nearest `404.html` as a 404. The tests read the site alone and run
+  side by side. No page asks another address for anything, and a test fails when one does
+  (`test` of `e2e/support/site.ts`). CI runs them in the job `web`, after the build of the site.
+- They try what only a browser can tell. The first screen at 1440×900 has the headline, the
+  subheading, the buttons and the whole panel. No width from 360 to 1920 scrolls sideways. The
+  menu of a phone opens and closes by a click, a tap on one of its links and the keyboard. The
+  panel has its diagram downwards up to 760 pixels, moves on one loop of 8 seconds and stands
+  still for whoever asks for less motion. Every link of the site leads to a page or a file that
+  is there, and to a part of the page that is there. The search finds a guide in the index that
+  the build wrote. The copy button, the theme switch and the logo are used as a reader uses
+  them.
 
 ### Brand
 

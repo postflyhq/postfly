@@ -113,6 +113,15 @@ The first command downloads the browser, once. The second one builds the web app
 backend on port 18080 with a PostgreSQL container of its own, and runs the tests in
 `apps/web/e2e/`. It needs JDK 25 and Docker, and throws its data away when it is done.
 
+CI drives the browser through the website too, as Cloudflare serves it:
+
+```sh
+pnpm --filter www e2e
+```
+
+It builds the website and serves `apps/www/out/` on port 18081, on this machine, for the tests
+in `apps/www/e2e/`.
+
 A pull request that changes the website alone, `apps/www` without its `README.md` and its
 `package.json`, which the backend's tests read, gets the checks of the website alone. One that
 changes `backend/` alone gets every check but those of the website. Any other pull request, and
