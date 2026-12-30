@@ -719,6 +719,9 @@ Whole stack, built from the checkout:
 - A page of the sidebar is an item in `lib/navigation.ts`. Which item is marked, the
   breadcrumbs and the title in the sidebar come from there. `navigation.test.ts` looks for
   the file of every page.
+- A link to a guide is there too (`*_GUIDE`, `GUIDES`): to its page on the website, whose
+  address is the `url` of the pom (`DOCS_URL`), and to a heading by the name that GitHub and
+  the site give it. `navigation.test.ts` looks for the heading in the guide.
 - Nothing reads a cookie when the pages are built. What depends on one, such as whether the
   sidebar is open, is read in the browser as an outside store (`useSidebarOpen`), so that the
   page as it was built and the page in the browser do not disagree.
