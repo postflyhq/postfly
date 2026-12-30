@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from "node:fs"
 
 import { describe, expect, test } from "vitest"
 
+import { QUICKSTART } from "../lib/links"
+import { SITE_URL } from "../lib/site"
 import { GET } from "./compose.yml/route"
 
 const WWW = new URL("../", import.meta.url)
@@ -32,6 +34,14 @@ describe("/compose.yml", () => {
     const served = Buffer.from(await (await GET()).arrayBuffer())
 
     expect(served.equals(readFileSync(new URL("deploy/compose.yml", ROOT)))).toBe(true)
+  })
+
+  test("is what the quickstart downloads, by the commands that the homepage shows", () => {
+    const guide = read("docs/quickstart.md", ROOT)
+    const commands = /\n## Start Postfly\n[^#]*?```sh\n([^`]*)```/.exec(guide)?.[1]
+
+    expect(commands?.trimEnd().split("\n")).toEqual(QUICKSTART)
+    expect(QUICKSTART[0]).toBe(`curl -fsSLO ${new URL("compose.yml", SITE_URL)}`)
   })
 })
 

@@ -868,7 +868,9 @@ Whole stack, built from the checkout:
 - `/compose.yml` is `deploy/compose.yml` byte for byte, which a route handler returns
   (`app/compose.yml/route.ts`). There is one Compose file, and nothing copies it. CI holds the
   file of the export to it (`cmp`), and fails on a warning of the build of the site, as it does
-  for the web app: a warning is about something that may not work as a file.
+  for the web app: a warning is about something that may not work as a file. The quickstart and
+  the README download it from there, the address of the site in the pom (`DeployFilesTests`),
+  and the homepage shows the commands of the quickstart (`deploy.test.ts`).
 - Cloudflare builds the site from GitHub and deploys `out/` as a Worker with static assets
   and no script (Workers Builds, `wrangler.jsonc`): `main` goes live, and a pull request gets a
   preview. GitHub has no token of Cloudflare. The settings in the dashboard are in

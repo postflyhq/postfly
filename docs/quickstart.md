@@ -15,7 +15,7 @@ program: there is no file to edit.
 In an empty folder:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/postflyhq/postfly/main/deploy/compose.yml
+curl -fsSLO https://postfly.org/compose.yml
 docker compose up -d
 ```
 
