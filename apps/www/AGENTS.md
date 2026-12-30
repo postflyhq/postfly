@@ -10,8 +10,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Fumadocs
 
-The docs are pages of [Fumadocs](https://fumadocs.dev): `fumadocs-core`, `fumadocs-ui` and
-`fumadocs-mdx`. Its APIs and conventions may differ from your training data, so read its docs
-for the task at hand before writing code: https://fumadocs.dev/llms.txt lists every page, and
-each page is also there as Markdown (`.md`). The rules of this site are in the `AGENTS.md` at the
-root of the repository, under "Website".
+The docs are pages of [Fumadocs](https://fumadocs.dev): `fumadocs-core`, `fumadocs-ui`,
+`fumadocs-mdx`, and `fumadocs-openapi` for the API reference. Its APIs and conventions may
+differ from your training data, so read its docs for the task at hand before writing code:
+https://fumadocs.dev/llms.txt lists every page, and each page is also there as Markdown (`.md`).
+The rules of this site are in the `AGENTS.md` at the root of the repository, under "Website".

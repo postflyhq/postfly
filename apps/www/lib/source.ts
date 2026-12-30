@@ -5,6 +5,7 @@ import { defineDocs } from "fumadocs-mdx/macro"
 
 import { remarkGuideLinks } from "@/lib/guide-links"
 import { remarkGuideTitle } from "@/lib/guide-title"
+import { openapi, referenceSource } from "@/lib/openapi"
 
 /**
  * The guides, as they are in the repository's docs/ folder. GitHub shows the same files, so
@@ -25,4 +26,9 @@ const guides = defineDocs({
   meta: { schema: metaSchema },
 })
 
-export const source = loader(guides.toFumadocsSource(), { baseUrl: "/docs" })
+/** The guides, and the API reference in the folder `reference` (`lib/openapi.ts`). */
+export const source = loader(
+  { guide: guides.toFumadocsSource(), operation: await referenceSource() },
+  // The plugin marks each operation in the sidebar with its method.
+  { baseUrl: "/docs", plugins: [openapi.loaderPlugin()] }
+)

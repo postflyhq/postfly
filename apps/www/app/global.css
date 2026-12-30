@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "fumadocs-ui/css/neutral.css";
 @import "fumadocs-ui/css/preset.css";
+@import "fumadocs-openapi/css/preset.css";
 
 @theme inline {
   /* The stacks of the design. */
@@ -118,6 +119,35 @@
   --color-fd-ring: var(--color-orange-400);
 }
 
+/*
+ * The API reference of fumadocs-openapi writes the methods in the 600 steps of Tailwind and the
+ * star of a required field in red-400. On the light docs that is less than text needs (GET has
+ * 3.1:1, PATCH 3.0:1, the star 2.8:1), so there they are the 700 steps, and in the sidebar,
+ * where the open page has a tint of orange, the 800 steps. The dark docs take the 400 steps,
+ * with 6.3:1 or more on stone-950. A parameter in the path of an operation is orange on a tint
+ * of it, and takes the darker step too.
+ */
+html:not(.dark) #nd-docs-layout {
+  --color-green-600: --theme(--color-green-700);
+  --color-yellow-600: --theme(--color-yellow-700);
+  --color-cyan-600: --theme(--color-cyan-700);
+  --color-blue-600: --theme(--color-blue-700);
+  --color-orange-600: --theme(--color-orange-700);
+  --color-red-600: --theme(--color-red-700);
+  --color-red-400: --theme(--color-red-700);
+
+  & .bg-fd-primary\/10.text-fd-primary {
+    color: var(--color-orange-800);
+  }
+}
+html:not(.dark) :is(#nd-sidebar, #nd-sidebar-mobile) {
+  --color-green-600: --theme(--color-green-800);
+  --color-yellow-600: --theme(--color-yellow-800);
+  --color-cyan-600: --theme(--color-cyan-800);
+  --color-blue-600: --theme(--color-blue-800);
+  --color-orange-600: --theme(--color-orange-800);
+  --color-red-600: --theme(--color-red-800);
+}
 /* The title of a page of the docs and its sections are Outfit, as the homepage's headings. */
 @layer base {
   #nd-page h1,

@@ -15,6 +15,7 @@
     "@workspace/ui": "workspace:*",
     "fumadocs-core": "17.0.7",
     "fumadocs-mdx": "16.1.7",
+    "fumadocs-openapi": "13.0.3",
     "fumadocs-ui": "17.0.7",
     "next": "16.4.6",
     "react": "19.3.1",

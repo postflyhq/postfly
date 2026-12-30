@@ -3,12 +3,17 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/docs/**"]
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/docs/**",
+        "$TURBO_ROOT$/apps/web/lib/api/openapi.json"
+      ]
     },
     "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/docs/**",
+        "$TURBO_ROOT$/apps/web/lib/api/openapi.json",
         "$TURBO_ROOT$/deploy/compose.yml",
         "$TURBO_ROOT$/SECURITY.md"
       ]

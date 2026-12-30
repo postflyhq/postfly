@@ -3,16 +3,28 @@ import { createRelativeLink } from "fumadocs-ui/mdx"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
+import { OpenAPIPage } from "@/components/api-page"
 import { getMDXComponents } from "@/components/mdx"
 import { source } from "@/lib/source"
 
-// Every guide is a page of the export. An address that is no guide is the 404 page.
+// Every guide and every operation is a page of the export. Any other address is the 404 page.
 export const dynamicParams = false
 
 export default async function GuidePage(props: PageProps<"/docs/[...slug]">) {
   const { slug } = await props.params
   const page = source.getPage(slug)
   if (!page) notFound()
+
+  if (page.type === "operation") {
+    return (
+      <DocsPage toc={page.data.toc} full={page.data.full}>
+        <DocsTitle>{page.data.title}</DocsTitle>
+        <DocsBody>
+          <OpenAPIPage {...page.data.getOpenAPIPageProps()} />
+        </DocsBody>
+      </DocsPage>
+    )
+  }
 
   const { body: Body, toc } = await page.data.load()
 

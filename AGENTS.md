@@ -790,6 +790,17 @@ Whole stack, built from the checkout:
 - The sidebar has the guides in groups (`GROUPS` in `lib/sidebar.ts`), and so has the list of
   the guides at `/docs`. Every guide is in one group (`sidebar.test.ts`), so a new guide goes
   into one. The groups are code and not a `meta.json`, which would be a file of `docs/`.
+- The API reference is made by the build from the copy of the OpenAPI document in
+  `apps/web/lib/api/` (`lib/openapi.ts`, fumadocs-openapi), never copied by hand: a page for
+  each operation at `/docs/reference/<tag>/<operation>`, in a folder for each tag, after the
+  guide to the API. A change of the API changes the reference with the copy, and
+  `openapi.test.ts` holds the pages to the operations of the document. The site's copy
+  (`forTheSite`) differs in two things: its examples send to `http://localhost:8080`, as
+  `docs/api.md` does, not to the address of the site, and go in by an API key where an
+  operation takes one, as a program does. It has no playground: a page sends nothing.
+- fumadocs-openapi writes the methods in Tailwind's 600 steps and the star of a required field
+  in red-400, too light for text on the light docs. There they are the 700 steps, and in the
+  sidebar, with the tint of the open page, the 800 steps (`app/global.css`).
 - A picture that code draws is a route whose name has the extension of a picture, such as
   `og.png`, which a static host serves as one. A picture of the metadata that code draws
   (`opengraph-image.tsx`) would be a file without an extension.
