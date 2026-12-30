@@ -801,6 +801,12 @@ Whole stack, built from the checkout:
 - fumadocs-openapi writes the methods in Tailwind's 600 steps and the star of a required field
   in red-400, too light for text on the light docs. There they are the 700 steps, and in the
   sidebar, with the tint of the open page, the 800 steps (`app/global.css`).
+- `/llms.txt` lists the pages for agents, as llmstxt.org lays it out: a section for each group
+  of the sidebar, and a link to each page with its description, or for an operation its method
+  and path (`listsOf`, on `llms()` of Fumadocs). `/llms-full.txt` has every guide, its own
+  Markdown without the front matter, and a link to another guide goes to its page
+  (`guideText`). Fumadocs writes no Markdown of an operation, and no page has a `.md` file of
+  its own: the addresses below `/docs/` are those of the pages (`llms.test.ts`).
 - A picture that code draws is a route whose name has the extension of a picture, such as
   `og.png`, which a static host serves as one. A picture of the metadata that code draws
   (`opengraph-image.tsx`) would be a file without an extension.
