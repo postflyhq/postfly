@@ -16,6 +16,8 @@ coverage
 # what a run of the end-to-end tests leaves: traces, and the report
 /apps/web/e2e/.results/
 /apps/web/e2e/.report/
+/apps/www/e2e/.results/
+/apps/www/e2e/.report/
 
 # next.js
 .next/
@@ -27,6 +29,9 @@ dist
 
 # turbo
 .turbo
+
+# what `wrangler dev` keeps of a local preview of the website
+.wrangler/
 
 # misc
 .DS_Store

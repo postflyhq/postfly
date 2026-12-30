@@ -8,8 +8,11 @@
 <p align="center">Open source, self-hosted webhook gateway.</p>
 
 <p align="center">
-  <img src=".github/assets/postfly-flow.svg" width="880"
-       alt="Webhooks from Stripe, GitHub and other senders flow into Postfly, which verifies, stores, routes and retries them on the way to your services">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/postfly-flow-dark.svg">
+    <img src=".github/assets/postfly-flow.svg" width="880"
+         alt="Webhooks from Stripe, GitHub and other senders flow into Postfly, which verifies, stores, routes and retries them on the way to your services">
+  </picture>
 </p>
 
 Postfly receives the webhooks of Stripe, GitHub and any other service on stable URLs, checks

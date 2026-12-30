@@ -32,6 +32,8 @@ class DocsLinksTests {
     private static final Pattern LINK = Pattern.compile("\\]\\(([^)\\s]+)\\)");
     private static final Pattern IMAGE = Pattern.compile("\\b(?:src|srcset)=\"([^\"\\s]+)\"");
     private static final String DIAGRAM = ".github/assets/postfly-flow.svg";
+    private static final String DARK_DIAGRAM = ".github/assets/postfly-flow-dark.svg";
+    private static final Pattern COLOR = Pattern.compile("#[0-9A-Fa-f]{6}|rgba\\([^)]*\\)");
     private static final Pattern HEADING = Pattern.compile("^#{1,6} +(.+?) *$");
     private static final Pattern FENCE = Pattern.compile("^ *```");
     private static final String OWNER = "postflyhq";
@@ -127,6 +129,7 @@ class DocsLinksTests {
                         "README.md: brand/postfly-logo-dark.svg",
                         "README.md: brand/postfly-logo-light.svg",
                         "README.md: " + DIAGRAM,
+                        "README.md: " + DARK_DIAGRAM,
                         "README.md: .github/assets/screenshot-light.png",
                         "README.md: .github/assets/screenshot-dark.png");
     }
@@ -134,7 +137,8 @@ class DocsLinksTests {
     /**
      * GitHub shows the diagram as an image, and an image is alone: it plays its own animations, and
      * it runs no script and loads no font, style sheet or picture from anywhere else. A diagram
-     * that needs one of those would show up broken, or not move.
+     * that needs one of those would show up broken, or not move. A reader with a dark theme gets
+     * the dark diagram.
      */
     @Test
     void diagramOfTheReadmeMovesByItselfAndNeedsNothingFromOutside() throws IOException {
@@ -142,22 +146,43 @@ class DocsLinksTests {
                 Files.exists(ROOT.resolve("README.md")), "the README is not next to the backend");
         String readme = Files.readString(ROOT.resolve("README.md"));
         assertThat(readme)
-                .as("as an image, with a text for whoever cannot see it")
+                .as("as an image, with a text for whoever cannot see it, dark in a dark theme")
                 .containsPattern(
-                        "<img src=\""
+                        "<picture>\\s*<source media=\"\\(prefers-color-scheme: dark\\)\" srcset=\""
+                                + Pattern.quote(DARK_DIAGRAM)
+                                + "\">\\s*<img src=\""
                                 + Pattern.quote(DIAGRAM)
-                                + "\" width=\"880\"\\s+alt=\"[^\"]{40,}\">");
+                                + "\" width=\"880\"\\s+alt=\"[^\"]{40,}\">\\s*</picture>");
         assertThat(readme).as("not pasted in: GitHub strips it").doesNotContain("<svg");
 
-        String diagram = Files.readString(ROOT.resolve(DIAGRAM));
+        for (String file : List.of(DIAGRAM, DARK_DIAGRAM)) {
+            String diagram = Files.readString(ROOT.resolve(file));
 
-        assertThat(diagram).startsWith("<svg ").contains("@keyframes");
-        assertThat(diagram)
-                .doesNotContain("<script")
-                .doesNotContain("<foreignObject")
-                .doesNotContain("@import")
-                .doesNotContainPattern("(?:href|src)=\"(?!#)")
-                .doesNotContainPattern("url\\((?!#)");
+            assertThat(diagram).as(file).startsWith("<svg ").contains("@keyframes");
+            assertThat(diagram)
+                    .as(file)
+                    .doesNotContain("<script")
+                    .doesNotContain("<foreignObject")
+                    .doesNotContain("@import")
+                    .doesNotContainPattern("(?:href|src)=\"(?!#)")
+                    .doesNotContainPattern("url\\((?!#)");
+            assertThat(diagram).as(file + ", without content credentials").doesNotContain("c2pa");
+        }
+    }
+
+    /**
+     * The dark diagram is the light one in other colors: the same boxes, words and paths, and the
+     * same animation. A change of one diagram is made to the other too.
+     */
+    @Test
+    void darkDiagramIsTheLightOneInOtherColors() throws IOException {
+        assumeTrue(Files.exists(ROOT.resolve(DIAGRAM)), "the diagram is not next to the backend");
+        String light = Files.readString(ROOT.resolve(DIAGRAM));
+        String dark = Files.readString(ROOT.resolve(DARK_DIAGRAM));
+
+        assertThat(dark).isNotEqualTo(light);
+        assertThat(COLOR.matcher(dark).replaceAll(""))
+                .isEqualTo(COLOR.matcher(light).replaceAll(""));
     }
 
     /** What GitHub makes of a heading, for a link to it. */
@@ -182,6 +207,7 @@ class DocsLinksTests {
         pages.add(ROOT.resolve("CHANGELOG.md"));
         pages.add(ROOT.resolve("AGENTS.md"));
         pages.add(ROOT.resolve("deploy/loadtest/README.md"));
+        pages.add(ROOT.resolve("apps/www/README.md"));
         try (Stream<Path> docs = Files.list(ROOT.resolve("docs"))) {
             docs.filter(page -> page.toString().endsWith(".md")).sorted().forEach(pages::add);
         }

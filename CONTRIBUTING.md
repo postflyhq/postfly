@@ -84,6 +84,12 @@ SPRING_WEB_RESOURCES_STATIC_LOCATIONS=file:../apps/web/out/ ./mvnw spring-boot:r
 
 This needs the database too, as above.
 
+### Website
+
+`pnpm dev` also starts the website, postfly.org, on <http://localhost:3001>: the homepage, the
+guides of `docs/` and the API reference. [apps/www/README.md](apps/www/README.md) says how it is
+built and deployed.
+
 ### Checks
 
 These are the checks CI runs:
@@ -106,6 +112,32 @@ pnpm --filter web e2e
 The first command downloads the browser, once. The second one builds the web app, starts the
 backend on port 18080 with a PostgreSQL container of its own, and runs the tests in
 `apps/web/e2e/`. It needs JDK 25 and Docker, and throws its data away when it is done.
+
+CI drives the browser through the website too, as Cloudflare serves it:
+
+```sh
+pnpm --filter www e2e
+```
+
+It builds the website and serves `apps/www/out/` on port 18081, on this machine, for the tests
+in `apps/www/e2e/`.
+
+CI also compares the homepage with its approved pictures in `apps/www/e2e/screenshots/`. They
+are made in Playwright's Docker image, where text looks the same on every machine, so this
+needs Docker:
+
+```sh
+pnpm --filter www screenshots
+```
+
+When the homepage is meant to look different, `pnpm --filter www screenshots --update-snapshots`
+draws the pictures again. Look at them before they go into a pull request, and say there why
+the page changed.
+
+A pull request that changes the website alone, `apps/www` without its `README.md` and its
+`package.json`, which the backend's tests read, gets the checks of the website alone. One that
+changes `backend/` alone gets every check but those of the website. Any other pull request, and
+every push to `main`, gets all of them.
 
 ### After a change of the API
 
@@ -134,9 +166,11 @@ the result, and has the numbers of the last measured run.
 - **Sign off every commit** with `git commit -s`, to certify the
   [Developer Certificate of Origin](https://developercertificate.org/). There is no CLA.
 - **Every behavior that a change promises has a test,** and the guides in `docs/` change in the
-  same pull request as the behavior that they describe.
-- **The checks above pass** before a pull request is reviewed. CI runs them on every pull
-  request.
+  same pull request as the behavior that they describe. postfly.org publishes the guides from
+  `main`, so a guide marks what no release has yet with a note: `> [!NOTE]`, then
+  `> Coming in the next release: ...`.
+- **The checks above pass** before a pull request is reviewed. CI runs those that the change can
+  affect on every pull request, as above.
 
 To add signature verification for another provider, follow
 [docs/adding-a-verifier.md](docs/adding-a-verifier.md).
@@ -149,7 +183,9 @@ rest, and publishes nothing until every check has passed.
 1. In a pull request, write the notes of the release into [CHANGELOG.md](CHANGELOG.md), under
    a heading with the version and the day, such as `## [0.2.0] - 2027-02-01`. Say there what
    an upgrade changes, such as a setting or a part of the API. The workflow refuses a release
-   without notes, and the notes become the text of the GitHub release.
+   without notes, and the notes become the text of the GitHub release. Take away the notes
+   "Coming in the next release" of the guides in `docs/`: the release has what they mark, and
+   the tests fail until they are gone.
 2. Once the pull request is merged, tag its commit on `main` and push the tag:
 
    ```sh

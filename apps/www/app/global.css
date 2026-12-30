@@ -1,0 +1,273 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+@import "fumadocs-openapi/css/preset.css";
+
+@theme inline {
+  /* The stacks of the design. */
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-outfit), var(--font-inter), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+/*
+ * The colors of the design (design/website-reference/index.html), each the step of Tailwind
+ * that its README names. Tailwind writes its own steps in OKLCH, and in sRGB they are not the
+ * design's: its orange-600 is #F54900, the design's #EA580C. The stone steps are the same.
+ */
+@theme {
+  --color-stone-50: #fafaf9;
+  --color-stone-100: #f5f5f4;
+  --color-stone-200: #e7e5e4;
+  --color-stone-300: #d6d3d1;
+  --color-stone-400: #a8a29e;
+  --color-stone-600: #57534e;
+  --color-stone-700: #44403c;
+  --color-stone-800: #292524;
+  --color-stone-900: #1c1917;
+  --color-stone-950: #0c0a09;
+  --color-orange-100: #ffedd5;
+  --color-orange-300: #fdba74;
+  --color-orange-400: #fb923c;
+  --color-orange-500: #f97316;
+  --color-orange-600: #ea580c;
+  --color-orange-700: #c2410c;
+  --color-orange-800: #9a3412;
+  --color-red-400: #f87171;
+  --color-red-500: #ef4444;
+  --color-red-600: #dc2626;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-amber-400: #fbbf24;
+  --color-amber-500: #f59e0b;
+  --color-amber-800: #92400e;
+  /* amber-500 at 12% on white, and opaque: it covers the words below it. */
+  --color-amber-tint: #fef4e2;
+  /* The same in the dark theme: amber-400 at 16% on stone-900 (postfly-flow-dark.svg). */
+  --color-amber-tint-dark: #403419;
+  /* The dots of the flight panel in the dark theme, as the dark diagram has them. */
+  --color-dot-dark: #262220;
+
+  --tracking-display: -0.015em;
+
+  --shadow-flight: 0 30px 60px -36px rgb(28 25 23 / 0.28);
+  --shadow-inspector: 0 40px 80px -32px rgb(28 25 23 / 0.5);
+}
+
+/*
+ * The widths at which the homepage changes, as the design has them: a `max-width` query takes
+ * its own width, where Tailwind's `max-*` stops just below it.
+ */
+@custom-variant upto-960 (@media (max-width: 960px));
+@custom-variant upto-760 (@media (max-width: 760px));
+@custom-variant upto-640 (@media (max-width: 640px));
+
+/*
+ * Whether the site is dark is a class of the page (`.dark`), which the theme of the reader's
+ * system sets until they click the switch of the header, and not the setting of the system
+ * that Tailwind's `dark:` follows by itself.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * The docs in the colors of the homepage: light as its sections on stone-50, dark as its dark
+ * sections on stone-950. Orange is for links and for what is chosen, in the orange of the
+ * buttons (orange-600) in both themes, as the homepage has its orange words.
+ */
+@theme {
+  --color-fd-background: var(--color-stone-50);
+  --color-fd-foreground: var(--color-stone-900);
+  --color-fd-muted: var(--color-stone-100);
+  --color-fd-muted-foreground: var(--color-stone-600);
+  --color-fd-popover: var(--color-white);
+  --color-fd-popover-foreground: var(--color-stone-900);
+  --color-fd-card: var(--color-white);
+  --color-fd-card-foreground: var(--color-stone-900);
+  --color-fd-border: var(--color-stone-200);
+  --color-fd-primary: var(--color-orange-600);
+  --color-fd-primary-foreground: var(--color-white);
+  --color-fd-secondary: var(--color-stone-100);
+  --color-fd-secondary-foreground: var(--color-stone-900);
+  --color-fd-accent: var(--color-stone-200);
+  --color-fd-accent-foreground: var(--color-stone-900);
+  --color-fd-ring: var(--color-orange-500);
+}
+
+.dark {
+  --color-fd-background: var(--color-stone-950);
+  --color-fd-foreground: var(--color-stone-200);
+  --color-fd-muted: var(--color-stone-900);
+  --color-fd-muted-foreground: var(--color-stone-400);
+  --color-fd-popover: var(--color-stone-900);
+  --color-fd-popover-foreground: var(--color-stone-200);
+  --color-fd-card: var(--color-stone-900);
+  --color-fd-card-foreground: var(--color-stone-200);
+  --color-fd-border: var(--color-stone-800);
+  --color-fd-primary: var(--color-orange-600);
+  --color-fd-primary-foreground: var(--color-white);
+  --color-fd-secondary: var(--color-stone-900);
+  --color-fd-secondary-foreground: var(--color-stone-200);
+  --color-fd-accent: var(--color-stone-800);
+  --color-fd-accent-foreground: var(--color-stone-100);
+  --color-fd-ring: var(--color-orange-400);
+}
+
+/*
+ * The API reference of fumadocs-openapi writes the methods in the 600 steps of Tailwind and the
+ * star of a required field in red-400. On the light docs that is less than text needs (GET has
+ * 3.1:1, PATCH 3.0:1, the star 2.8:1), so there they are the 700 steps, and in the sidebar,
+ * where the open page has a tint of orange, the 800 steps. The dark docs take the 400 steps,
+ * with 6.3:1 or more on stone-950. The primary orange of the docs is a color of its own
+ * (`--color-fd-primary`), which this leaves as it is.
+ */
+html:not(.dark) #nd-docs-layout {
+  --color-green-600: --theme(--color-green-700);
+  --color-yellow-600: --theme(--color-yellow-700);
+  --color-cyan-600: --theme(--color-cyan-700);
+  --color-blue-600: --theme(--color-blue-700);
+  --color-orange-600: --theme(--color-orange-700);
+  --color-red-600: --theme(--color-red-700);
+  --color-red-400: --theme(--color-red-700);
+}
+html:not(.dark) :is(#nd-sidebar, #nd-sidebar-mobile) {
+  --color-green-600: --theme(--color-green-800);
+  --color-yellow-600: --theme(--color-yellow-800);
+  --color-cyan-600: --theme(--color-cyan-800);
+  --color-blue-600: --theme(--color-blue-800);
+  --color-orange-600: --theme(--color-orange-800);
+  --color-red-600: --theme(--color-red-800);
+}
+/* The title of a page of the docs and its sections are Outfit, as the homepage's headings. */
+@layer base {
+  #nd-page h1,
+  #nd-page .prose h2 {
+    font-family: var(--font-display);
+    letter-spacing: var(--tracking-display);
+  }
+}
+
+/*
+ * The flight panel of the homepage: the packets, the flashes of the cards and the steps, and
+ * the words that pop up. All of it runs on one loop of 8 seconds, and each part starts at its
+ * own animation-delay. Nothing moves for whoever asked for less motion.
+ */
+@layer components {
+  .flight-packet {
+    fill: none;
+    stroke: var(--color-orange-500);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-dasharray: 22px 3000px;
+    filter: drop-shadow(0 0 var(--glow) --alpha(var(--color-orange-500) / 45%));
+    animation: flight-packet 8s cubic-bezier(0.45, 0, 0.25, 1) infinite both;
+  }
+  .flight-packet-forged {
+    stroke: var(--color-red-500);
+    filter: drop-shadow(0 0 var(--glow) --alpha(var(--color-red-500) / 45%));
+  }
+  .flight-hit {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+    animation: flight-hit 8s linear infinite both;
+  }
+  .flight-hit-verified {
+    background: --alpha(var(--color-orange-500) / 10%);
+    box-shadow: inset 0 0 0 1.5px var(--color-orange-500);
+  }
+  .flight-hit-forged {
+    background: --alpha(var(--color-red-500) / 10%);
+    box-shadow: inset 0 0 0 1.5px var(--color-red-500);
+  }
+  .flight-hit-delivered {
+    background: --alpha(var(--color-emerald-500) / 10%);
+    box-shadow: inset 0 0 0 1.5px var(--color-emerald-500);
+  }
+  .flight-hit-retrying {
+    background: --alpha(var(--color-amber-500) / 12%);
+    box-shadow: inset 0 0 0 1.5px var(--color-amber-500);
+  }
+  /* The flashes of the dark diagram: a little stronger, and in the lighter green and amber. */
+  .dark .flight-hit-verified {
+    background: --alpha(var(--color-orange-500) / 16%);
+  }
+  .dark .flight-hit-forged {
+    background: --alpha(var(--color-red-500) / 18%);
+  }
+  .dark .flight-hit-delivered {
+    background: --alpha(var(--color-emerald-400) / 14%);
+    box-shadow: inset 0 0 0 1.5px var(--color-emerald-400);
+  }
+  .dark .flight-hit-retrying {
+    background: --alpha(var(--color-amber-400) / 16%);
+    box-shadow: inset 0 0 0 1.5px var(--color-amber-400);
+  }
+  .flight-pop {
+    opacity: 0;
+    animation: flight-pop 8s linear infinite both;
+  }
+  .flight-live {
+    animation: flight-live 1.6s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .flight-packet,
+    .flight-hit,
+    .flight-pop,
+    .flight-live {
+      animation: none;
+    }
+  }
+}
+
+/* A packet travels its path, whose length is --l, in the first 20% of the loop. */
+@keyframes flight-packet {
+  0% {
+    stroke-dashoffset: 22px;
+  }
+  20%,
+  100% {
+    stroke-dashoffset: calc(-1 * var(--l));
+  }
+}
+
+@keyframes flight-hit {
+  0% {
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+  }
+  8% {
+    opacity: 1;
+  }
+  14%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* A label stays a little longer than a flash. */
+@keyframes flight-pop {
+  0% {
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+  }
+  16% {
+    opacity: 1;
+  }
+  20%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes flight-live {
+  50% {
+    opacity: 0.35;
+  }
+}

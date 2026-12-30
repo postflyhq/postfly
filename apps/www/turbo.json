@@ -1,0 +1,30 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/docs/**",
+        "$TURBO_ROOT$/apps/web/lib/api/openapi.json",
+        "$TURBO_ROOT$/deploy/compose.yml",
+        "$TURBO_ROOT$/.github/assets/screenshot-light.png",
+        "$TURBO_ROOT$/.github/assets/screenshot-dark.png"
+      ]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/docs/**",
+        "$TURBO_ROOT$/apps/web/lib/api/openapi.json",
+        "$TURBO_ROOT$/deploy/compose.yml",
+        "$TURBO_ROOT$/SECURITY.md",
+        "$TURBO_ROOT$/.github/workflows/ci.yml",
+        "$TURBO_ROOT$/.github/assets/postfly-flow*.svg",
+        "$TURBO_ROOT$/.github/assets/screenshot-light.png",
+        "$TURBO_ROOT$/.github/assets/screenshot-dark.png",
+        "$TURBO_ROOT$/README.md"
+      ]
+    }
+  }
+}

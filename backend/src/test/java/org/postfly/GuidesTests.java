@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,11 @@ class GuidesTests {
 
     private static final Path DOCS = Path.of("..", "docs");
     private static final Path README = Path.of("..", "README.md");
+    private static final Path CHANGELOG = Path.of("..", "CHANGELOG.md");
+    private static final Path POM = Path.of("pom.xml");
+
+    /** The words of a note that marks what main has and no release has yet. */
+    private static final String COMING = "Coming in the next release";
 
     /** About as much as a search engine shows of a page. */
     private static final int LONGEST_DESCRIPTION = 160;
@@ -87,6 +93,76 @@ class GuidesTests {
         assertThat(readme.split("\\]\\(docs/[\\w-]+\\.md\\) +\\|", -1))
                 .as("a row for each guide, and no other")
                 .hasSize(listed.size() + 1);
+    }
+
+    /**
+     * The site publishes the guides from main, also what no release has yet. A guide marks that
+     * with a note of GitHub's Markdown, which the site shows as a callout: {@code > [!NOTE]}, then
+     * {@code > Coming in the next release: ...}. The pull request of the release, which writes its
+     * notes under the version that the pom has next, takes the notes away, because what they mark
+     * is in that release.
+     */
+    @Test
+    void marksWhatIsNotReleasedUntilTheRelease() throws IOException {
+        Matcher next =
+                Pattern.compile("<revision>(.+)-SNAPSHOT</revision>")
+                        .matcher(Files.readString(POM));
+        Matcher newest =
+                Pattern.compile("\n## \\[([^\\]]+)\\]").matcher(Files.readString(CHANGELOG));
+        assertThat(next.find()).as("the next version, in the pom").isTrue();
+        assertThat(newest.find()).as("the newest release, in the changelog").isTrue();
+        boolean released = newest.group(1).equals(next.group(1));
+
+        for (Path guide : guides()) {
+            assertThat(unreleasedProblems(Files.readString(guide), released))
+                    .as(guide.getFileName().toString())
+                    .isEmpty();
+        }
+    }
+
+    @Test
+    void takesANoteOfWhatIsNotReleased() {
+        String guide = "# Filters\n\n> [!NOTE]\n> " + COMING + ": rules on the query.\n\nText.\n";
+
+        assertThat(unreleasedProblems(guide, false)).isEmpty();
+        assertThat(unreleasedProblems(guide, true))
+                .containsExactly(
+                        "A note says \"" + COMING + "\", and the release has what it marks.");
+    }
+
+    @Test
+    void takesTheMarkInANoteAlone() {
+        assertThat(unreleasedProblems("# Filters\n\n" + COMING + ": rules.\n", false))
+                .containsExactly(
+                        "\"" + COMING + "\" starts a line of a note, after \"> [!NOTE]\".");
+        assertThat(unreleasedProblems("> [!WARNING]\n> " + COMING + ": rules.\n", false))
+                .hasSize(1);
+        assertThat(unreleasedProblems("> [!NOTE]\n> Rules, " + COMING.toLowerCase() + ".\n", false))
+                .hasSize(1);
+    }
+
+    /**
+     * What is wrong with the notes of a guide that mark what is not released: a mark outside a
+     * note, and every mark once the release that has what it marks is under way.
+     */
+    private static List<String> unreleasedProblems(String guide, boolean released) {
+        List<String> problems = new ArrayList<>();
+        List<String> lines = guide.lines().toList();
+        for (int i = 0; i < lines.size(); i++) {
+            if (!lines.get(i).toLowerCase().contains(COMING.toLowerCase())) {
+                continue;
+            }
+            boolean inNote =
+                    lines.get(i).startsWith("> " + COMING)
+                            && i > 0
+                            && lines.get(i - 1).equals("> [!NOTE]");
+            if (!inNote) {
+                problems.add("\"" + COMING + "\" starts a line of a note, after \"> [!NOTE]\".");
+            } else if (released) {
+                problems.add("A note says \"" + COMING + "\", and the release has what it marks.");
+            }
+        }
+        return problems;
     }
 
     private static List<Path> guides() throws IOException {

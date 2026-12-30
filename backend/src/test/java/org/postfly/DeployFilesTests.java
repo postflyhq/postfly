@@ -249,6 +249,19 @@ class DeployFilesTests {
         assertThat(stages.getLast()).doesNotContain("--platform");
     }
 
+    /**
+     * The website, postfly.org, is published by itself and is no part of the image: the build gets
+     * none of its files and builds the web UI alone.
+     */
+    @Test
+    void imageIsBuiltWithoutTheWebsite() throws IOException {
+        assertThat(ROOT.resolve("apps/www/package.json")).isRegularFile();
+        assertThat(Files.readString(ROOT.resolve(".dockerignore")).lines()).contains("apps/www");
+        assertThat(dockerfile)
+                .doesNotContain("apps/www")
+                .contains("\n    && pnpm exec turbo run build --filter=web\n");
+    }
+
     /** What Postfly says its version is, as {@code postfly.version}: what a release gives. */
     @Test
     void buildGivesTheVersionOfAReleaseToMaven() throws IOException {

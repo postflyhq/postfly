@@ -7,6 +7,8 @@ import { describe, expect, test } from "vitest"
 const WEB = new URL("../", import.meta.url)
 const BRAND = new URL("../../../brand/", import.meta.url)
 const SERVED = new URL("public/brand/", WEB)
+/** The approved design of the homepage of postfly.org, as the maintainer handed it over. */
+const REFERENCE = new URL("../../../design/website-reference/", import.meta.url)
 
 /** The colors of the bird: the back wing, the body, the front wing and the eye. */
 const BIRD = ["#FDBA74", "#F97316", "#EA580C", "#FFFFFF"]
@@ -126,6 +128,27 @@ describe("the logo files in brand/", () => {
       const content = bytes(BRAND, file).toString("latin1")
 
       expect(content, file).not.toMatch(/c2pa|<metadata/i)
+    }
+  })
+})
+
+describe("the design reference of the website", () => {
+  test("shows the logos and the mark of brand/ byte for byte", () => {
+    const shown = new URL("brand/", REFERENCE)
+
+    expect(filesOf(shown)).toEqual([
+      "postfly-logo-dark.svg",
+      "postfly-logo-light.svg",
+      "postfly-mark.svg",
+    ])
+    for (const file of filesOf(shown)) {
+      expect(bytes(shown, file).equals(bytes(BRAND, file)), file).toBe(true)
+    }
+  })
+
+  test("carries no note of the program that wrote it", () => {
+    for (const file of ["index.html", "README.md"]) {
+      expect(text(REFERENCE, file), file).not.toMatch(/c2pa/i)
     }
   })
 })

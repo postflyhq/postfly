@@ -17,7 +17,8 @@ import { eventPage } from "./support/event"
 /**
  * The screenshot at the top of the README, in the light and in the dark theme: the page of a
  * Stripe webhook, delivered to one destination and tried again at another, down to where its body
- * begins. It is made only when asked for, after a change of the pages:
+ * begins. The homepage of postfly.org shows the same files. It is made only when asked for, after
+ * a change of the pages:
  *
  *   POSTFLY_SCREENSHOTS=1 pnpm --filter web e2e readme-screenshot
  */

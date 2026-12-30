@@ -14,11 +14,15 @@ Deployment is one app container plus PostgreSQL. Protect that in every decision.
 - `apps/web/`: the Next.js app. It is built as a static export and served by Spring Boot from
   the same origin. It has its own `AGENTS.md` with the Next.js rules; read it before changing
   the web app.
+- `apps/www/`: the website, postfly.org: the homepage and the guides of `docs/`, on Next.js and
+  Fumadocs. It is a static export of its own and no part of the image. Its `AGENTS.md` has the
+  Next.js rules and where the docs of Fumadocs are.
 - `packages/ui/`: shared shadcn/ui components and the theme CSS, imported as `@workspace/ui/...`.
 - `packages/eslint-config/`, `packages/typescript-config/`: shared tooling config.
 - `brand/`: the source logo files. `deploy/`: the Docker Compose files, and the load test in
   `deploy/loadtest/`. The root `Dockerfile` builds the web app, embeds it in the backend jar
   and produces one image.
+- `design/website-reference/`: the approved design of the homepage of postfly.org.
 
 Keep the names the shadcn CLI generated (`apps/web`, `packages/ui`, the config packages, the
 `@workspace/*` scope).
@@ -41,7 +45,8 @@ container.
 Web, run at the repository root. The pnpm version is pinned in `package.json`.
 
 - `pnpm install`: install dependencies.
-- `pnpm dev`: start the web app on port 3000. It proxies `/api` to the backend on port 8080.
+- `pnpm dev`: start the web app on port 3000 and the website on port 3001. The web app proxies
+  `/api` to the backend on port 8080.
 - `pnpm format`: format with Prettier. `pnpm format:check` only checks.
 - `pnpm exec turbo run lint typecheck test build`: what CI runs. Lint fails on warnings.
 - `pnpm --filter web test`: run the tests of the web app (Vitest).
@@ -50,6 +55,11 @@ Web, run at the repository root. The pnpm version is pinned in `package.json`.
 - `pnpm --filter web e2e`: build the export, start a throwaway Postfly with it on port 18080
   and run the end-to-end tests (Playwright). It needs JDK 25 and Docker, as the backend tests
   do, and once the browser: `pnpm --filter web exec playwright install chromium`.
+- `pnpm --filter www e2e`: build the website, serve its export on port 18081 as Cloudflare
+  serves it and run its end-to-end tests (Playwright). They use the browser of the web app's
+  tests, one version of Playwright for both.
+- `pnpm --filter www screenshots`: build the website and compare the homepage with its approved
+  pictures, in the Docker image of Playwright. `--update-snapshots` draws them again.
 
 Whole stack, built from the checkout:
 `docker compose -f deploy/compose.yml -f deploy/compose.build.yml up --build`.
@@ -89,6 +99,10 @@ Whole stack, built from the checkout:
   website that publishes the guides, and then with its heading, which is the title
   (`GuidesTests`). A description is one or two sentences, wrapped as YAML continues a line.
   The README lists every guide in its table, by its title and with a sentence.
+- The website publishes the guides from `main`, also what no release has yet. A guide marks such
+  a feature with a note of GitHub's Markdown: `> [!NOTE]`, then `> Coming in the next release:
+  ...`. The pull request of the release takes the notes away: `GuidesTests` fails while one is
+  left and `CHANGELOG.md` has the version that the pom has next.
 - The README is for those who run Postfly: its start is the one of `docs/quickstart.md`
   (`DeployFilesTests`). How to build, test and change Postfly is in `CONTRIBUTING.md`, and how
   to report a vulnerability in `SECURITY.md`.
@@ -204,6 +218,24 @@ Whole stack, built from the checkout:
 - `.github/actions/maven-downloads` hands the Maven downloads of CI's cache to the image build,
   in CI and in a release. It fills the cache of the builder in use, so a job that sets up a
   builder of its own does that first.
+
+### CI
+
+- A pull request runs what its change can affect (`.github/scripts/ci-scope.sh`, the job
+  `changes` of `ci.yml`). One that changes the website alone (`apps/www`) leaves out the
+  backend, the end-to-end tests and the image, and `web` runs the tasks of the website alone
+  (`--filter=www`). One that changes `backend/` alone leaves out the tasks and the checks of the
+  website. Any other pull request, every push to `main` and a release run everything.
+- A file of one part that the tests of another part read belongs to both, and changes
+  everything: the `README.md` of `apps/www`, which `DocsLinksTests` follows, and its
+  `package.json`, which `DeployFilesTests` looks for. So does every file outside `apps/www` and
+  `backend/`. A test that starts to read a file of the website from the backend or the web app
+  fails `CiScopeTests` until the script names the file. The website reads nothing of the backend
+  (`deploy.test.ts`).
+- GitHub counts a job that was left out as one that passed, for the checks that `main` requires.
+  So a job is left out by the scope alone (`scope != 'website'`) and runs also when the scope is
+  missing: its `if` starts with `!cancelled()`, in the place of the `success()` that GitHub would
+  add. A step goes by `env.SCOPE != ...` alike. `CiScopeTests` holds the workflow to this.
 
 ### Health, metrics and the log
 
@@ -736,6 +768,145 @@ Whole stack, built from the checkout:
   `static-export.test.ts` for what needs a server of Next.js. CI fails on a warning of the
   build of the export.
 
+### Website
+
+- `apps/www` is postfly.org, files on Cloudflare with no server of Next.js behind them
+  (`output: "export"`). The build writes every address as a file: a dynamic segment has
+  `generateStaticParams` and `dynamicParams = false`, and a route handler is a `GET` with
+  `revalidate = false`, which the build answers once, such as the index of the search at
+  `/api/search`. Nothing else that needs a server is there (`static-export.test.ts`).
+- The guides are the files of `docs/`, read where they are (`dir: "../../docs"` in
+  `lib/source.ts`) and never copied into `apps/www`. A file outside `apps/www` finds none of
+  its packages, which pnpm installs in `apps/www/node_modules`, so a compiled guide imports
+  nothing: a guide is Markdown without components, and the Markdown that Fumadocs renders
+  again for each page is off (`includeProcessedMarkdown: false`).
+- A guide starts with its title as a heading, for GitHub. Its page shows the title of the front
+  matter and leaves that heading out (`remarkGuideTitle`). A link to another guide names its
+  file, as GitHub reads it (`deliveries.md#sending-again`), and goes to its page
+  (`createRelativeLink`). Fumadocs takes only a link that starts with `./` or `../` for one to
+  a file, so `remarkGuideLinks` writes such a link from `./`. `guide-links.test.ts` asks
+  Fumadocs about every link between the guides.
+- An alert of GitHub's Markdown in a guide (`> [!NOTE]`, and `TIP`, `IMPORTANT`, `WARNING` and
+  `CAUTION`) is a callout of Fumadocs on its page, with the title that GitHub gives it
+  (`remarkGuideAlerts`). Any other quote stays a quote.
+- What the build or a test reads outside `apps/www`, such as `docs/`, is an input of its task
+  in `apps/www/turbo.json`. Turborepo would otherwise answer with a result of the files that
+  were. What the build reads is a build watch path in `apps/www/README.md` too, or Cloudflare
+  does not build the site again when it changes (`deploy.test.ts`).
+- The fonts are files of the site (`next/font/google`): no page asks Google for anything. Their
+  stacks are those of the design, and next/font adds no fallback of its own (`fallback: []`):
+  its fallback is Arial, which would draw a character that a font lacks, such as →, before the
+  fonts that the design names.
+- The homepage is `design/website-reference/index.html`, as components in `components/home/`.
+  Its colors are the design's, in the `@theme` of `app/global.css`: Tailwind's own stone and
+  orange are other colors (`orange-600` is not `#EA580C`). Its text sizes are `text-[15px]`,
+  because a named size sets a line height too, and its lines have the browser's height unless
+  the design sets one (`leading-[normal]` on the page). `upto-960:` and its kin are
+  `max-width` as the design's queries are: Tailwind's `max-*` leaves out the width itself.
+  The design measures some boxes without their borders, and those are `box-content`. The
+  Inspector section is the maintainer's own: its title alone, on one line at every width (as
+  large as the other titles where it fits, smaller where it does not), and below it the
+  screenshot of the README, as wide as the column. The design's text there and its drawing of
+  the page of an event are not on the homepage.
+- Orange words, and the orange icons beside words, are the orange of the primary buttons
+  (`orange-600`, `#EA580C`) in both themes, on the homepage and in the docs, where it is the
+  primary color of Fumadocs (`--color-fd-primary`). The design has `#C2410C` for them, and this
+  is the maintainer's decision: on light it has 3.0:1 to 3.6:1, below the 4.5:1 that WCAG asks
+  of text, and on dark 4.9:1 or more. The flight panel, a picture, has the colors of what it
+  shows, and code has colors of its own (`orange.test.ts`).
+- What moves on the homepage is CSS (`flight-*` in `app/global.css`), and the times and paths
+  are those of the design (`flight-panel.test.ts`). The Compose file that it shows is
+  shorter than `deploy/compose.yml` and has its image, settings and volumes
+  (`self-hosting.test.ts`). Its box is as wide as its longest line (`max-content`), and goes
+  below the text where that does not fit beside it, so that it scrolls sideways only on a
+  phone. Its links lead to a section of the page, a guide or the repository (`page.test.ts`).
+  The logo leads to the homepage (`/`, `HOME`): on the homepage a click scrolls to the very top
+  and takes the section out of the address, and the browser follows it from any other page and
+  into another tab (`toTop`, in `lib/top.ts`).
+- The site has the theme of the reader's system until they click the theme switch of the
+  header (`ThemeToggle`), which turns it from light to dark or back, and keeps that. There are
+  the two themes and no third. The switch is one button, in the header at every width and not
+  in the menu of a phone, pressed while the site is dark (`aria-pressed`), which the page as
+  it is built does not say: it knows no reader (`theme-switch.test.ts`). Nothing forces a
+  theme and no key changes it (`THEME` in `lib/theme.ts`), and the layout of the docs has no
+  switch of its own.
+- The theme is a class of the page (`.dark`), and `dark:` goes by that class, not by the
+  system. Light is the design. Dark has the colors of the design's dark sections: stone-950 and
+  stone-900 for the grounds, stone-800 for the borders, and stone-400 for the words that light
+  has in stone-600. A part that has a light color has its dark one in the same class list
+  (`dark.test.ts`). The brand's stripes are orange and black, and their gaps are
+  `transparent`, the ground below them, which is the design's white in the light theme. In the
+  dark theme the ground is their black: orange and black stripes in turn, each as wide as the
+  orange of the light theme, and no white. The flight panel has the colors of
+  `.github/assets/postfly-flow-dark.svg` (`flight-panel.test.ts`). The tokens of Fumadocs
+  (`--color-fd-*`) are steps of the same palette, the dark ones in `.dark`.
+- The docs have the header of the site above the layout of Fumadocs, which starts below a band
+  of the header's height (`--fd-banner-height` in `app/docs/layout.tsx`). A change of the
+  header's height changes the band. There the header is as wide as the layout of Fumadocs
+  (`--fd-layout-width`), and its logo starts where the content of the sidebar does
+  (`ALONG_THE_DOCS`), not in the column of the homepage.
+- The sidebar has the guides in groups (`GROUPS` in `lib/sidebar.ts`), and so has the list of
+  the guides at `/docs`. Every guide is in one group (`sidebar.test.ts`), so a new guide goes
+  into one. The groups are code and not a `meta.json`, which would be a file of `docs/`.
+- The API reference is made by the build from the copy of the OpenAPI document in
+  `apps/web/lib/api/` (`lib/openapi.ts`, fumadocs-openapi), never copied by hand: a page for
+  each operation at `/docs/reference/<tag>/<operation>`, in a folder for each tag, after the
+  guide to the API. A change of the API changes the reference with the copy, and
+  `openapi.test.ts` holds the pages to the operations of the document. The site's copy
+  (`forTheSite`) differs in two things: its examples send to `http://localhost:8080`, as
+  `docs/api.md` does, not to the address of the site, and go in by an API key where an
+  operation takes one, as a program does. It has no playground: a page sends nothing.
+- fumadocs-openapi writes the methods in Tailwind's 600 steps and the star of a required field
+  in red-400, too light for text on the light docs. There they are the 700 steps, and in the
+  sidebar, with the tint of the open page, the 800 steps (`app/global.css`).
+- `/llms.txt` lists the pages for agents, as llmstxt.org lays it out: a section for each group
+  of the sidebar, and a link to each page with its description, or for an operation its method
+  and path (`listsOf`, on `llms()` of Fumadocs). `/llms-full.txt` has every guide, its own
+  Markdown without the front matter, and a link to another guide goes to its page
+  (`guideText`). Fumadocs writes no Markdown of an operation, and no page has a `.md` file of
+  its own: the addresses below `/docs/` are those of the pages (`llms.test.ts`).
+- `/compose.yml` is `deploy/compose.yml` byte for byte, which a route handler returns
+  (`app/compose.yml/route.ts`). There is one Compose file, and nothing copies it. CI holds the
+  file of the export to it (`cmp`), and fails on a warning of the build of the site, as it does
+  for the web app: a warning is about something that may not work as a file.
+- Cloudflare builds the site from GitHub and deploys `out/` as a Worker with static assets
+  and no script (Workers Builds, `wrangler.jsonc`): `main` goes live, and a pull request gets a
+  preview. GitHub has no token of Cloudflare. The settings in the dashboard are in
+  `apps/www/README.md`, and `deploy.test.ts` holds them to `wrangler.jsonc`, the package and
+  the Node.js of CI. Wrangler is no dependency: the build runs `npx wrangler@4`, which every
+  install of the workspace would otherwise download with its runtime.
+- A picture that code draws is a route whose name has the extension of a picture, such as
+  `og.png`, which a static host serves as one. A picture of the metadata that code draws
+  (`opengraph-image.tsx`) would be a file without an extension.
+- The image has nothing of the site: `.dockerignore` leaves `apps/www` out, and the image
+  builds the web UI alone (`DeployFilesTests`).
+- What takes a browser is a test in `apps/www/e2e/`, run by Playwright against the export as
+  Cloudflare serves it, by the settings of `wrangler.jsonc` (`e2e/support/serve.ts`): a page
+  without `.html`, and the nearest `404.html` as a 404. The tests read the site alone and run
+  side by side. No page asks another address for anything, and a test fails when one does
+  (`test` of `e2e/support/site.ts`). CI runs them in the job `web`, after the build of the site.
+- They try what only a browser can tell. The first screen at 1440×900 has the headline, the
+  subheading, the buttons and the whole panel. No width from 360 to 1920 scrolls sideways. The
+  menu of a phone opens and closes by a click, a tap on one of its links and the keyboard. The
+  panel has its diagram downwards up to 760 pixels, moves on one loop of 8 seconds and stands
+  still for whoever asks for less motion. Every link of the site leads to a page or a file that
+  is there, and to a part of the page that is there. The search finds a guide in the index that
+  the build wrote. The copy button, the theme switch and the logo are used as a reader uses
+  them.
+- Lighthouse asks the homepage what it asks of a page on a phone (`lighthouse.spec.ts`, by
+  `npx lighthouse@<version>`: it is no dependency, as Wrangler is none). Its accessibility is
+  held at 90, with no audit failing but the contrast of the orange, at 3:1 or more, which is the
+  maintainer's decision. Its performance depends on how fast the machine is and on what else
+  runs, so the test only reports it: 94 to 95 on a Mac by itself, and the plan asks for 90.
+- The homepage is held to pictures of itself in the light theme, at the two sizes of the
+  design, 1440×900 and 390×844, as long as the page (`e2e/screenshots/`). The maintainer
+  approved them beside pictures of the design. Chromium draws text a little differently on every
+  system and with every set of fonts, so the pictures are made and compared in the Docker image
+  of the version of Playwright that the site has, for linux/amd64 and without a network
+  (`e2e/screenshots.sh`), in CI too. Elsewhere `screenshots.spec.ts` is skipped. A change of how
+  the homepage looks draws them again (`pnpm --filter www screenshots --update-snapshots`), and
+  they go in when the maintainer has approved them. Never edit them by hand.
+
 ### Brand
 
 - Use the logo files in `brand/` as they are. Don't redraw, recolor or re-typeset the logo.
@@ -747,18 +918,36 @@ Whole stack, built from the checkout:
   round corners and without transparency, 180 and 1024 pixels wide. The avatar is the picture
   of the organization on GitHub. A change of the SVG makes all three again. `logo.test.ts`
   reads the colors of the bird out of the pictures and out of `favicon.ico`.
-- The web app has copies of these files: the logos and the mark in `apps/web/public/brand/`,
-  and the mark, `favicon.ico` and `apple-icon.png` as its icons in `apps/web/app/`. A file in
-  `brand/` is replaced together with its copies. `logo.test.ts` compares them byte for byte,
-  which is why the tests of the web app are run again when `brand/` changes (`turbo.json`).
-- `.github/assets/postfly-flow.svg` is the animated diagram at the top of the README. Use it as
-  it is, as an image (`<img>`): GitHub plays the CSS animations of an SVG in an image, and
-  strips an `<svg>` or a `<style>` that is pasted into Markdown. Don't edit it by hand. An
-  image in a guide is a file in the repository, and `DocsLinksTests` looks for each one.
+- The web app and the website have copies of these files: the logos and the mark in
+  `public/brand/`, and the mark, `favicon.ico` and `apple-icon.png` as their icons in `app/`.
+  A file in `brand/` is replaced together with its copies. The `logo.test.ts` of each compares
+  them byte for byte, which is why their tests are run again when `brand/` changes
+  (`turbo.json`).
+- `design/website-reference/` is the approved design of the homepage of postfly.org, as the
+  maintainer handed it over. `index.html` is the source of truth for its words, its layout, its
+  colors, fonts and spacing, and its animation, and the README there lists the tokens and the
+  timeline. Read exact values from its source, and never edit it. Its `brand/` has the logos
+  of `brand/`, byte for byte and without content credentials (`logo.test.ts`).
+- `.github/assets/postfly-flow.svg` is the animated diagram at the top of the README, and
+  `postfly-flow-dark.svg` the same one for a dark theme, chosen as the screenshot is. Use them
+  as they are, as images (`<img>` in a `<picture>`): GitHub plays the CSS animations of an SVG
+  in an image, and strips an `<svg>` or a `<style>` that is pasted into Markdown. Don't edit
+  them by hand. They differ in their colors and in nothing else (`DocsLinksTests`), so a new
+  diagram comes as both. An image in a guide is a file in the repository, and `DocsLinksTests`
+  looks for each one.
 - The screenshot of the README (`.github/assets/screenshot-light.png` and `-dark.png`, chosen
   by the theme of the reader) is the page of an event, as `e2e/readme-screenshot.spec.ts`
   makes it. Never edit it by hand. When that page looks different, take it again with
-  `POSTFLY_SCREENSHOTS=1 pnpm --filter web e2e readme-screenshot`.
+  `POSTFLY_SCREENSHOTS=1 pnpm --filter web e2e readme-screenshot`. The homepage of the website
+  shows the same files, each in its theme, and has no copy of them: the build writes them as
+  `/screenshots/light.png` and `dark.png` (`app/screenshots/[file]/route.ts`,
+  `inspector.test.ts`).
+- The website shows the logos of GitHub and Stripe among the signature presets, as the files of
+  their brand kits in `apps/www/public/logos/`, unchanged: GitHub's logo with its word
+  (github.com/logos), black on a light ground and white on a dark one, and Stripe's wordmark
+  (stripe.com/newsroom/brand-assets), slate on a light ground and white on a dark one. Neither
+  allows another color, so a logo is replaced by a newer file of its kit and never recolored
+  (`hero.test.ts`).
 - No hard-coded hex colors in components. Use the theme tokens from
   `packages/ui/src/styles/globals.css` or Tailwind's `orange` and `stone` classes.
 - Orange is for Postfly and for what the admin does, never for a state. A state has a color
@@ -781,7 +970,8 @@ Whole stack, built from the checkout:
   `./mvnw verify` fails on unformatted code; `./mvnw spotless:apply` fixes it.
 - Exceptions: lines that cannot be broken (URLs, long Tailwind class strings, Markdown table
   rows) and generated or tool-managed content (lockfiles, the copy of the OpenAPI document
-  and the client generated from it, the Next.js block in `apps/web/AGENTS.md`).
+  and the client generated from it, the Next.js block in the `AGENTS.md` of each app), and
+  the design reference as it was handed over.
 
 ## Out of scope for v0.1
 
