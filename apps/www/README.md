@@ -37,8 +37,10 @@ This is set up once, in the Cloudflare dashboard.
 
 ### The Worker
 
-In **Workers & Pages**, create an application, import a repository, and choose
-`postflyhq/postfly` on GitHub. Then set:
+**Workers & Pages** is a page of the account, not of the domain:
+<https://dash.cloudflare.com/?to=/:account/workers-and-pages>. There, select **Create
+application**, then **GitHub**, and choose `postflyhq/postfly`. If Cloudflare asks, install its
+GitHub app for `postflyhq`, for that repository alone. These are the settings:
 
 | Setting | Value |
 |---|---|
@@ -51,15 +53,24 @@ In **Workers & Pages**, create an application, import a repository, and choose
 
 The project name is the `name` of `wrangler.jsonc`, and a build fails while they differ.
 
-Under **Settings > Build**:
+The form of the setup has the name, the build command and the deploy commands (the preview
+command can be called the deploy command of a non-production branch there). Turn on **Enable
+Preview builds**, and leave **Protect with Cloudflare Access** off: the site is public. Under
+**Advanced settings**, the root directory is the directory that the build and deploy commands
+run from, and the API token is the one that Cloudflare creates for its builds (**Create new
+token**), which stays in Cloudflare. The production branch is the default branch of the
+repository, `main`. **Save and Deploy** builds `main` once, which fails while `main` has no
+`apps/www` and does no harm. The rest is in the Worker `postfly-www`, under **Settings >
+Build**, where the settings of the form can be changed too:
 
+- **Build settings**: **Root directory** `apps/www`.
 - **Build variables and secrets**: `SKIP_DEPENDENCY_INSTALL` with the value `1`, and
   `NODE_VERSION` with the value `26`, the Node.js of CI. Cloudflare's own install looks for a
   lockfile in `apps/www`, where there is none. The build command installs the workspace
   instead, with the pnpm of `packageManager` in the root `package.json`.
-- **Branch control**: turn on **Enable Preview Builds**.
-- **Build watch paths**: include the paths below, and exclude none. A push that changes none of
-  them, such as one to the backend alone, builds nothing.
+- **Branch control**: the production branch `main`, and **Enable Preview Builds** on.
+- **Build watch paths**: the paths below under **Include paths**, and no **Exclude paths**. A
+  push that changes none of them, such as one to the backend alone, builds nothing.
 
   - `apps/www/*`
   - `packages/*`
