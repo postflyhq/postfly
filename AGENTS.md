@@ -787,7 +787,9 @@ Whole stack, built from the checkout:
   darker step, as the open page in the sidebar does.
 - The docs have the header of the site above the layout of Fumadocs, which starts below a band
   of the header's height (`--fd-banner-height` in `app/docs/layout.tsx`). A change of the
-  header's height changes the band.
+  header's height changes the band. There the header is as wide as the layout of Fumadocs
+  (`--fd-layout-width`), and its logo starts where the content of the sidebar does
+  (`ALONG_THE_DOCS`), not in the column of the homepage.
 - The sidebar has the guides in groups (`GROUPS` in `lib/sidebar.ts`), and so has the list of
   the guides at `/docs`. Every guide is in one group (`sidebar.test.ts`), so a new guide goes
   into one. The groups are code and not a `meta.json`, which would be a file of `docs/`.

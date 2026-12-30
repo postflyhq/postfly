@@ -32,9 +32,10 @@ function NavLink({ href, className, ...props }: { href: string } & ComponentProp
  * The header of the site, at the top of the homepage and of the docs, where it stays while the
  * page scrolls. Up to 960 pixels wide, a menu button takes the place of its links and buttons,
  * and opens them in a panel below it. The homepage is light, and the docs can be dark too: the
- * header has the colors of the homepage's dark sections there (`dark:`).
+ * header has the colors of the homepage's dark sections there (`dark:`). Its links and buttons
+ * are in `wrap`: the column of the homepage, or that of the docs.
  */
-export function Header() {
+export function Header({ wrap = WRAP }: { wrap?: string }) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const close = () => setOpen(false)
@@ -49,7 +50,7 @@ export function Header() {
         }
       }}
     >
-      <div className={cn(WRAP, "flex items-center justify-between gap-x-8 gap-y-3 py-2")}>
+      <div className={cn(wrap, "flex items-center justify-between gap-x-8 gap-y-3 py-2")}>
         <a href={SECTIONS.top} className="flex py-1.5">
           <img
             src="/brand/postfly-logo-light.svg"
@@ -102,7 +103,7 @@ export function Header() {
           id="mobile-menu"
           className="hidden border-t border-stone-300/60 dark:border-stone-800 upto-960:block"
         >
-          <nav aria-label="Mobile" className={cn(WRAP, "flex flex-col pt-1 pb-5")}>
+          <nav aria-label="Mobile" className={cn(wrap, "flex flex-col pt-1 pb-5")}>
             {NAV.map(({ href, label }) => (
               <NavLink
                 key={label}

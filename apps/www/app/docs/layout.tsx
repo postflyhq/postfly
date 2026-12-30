@@ -13,10 +13,17 @@ import { source } from "@/lib/source"
  */
 const BELOW_THE_HEADER = "[--fd-banner-height:57px] upto-960:[--fd-banner-height:61px]"
 
+/**
+ * The header has the width of the layout of Fumadocs (`--fd-layout-width`, centered), and its
+ * logo starts where the content of the sidebar does, and on a phone the title of the page: 15
+ * pixels in, the 16 of the sidebar's padding less its border.
+ */
+const ALONG_THE_DOCS = "mx-auto box-border max-w-[var(--fd-layout-width,97rem)] px-[15px]"
+
 export default function Layout({ children }: LayoutProps<"/docs">) {
   return (
     <>
-      <Header />
+      <Header wrap={ALONG_THE_DOCS} />
       <DocsLayout
         tree={sidebarOf(source.getPageTree())}
         containerProps={{ className: BELOW_THE_HEADER }}
