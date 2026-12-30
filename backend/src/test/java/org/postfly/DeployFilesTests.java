@@ -126,7 +126,7 @@ class DeployFilesTests {
                 .isEqualTo("ghcr.io/" + repository.group(1) + "/postfly:latest");
         assertThat(composeText)
                 .as("the Compose file says where the guide to the settings is")
-                .contains("https://github.com/" + repository.group(1) + "/postfly.");
+                .contains(" " + website() + "/docs/configuration.\n");
         assertThat(postgres.get("image")).isEqualTo("postgres:18");
         assertThat(Files.readString(GUIDE)).contains("Postfly needs PostgreSQL 18 or newer.");
     }
@@ -449,14 +449,9 @@ class DeployFilesTests {
      */
     @Test
     void quickstartStartsTheComposeFileOfTheRepositoryAsItIs() throws IOException {
-        Matcher site =
-                Pattern.compile("\n    <url>(https://[\\w.-]+)</url>\n")
-                        .matcher(Files.readString(Path.of("pom.xml")));
-
-        assertThat(site.find()).as("the url of the pom").isTrue();
         assertThat(codeOf(QUICKSTART, "Start Postfly"))
                 .containsExactly(
-                        "curl -fsSLO " + site.group(1) + "/" + COMPOSE.getFileName(),
+                        "curl -fsSLO " + website() + "/" + COMPOSE.getFileName(),
                         "docker compose up -d");
         assertThat(COMPOSE.getFileName())
                 .as("a name that Compose finds by itself in the folder")
@@ -582,6 +577,15 @@ class DeployFilesTests {
         assertThat(list(postfly.get("env_file")))
                 .as("the key in .env reaches Postfly")
                 .containsExactly(Map.of("path", ".env", "required", false));
+    }
+
+    /** The address of the website, postfly.org: the {@code url} of the pom. */
+    static String website() throws IOException {
+        Matcher url =
+                Pattern.compile("\n    <url>(https://[\\w.-]+)</url>\n")
+                        .matcher(Files.readString(Path.of("pom.xml")));
+        assertThat(url.find()).as("the url of the pom").isTrue();
+        return url.group(1);
     }
 
     /** The last stage of the Dockerfile: what the image is. */

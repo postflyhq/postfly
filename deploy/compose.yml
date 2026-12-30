@@ -9,8 +9,7 @@
 # secrets in the database cannot be read.
 #
 # Settings go in a file named .env next to this one, one NAME=value on a line. Every line of it
-# reaches Postfly. The guide to the settings is docs/configuration.md in Postfly's repository,
-# https://github.com/postflyhq/postfly.
+# reaches Postfly. The guide to the settings is https://postfly.org/docs/configuration.
 #
 # The database is reachable only from the Postfly container. Its password is "postfly" unless
 # .env sets POSTFLY_DATABASE_PASSWORD before the first start.

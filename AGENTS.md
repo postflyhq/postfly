@@ -109,7 +109,8 @@ Whole stack, built from the checkout:
 - A new issue starts with a form of `.github/ISSUE_TEMPLATE`, and a vulnerability goes to
   `SECURITY.md` instead. GitHub leaves out a form that it cannot read, so `IssueTemplatesTests`
   holds the forms to its schema. A form links a file by its address on GitHub, as a guide does:
-  a relative link leads nowhere from an issue.
+  a relative link leads nowhere from an issue. The guides as a whole are read on the website:
+  the chooser and the Compose file lead to their pages there.
 - A guide says what Postfly does in the words of the web UI, and the tests hold it to the code:
   `ProvidersGuideTests` what `docs/providers.md` says about the verifiers, and
   `DeployFilesTests` the commands of `docs/quickstart.md` and `docs/backup-and-upgrade.md` and

@@ -147,6 +147,18 @@ class IssueTemplatesTests {
                 .containsEntry("url", SECURITY);
     }
 
+    /** The guides are read on the website, which publishes them. */
+    @Test
+    void chooserLeadsToTheGuidesOnTheWebsite() throws IOException {
+        String guides = DeployFilesTests.website() + "/docs";
+
+        assertThat(list(yaml(CHOOSER).get("contact_links")))
+                .anySatisfy(link ->
+                        assertThat(map(link))
+                                .containsEntry("name", "Read the guides")
+                                .containsEntry("url", guides));
+    }
+
     /** A form does not show the version: the web UI does, where the form says it does. */
     @Test
     void bugReportFindsTheVersionWhereTheWebUiShowsIt() throws IOException {
