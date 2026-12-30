@@ -886,6 +886,11 @@ Whole stack, built from the checkout:
   is there, and to a part of the page that is there. The search finds a guide in the index that
   the build wrote. The copy button, the theme switch and the logo are used as a reader uses
   them.
+- Lighthouse asks the homepage what it asks of a page on a phone (`lighthouse.spec.ts`, by
+  `npx lighthouse@<version>`: it is no dependency, as Wrangler is none). Its accessibility is
+  held at 90, with no audit failing but the contrast of the orange, at 3:1 or more, which is the
+  maintainer's decision. Its performance depends on how fast the machine is and on what else
+  runs, so the test only reports it: 94 to 95 on a Mac by itself, and the plan asks for 90.
 - The homepage is held to pictures of itself in the light theme, at the two sizes of the
   design, 1440×900 and 390×844, as long as the page (`e2e/screenshots/`). The maintainer
   approved them beside pictures of the design. Chromium draws text a little differently on every
