@@ -64,7 +64,7 @@ export function SelfHosting() {
     <section id="self-host" className="bg-stone-950 text-stone-200">
       <div className={cn(WRAP, SECTION, "flex flex-wrap items-center gap-14")}>
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-5">
-          <Eyebrow className="text-orange-400">Self-hosting</Eyebrow>
+          <Eyebrow>Self-hosting</Eyebrow>
           <SectionTitle className="text-stone-50">
             The whole stack: one container and Postgres
           </SectionTitle>
@@ -82,7 +82,7 @@ export function SelfHosting() {
                   key={need}
                   className="inline-flex items-center gap-1.5 rounded-full border border-stone-800 px-3.5 py-2 text-[14px] text-stone-300"
                 >
-                  <Icon name="check" className="size-[15px] text-orange-400" />
+                  <Icon name="check" className="size-[15px] text-orange-600" />
                   {need}
                 </span>
               ))}

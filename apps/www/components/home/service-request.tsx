@@ -29,9 +29,7 @@ export function ServiceRequest() {
           <dl className="mt-2 mb-0 flex flex-col gap-4">
             {HEADERS.map(([name, text]) => (
               <div key={name}>
-                <dt className="font-mono text-[14px] font-medium text-orange-700 dark:text-orange-400">
-                  {name}
-                </dt>
+                <dt className="font-mono text-[14px] font-medium text-orange-600">{name}</dt>
                 <dd className="mx-0 mt-1 mb-0 text-[15px] leading-[1.55] text-stone-600 dark:text-stone-400">
                   {text}
                 </dd>

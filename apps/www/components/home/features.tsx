@@ -62,7 +62,7 @@ export function Features() {
         <div className={cn(GRID, "mt-14")}>
           {FEATURES.map((feature) => (
             <div key={feature.title} className={CARD}>
-              <span className="flex size-10 items-center justify-center rounded-[10px] bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400">
+              <span className="flex size-10 items-center justify-center rounded-[10px] bg-orange-100 text-orange-600 dark:bg-orange-500/15">
                 <Icon name={feature.icon} />
               </span>
               <h3 className={cn(DISPLAY, "mt-1 mb-0 text-[21px] font-bold")}>{feature.title}</h3>

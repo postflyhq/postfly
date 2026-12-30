@@ -774,6 +774,13 @@ Whole stack, built from the checkout:
   the design sets one (`leading-[normal]` on the page). `upto-960:` and its kin are
   `max-width` as the design's queries are: Tailwind's `max-*` leaves out the width itself.
   The design measures some boxes without their borders, and those are `box-content`.
+- Orange words, and the orange icons beside words, are the orange of the primary buttons
+  (`orange-600`, `#EA580C`) in both themes, on the homepage and in the docs, where it is the
+  primary color of Fumadocs (`--color-fd-primary`). The design has `#C2410C` for them, and this
+  is the maintainer's decision: on light it has 3.0:1 to 3.6:1, below the 4.5:1 that WCAG asks
+  of text, and on dark 4.9:1 or more. The pictures of the homepage, the flight panel and the
+  page of the web UI, have the colors of what they show, and code has colors of its own
+  (`orange.test.ts`).
 - What moves on the homepage is CSS (`flight-*` in `app/global.css`), and the times and paths
   are those of the design (`flight-panel.test.ts`). The Compose file that it shows is
   shorter than `deploy/compose.yml` and has its image, settings and volumes
@@ -788,12 +795,11 @@ Whole stack, built from the checkout:
   switch of its own.
 - The theme is a class of the page (`.dark`), and `dark:` goes by that class, not by the
   system. Light is the design. Dark has the colors of the design's dark sections: stone-950 and
-  stone-900 for the grounds, stone-800 for the borders, stone-400 for the words that light has
-  in stone-600, and the 400 steps of orange for orange words. A part that has a light color has
-  its dark one in the same class list (`dark.test.ts`). The flight panel has the colors of
-  `.github/assets/postfly-flow-dark.svg` (`flight-panel.test.ts`). The tokens of Fumadocs
-  (`--color-fd-*`) are steps of the same palette, the dark ones in `.dark`. Orange text on a
-  tint of orange takes the darker step, as the open page in the sidebar does.
+  stone-900 for the grounds, stone-800 for the borders, and stone-400 for the words that light
+  has in stone-600. A part that has a light color has its dark one in the same class list
+  (`dark.test.ts`). The flight panel has the colors of `.github/assets/postfly-flow-dark.svg`
+  (`flight-panel.test.ts`). The tokens of Fumadocs (`--color-fd-*`) are steps of the same
+  palette, the dark ones in `.dark`.
 - The docs have the header of the site above the layout of Fumadocs, which starts below a band
   of the header's height (`--fd-banner-height` in `app/docs/layout.tsx`). A change of the
   header's height changes the band. There the header is as wide as the layout of Fumadocs

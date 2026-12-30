@@ -59,7 +59,7 @@ export function HowItWorks() {
                   last ? "border-solid border-orange-500" : "border-dashed border-orange-400"
                 )}
               >
-                <span className="font-mono text-[13px] font-medium text-orange-700 dark:text-orange-400">
+                <span className="font-mono text-[13px] font-medium text-orange-600">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <h3 className={cn(DISPLAY, "m-0 text-[24px] font-bold")}>{step.title}</h3>

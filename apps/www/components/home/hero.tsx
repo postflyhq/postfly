@@ -16,8 +16,7 @@ export function Hero() {
           Open source webhook gateway · Apache-2.0
         </div>
         <h1 className={cn(DISPLAY, "m-0 text-[clamp(36px,5.2vw,70px)] leading-[1.02] font-bold")}>
-          A safe landing for every{" "}
-          <span className="text-orange-600 dark:text-orange-500">webhook.</span>
+          A safe landing for every <span className="text-orange-600">webhook.</span>
         </h1>
         <p className="m-0 max-w-[980px] text-[19px] leading-[1.5] text-stone-600 dark:text-stone-400">
           {DESCRIPTION}

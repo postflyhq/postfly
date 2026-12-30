@@ -128,7 +128,7 @@ export function Inspector() {
         <ul className="m-0 mt-2 flex list-none flex-col gap-3 p-0 text-[16px] text-stone-700 dark:text-stone-300">
           {POINTS.map((point) => (
             <li key={point} className="flex items-start gap-2.5">
-              <Icon name="check" className="mt-0.5 text-orange-700 dark:text-orange-400" />
+              <Icon name="check" className="mt-0.5 text-orange-600" />
               {point}
             </li>
           ))}

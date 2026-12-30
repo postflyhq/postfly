@@ -9,7 +9,8 @@ import Home from "./page"
  * sections in the dark one. So a part that has a light color, such as a white ground, a stone
  * border or dark words, has its dark color in the same class list (`dark:`), in the same state
  * (`dark:hover:`). The parts that are dark in both themes, such as the self-hosting section,
- * have no light color. The brand's stripes are the same in both.
+ * have no light color. The brand's stripes are the same in both, and so is the orange of the
+ * buttons, which is that of orange words too (`orange-600`).
  */
 
 /** A class that gives a part a light color, and the start of the class with its dark one. */
@@ -17,7 +18,7 @@ const LIGHT: [RegExp, string][] = [
   [/^bg-(white|stone-(50|100|200)|orange-100|amber-tint)(\/\d+)?$/, "bg-"],
   [/^bg-\[radial-gradient\(var\(--color-stone-200\)/, "bg-["],
   [/^border-(stone-(200|300)|orange-300)(\/\d+)?$/, "border-"],
-  [/^text-(stone-(600|700|800|900)|orange-(600|700)|red-600|amber-800)$/, "text-"],
+  [/^text-(stone-(600|700|800|900)|orange-700|red-600|amber-800)$/, "text-"],
   [/^stroke-stone-300$/, "stroke-"],
 ]
 

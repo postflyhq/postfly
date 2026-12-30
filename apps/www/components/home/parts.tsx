@@ -76,7 +76,7 @@ export function Eyebrow({ className, children }: { className?: string; children:
   return (
     <div
       className={cn(
-        "text-[13px] font-semibold tracking-[0.08em] text-orange-700 uppercase dark:text-orange-400",
+        "text-[13px] font-semibold tracking-[0.08em] text-orange-600 uppercase",
         className
       )}
     >
