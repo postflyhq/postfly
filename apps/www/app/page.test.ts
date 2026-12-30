@@ -4,13 +4,13 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
 import { Icon } from "../components/home/icons"
-import { GITHUB, SECTIONS } from "../lib/links"
+import { GITHUB, HOME, SECTIONS } from "../lib/links"
 import Home from "./page"
 
 /*
- * Every link of the homepage leads somewhere: to a section of the page, to a guide that there
- * is, or to the repository on GitHub. The design has placeholders (`#docs`, `#github`) where
- * the site has these.
+ * Every link of the homepage leads somewhere: to its top, to a section of the page, to a guide
+ * that there is, or to the repository on GitHub. The design has placeholders (`#docs`,
+ * `#github`) where the site has these.
  */
 
 const ROOT = new URL("../../../", import.meta.url)
@@ -40,9 +40,11 @@ describe("the homepage", () => {
     }
   })
 
-  it("leads to sections of the page, guides and the repository, and nowhere else", () => {
+  it("leads to its top, its sections, guides and the repository, and nowhere else", () => {
     for (const link of links) {
-      if (link.startsWith("/#")) {
+      if (link === HOME) {
+        continue
+      } else if (link.startsWith("/#")) {
         expect(ids, link).toContain(link.slice(2))
       } else if (link.startsWith("/docs")) {
         const guide = /^\/docs(?:\/([a-z-]+))?$/.exec(link)
@@ -54,13 +56,10 @@ describe("the homepage", () => {
     }
   })
 
-  it("leads from the logo to the very top: the page itself, above the stripes and the header", () => {
+  it("leads from the logo to the homepage, and to no section of it", () => {
     const logo = /<a\s[^>]*?href="([^"]*)"[^>]*><img[^>]*alt="Postfly"/.exec(html)?.[1]
-    const page = html.replace(/^(<link[^>]*>)+/, "")
 
-    expect(logo).toBe(SECTIONS.top)
-    expect(page).toMatch(/^<div id="top"[\s>]/)
-    expect(html.match(/\sid="top"/g)).toHaveLength(1)
+    expect(logo).toBe(HOME)
   })
 
   it("has GitHub's mark on the buttons that lead to GitHub, and no other icon there", () => {

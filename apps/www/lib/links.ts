@@ -13,12 +13,14 @@ export const LINKS = {
   security: `${GITHUB}/blob/main/SECURITY.md`,
 } as const
 
+/** The homepage, which the logo of the header leads to (`toTop`). */
+export const HOME = "/"
+
 /**
  * The sections of the homepage that the header leads to. Each is a path with the section, so
  * that a link leads there from every page of the site, and on the homepage only scrolls.
  */
 export const SECTIONS = {
-  top: "/#top",
   how: "/#how",
   features: "/#features",
   selfHost: "/#self-host",

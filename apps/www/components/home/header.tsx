@@ -6,7 +6,8 @@ import { useRef, useState, type ComponentProps } from "react"
 import { Icon } from "@/components/home/icons"
 import { ButtonLink, WRAP } from "@/components/home/parts"
 import { ThemeToggle } from "@/components/home/theme-switch"
-import { LINKS, SECTIONS } from "@/lib/links"
+import { HOME, LINKS, SECTIONS } from "@/lib/links"
+import { toTop } from "@/lib/top"
 import { cn } from "@workspace/ui/lib/utils"
 
 /** The theme switch up to 960 pixels wide, as the menu button next to it. */
@@ -53,7 +54,7 @@ export function Header({ wrap = WRAP }: { wrap?: string }) {
       }}
     >
       <div className={cn(wrap, "flex items-center justify-between gap-x-8 gap-y-3 py-2")}>
-        <a href={SECTIONS.top} className="flex py-1.5">
+        <a href={HOME} className="flex py-1.5" onClick={(event) => toTop(event, window)}>
           <img
             src="/brand/postfly-logo-light.svg"
             alt="Postfly"
