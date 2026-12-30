@@ -3,6 +3,7 @@ import { loader } from "fumadocs-core/source"
 import { metaSchema, pageSchema } from "fumadocs-core/source/schema"
 import { defineDocs } from "fumadocs-mdx/macro"
 
+import { remarkGuideAlerts } from "@/lib/guide-alerts"
 import { remarkGuideLinks } from "@/lib/guide-links"
 import { remarkGuideTitle } from "@/lib/guide-title"
 import { openapi, referenceSource } from "@/lib/openapi"
@@ -17,7 +18,12 @@ const guides = defineDocs({
     schema: pageSchema,
     mdxOptions: () =>
       mdxPreset({
-        remarkPlugins: (plugins) => [remarkGuideTitle, remarkGuideLinks, ...plugins],
+        remarkPlugins: (plugins) => [
+          remarkGuideTitle,
+          remarkGuideLinks,
+          remarkGuideAlerts,
+          ...plugins,
+        ],
       }),
     // The Markdown that Fumadocs would render for each page again comes from fumadocs-core,
     // which a file outside apps/www cannot import. A guide is plain Markdown, its own text.

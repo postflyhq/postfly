@@ -166,7 +166,9 @@ the result, and has the numbers of the last measured run.
 - **Sign off every commit** with `git commit -s`, to certify the
   [Developer Certificate of Origin](https://developercertificate.org/). There is no CLA.
 - **Every behavior that a change promises has a test,** and the guides in `docs/` change in the
-  same pull request as the behavior that they describe.
+  same pull request as the behavior that they describe. postfly.org publishes the guides from
+  `main`, so a guide marks what no release has yet with a note: `> [!NOTE]`, then
+  `> Coming in the next release: ...`.
 - **The checks above pass** before a pull request is reviewed. CI runs those that the change can
   affect on every pull request, as above.
 
@@ -181,7 +183,9 @@ rest, and publishes nothing until every check has passed.
 1. In a pull request, write the notes of the release into [CHANGELOG.md](CHANGELOG.md), under
    a heading with the version and the day, such as `## [0.2.0] - 2027-02-01`. Say there what
    an upgrade changes, such as a setting or a part of the API. The workflow refuses a release
-   without notes, and the notes become the text of the GitHub release.
+   without notes, and the notes become the text of the GitHub release. Take away the notes
+   "Coming in the next release" of the guides in `docs/`: the release has what they mark, and
+   the tests fail until they are gone.
 2. Once the pull request is merged, tag its commit on `main` and push the tag:
 
    ```sh

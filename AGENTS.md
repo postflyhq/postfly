@@ -99,6 +99,10 @@ Whole stack, built from the checkout:
   website that publishes the guides, and then with its heading, which is the title
   (`GuidesTests`). A description is one or two sentences, wrapped as YAML continues a line.
   The README lists every guide in its table, by its title and with a sentence.
+- The website publishes the guides from `main`, also what no release has yet. A guide marks such
+  a feature with a note of GitHub's Markdown: `> [!NOTE]`, then `> Coming in the next release:
+  ...`. The pull request of the release takes the notes away: `GuidesTests` fails while one is
+  left and `CHANGELOG.md` has the version that the pom has next.
 - The README is for those who run Postfly: its start is the one of `docs/quickstart.md`
   (`DeployFilesTests`). How to build, test and change Postfly is in `CONTRIBUTING.md`, and how
   to report a vulnerability in `SECURITY.md`.
@@ -782,6 +786,9 @@ Whole stack, built from the checkout:
   (`createRelativeLink`). Fumadocs takes only a link that starts with `./` or `../` for one to
   a file, so `remarkGuideLinks` writes such a link from `./`. `guide-links.test.ts` asks
   Fumadocs about every link between the guides.
+- An alert of GitHub's Markdown in a guide (`> [!NOTE]`, and `TIP`, `IMPORTANT`, `WARNING` and
+  `CAUTION`) is a callout of Fumadocs on its page, with the title that GitHub gives it
+  (`remarkGuideAlerts`). Any other quote stays a quote.
 - What the build or a test reads outside `apps/www`, such as `docs/`, is an input of its task
   in `apps/www/turbo.json`. Turborepo would otherwise answer with a result of the files that
   were. What the build reads is a build watch path in `apps/www/README.md` too, or Cloudflare
