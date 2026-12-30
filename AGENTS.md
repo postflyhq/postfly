@@ -883,6 +883,12 @@ Whole stack, built from the checkout:
   shows the same files, each in its theme, and has no copy of them: the build writes them as
   `/screenshots/light.png` and `dark.png` (`app/screenshots/[file]/route.ts`,
   `inspector.test.ts`).
+- The website shows the logos of GitHub and Stripe among the signature presets, as the files of
+  their brand kits in `apps/www/public/logos/`, unchanged: GitHub's logo with its word
+  (github.com/logos), black on a light ground and white on a dark one, and Stripe's wordmark
+  (stripe.com/newsroom/brand-assets), slate on a light ground and white on a dark one. Neither
+  allows another color, so a logo is replaced by a newer file of its kit and never recolored
+  (`hero.test.ts`).
 - No hard-coded hex colors in components. Use the theme tokens from
   `packages/ui/src/styles/globals.css` or Tailwind's `orange` and `stone` classes.
 - Orange is for Postfly and for what the admin does, never for a state. A state has a color
