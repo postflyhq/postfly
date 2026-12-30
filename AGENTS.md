@@ -845,10 +845,13 @@ Whole stack, built from the checkout:
   colors, fonts and spacing, and its animation, and the README there lists the tokens and the
   timeline. Read exact values from its source, and never edit it. Its `brand/` has the logos
   of `brand/`, byte for byte and without content credentials (`logo.test.ts`).
-- `.github/assets/postfly-flow.svg` is the animated diagram at the top of the README. Use it as
-  it is, as an image (`<img>`): GitHub plays the CSS animations of an SVG in an image, and
-  strips an `<svg>` or a `<style>` that is pasted into Markdown. Don't edit it by hand. An
-  image in a guide is a file in the repository, and `DocsLinksTests` looks for each one.
+- `.github/assets/postfly-flow.svg` is the animated diagram at the top of the README, and
+  `postfly-flow-dark.svg` the same one for a dark theme, chosen as the screenshot is. Use them
+  as they are, as images (`<img>` in a `<picture>`): GitHub plays the CSS animations of an SVG
+  in an image, and strips an `<svg>` or a `<style>` that is pasted into Markdown. Don't edit
+  them by hand. They differ in their colors and in nothing else (`DocsLinksTests`), so a new
+  diagram comes as both. An image in a guide is a file in the repository, and `DocsLinksTests`
+  looks for each one.
 - The screenshot of the README (`.github/assets/screenshot-light.png` and `-dark.png`, chosen
   by the theme of the reader) is the page of an event, as `e2e/readme-screenshot.spec.ts`
   makes it. Never edit it by hand. When that page looks different, take it again with
