@@ -5,11 +5,13 @@ import { useRef, useState, type ComponentProps } from "react"
 
 import { Icon } from "@/components/home/icons"
 import { ButtonLink, WRAP } from "@/components/home/parts"
+import { ThemeToggle } from "@/components/home/theme-switch"
 import { LINKS, SECTIONS } from "@/lib/links"
 import { cn } from "@workspace/ui/lib/utils"
 
-/** The light button of the header, as the docs show it in their dark theme. */
-const LIGHT_ON_DARK = "dark:border-stone-700 dark:bg-stone-900 dark:text-stone-50"
+/** The theme switch up to 960 pixels wide, as the menu button next to it. */
+const NEXT_TO_MENU =
+  "upto-960:size-11 upto-960:border-stone-200 upto-960:bg-white/70 dark:upto-960:border-stone-800 dark:upto-960:bg-stone-900/70"
 
 const NAV = [
   { href: SECTIONS.how, label: "How it works" },
@@ -30,10 +32,10 @@ function NavLink({ href, className, ...props }: { href: string } & ComponentProp
 
 /**
  * The header of the site, at the top of the homepage and of the docs, where it stays while the
- * page scrolls. Up to 960 pixels wide, a menu button takes the place of its links and buttons,
- * and opens them in a panel below it. The homepage is light, and the docs can be dark too: the
- * header has the colors of the homepage's dark sections there (`dark:`). Its links and buttons
- * are in `wrap`: the column of the homepage, or that of the docs.
+ * page scrolls. It has the theme switch, the one of the site, at every width. Up to 960 pixels
+ * wide, a menu button takes the place of its links and other buttons, and opens them in a panel
+ * below it. Its links and buttons are in `wrap`: the column of the homepage, or that of the
+ * docs.
  */
 export function Header({ wrap = WRAP }: { wrap?: string }) {
   const [open, setOpen] = useState(false)
@@ -77,26 +79,29 @@ export function Header({ wrap = WRAP }: { wrap?: string }) {
             </NavLink>
           ))}
         </nav>
-        <div className="flex gap-2.5 upto-960:hidden">
-          <ButtonLink href={LINKS.github} look="light" small className={LIGHT_ON_DARK}>
-            <Icon name="star" className="size-[18px]" />
-            Star on GitHub
-          </ButtonLink>
-          <ButtonLink href={SECTIONS.start} look="primary" small>
-            Get started
-          </ButtonLink>
+        <div className="flex gap-2.5">
+          <ThemeToggle className={NEXT_TO_MENU} />
+          <div className="flex gap-2.5 upto-960:hidden">
+            <ButtonLink href={LINKS.github} look="light" small>
+              <Icon name="star" className="size-[18px]" />
+              Star on GitHub
+            </ButtonLink>
+            <ButtonLink href={SECTIONS.start} look="primary" small>
+              Get started
+            </ButtonLink>
+          </div>
+          <button
+            ref={button}
+            type="button"
+            aria-label="Menu"
+            aria-controls="mobile-menu"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="hidden size-11 cursor-pointer items-center justify-center rounded-[10px] border border-stone-200 bg-white/70 p-0 text-stone-900 dark:border-stone-800 dark:bg-stone-900/70 dark:text-stone-50 upto-960:inline-flex"
+          >
+            <Icon name={open ? "close" : "menu"} className="size-[22px]" />
+          </button>
         </div>
-        <button
-          ref={button}
-          type="button"
-          aria-label="Menu"
-          aria-controls="mobile-menu"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className="hidden size-11 cursor-pointer items-center justify-center rounded-[10px] border border-stone-200 bg-white/70 p-0 text-stone-900 dark:border-stone-800 dark:bg-stone-900/70 dark:text-stone-50 upto-960:inline-flex"
-        >
-          <Icon name={open ? "close" : "menu"} className="size-[22px]" />
-        </button>
       </div>
       <div hidden={!open}>
         <div
@@ -119,7 +124,7 @@ export function Header({ wrap = WRAP }: { wrap?: string }) {
                 href={LINKS.github}
                 look="light"
                 onClick={close}
-                className={cn("justify-center", LIGHT_ON_DARK)}
+                className="justify-center"
               >
                 <Icon name="star" className="size-[18px]" />
                 Star on GitHub

@@ -7,8 +7,10 @@ const STEPS = [
     text: (
       <>
         Each source gets a stable URL, like{" "}
-        <span className="font-mono text-[13px] text-stone-800">/in/stripe-prod</span>. Point the
-        sender at it once.
+        <span className="font-mono text-[13px] text-stone-800 dark:text-stone-200">
+          /in/stripe-prod
+        </span>
+        . Point the sender at it once.
       </>
     ),
   },
@@ -32,7 +34,10 @@ const STEPS = [
 
 export function HowItWorks() {
   return (
-    <section id="how" className="border-y border-stone-200 bg-white">
+    <section
+      id="how"
+      className="border-y border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
+    >
       <div className={cn(WRAP, SECTION)}>
         <div className="flex max-w-[720px] flex-col gap-4">
           <Eyebrow>How it works</Eyebrow>
@@ -54,11 +59,13 @@ export function HowItWorks() {
                   last ? "border-solid border-orange-500" : "border-dashed border-orange-400"
                 )}
               >
-                <span className="font-mono text-[13px] font-medium text-orange-700">
+                <span className="font-mono text-[13px] font-medium text-orange-700 dark:text-orange-400">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <h3 className={cn(DISPLAY, "m-0 text-[24px] font-bold")}>{step.title}</h3>
-                <p className="m-0 text-[15px] leading-[1.6] text-stone-600">{step.text}</p>
+                <p className="m-0 text-[15px] leading-[1.6] text-stone-600 dark:text-stone-400">
+                  {step.text}
+                </p>
               </li>
             )
           })}

@@ -13,7 +13,7 @@ export function FinalCta() {
   return (
     <section id="start" className={cn(WRAP, SECTION)}>
       <div className={cn("rounded-[26px] p-2", STRIPES)}>
-        <div className="flex flex-col items-center gap-6 rounded-[19px] bg-stone-50 px-8 py-[72px] text-center upto-640:px-5 upto-640:py-12">
+        <div className="flex flex-col items-center gap-6 rounded-[19px] bg-stone-50 px-8 py-[72px] text-center dark:bg-stone-950 upto-640:px-5 upto-640:py-12">
           <img src="/brand/postfly-mark.svg" alt="Postfly bird" className="size-[72px]" />
           <h2
             className={cn(
@@ -23,7 +23,7 @@ export function FinalCta() {
           >
             Point your next webhook at&nbsp;Postfly
           </h2>
-          <p className="m-0 max-w-[560px] text-[18px] leading-[1.6] text-stone-600">
+          <p className="m-0 max-w-[560px] text-[18px] leading-[1.6] text-stone-600 dark:text-stone-400">
             Two commands to a running gateway on your own machine. No config files to edit, no keys
             to generate.
           </p>

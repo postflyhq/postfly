@@ -105,3 +105,87 @@ describe("the flight panel", () => {
     expect(panelMoments(panel.narrow)).toEqual(designMoments(design.narrow))
   })
 })
+
+/*
+ * In the dark theme the panel has the colors of the dark diagram of the README, which is the
+ * light one in other colors (DocsLinksTests). Each flash of the dark diagram has its tone by
+ * the flash in its place in the light one.
+ */
+
+const ASSETS = new URL("../../../../.github/assets/", import.meta.url)
+const LIGHT_DIAGRAM = readFileSync(new URL("postfly-flow.svg", ASSETS), "utf8")
+const DARK_DIAGRAM = readFileSync(new URL("postfly-flow-dark.svg", ASSETS), "utf8")
+const CSS = readFileSync(new URL("../../app/global.css", import.meta.url), "utf8")
+
+/** The colors of the theme in global.css, by name (`orange-500`). */
+const TOKENS = Object.fromEntries(
+  [...CSS.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6});/g)].map(([, name, hex]) => [name, hex])
+)
+
+/** A color as red, green, blue and alpha, from `#F97316` or `rgba(249,115,22,.16)`. */
+function rgba(color: string, alpha = 1): number[] {
+  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color)
+  if (hex) return [...hex.slice(1).map((part) => parseInt(part, 16)), alpha]
+  const parts = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(color)
+  if (!parts) throw new Error(`Not a color: ${color}`)
+  return parts.slice(1).map(Number)
+}
+
+/** The fill and the line of every flash of a diagram, in its order. */
+const flashesOf = (svg: string) =>
+  [...svg.matchAll(/<rect class="hit"[^>]*\sfill="([^"]+)" stroke="([^"]+)"/g)].map(
+    ([, fill, stroke]) => ({ fill: rgba(fill!), stroke: rgba(stroke!) })
+  )
+
+/** What a rule of global.css sets, such as `.dark .flight-hit-delivered`. */
+function rule(selector: string) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  return new RegExp(`^\\s*${escaped} \\{([^}]*)\\}`, "m").exec(CSS)?.[1] ?? ""
+}
+
+/** The ground and the line of a flash of the panel in the dark theme. */
+function darkFlash(tone: string) {
+  const ground = /background: --alpha\(var\(--color-([\w-]+)\) \/ (\d+)%\)/.exec(
+    rule(`.dark .flight-hit-${tone}`)
+  )
+  const line = /box-shadow: inset 0 0 0 1\.5px var\(--color-([\w-]+)\)/
+  const lineColor = (line.exec(rule(`.dark .flight-hit-${tone}`)) ??
+    line.exec(rule(`.flight-hit-${tone}`)))?.[1]
+  if (!ground || !lineColor) throw new Error(`No dark flash for ${tone}`)
+  return {
+    fill: rgba(TOKENS[ground[1]!]!, Number(ground[2]) / 100),
+    stroke: rgba(TOKENS[lineColor]!),
+  }
+}
+
+describe("the flight panel in the dark theme", () => {
+  const light = flashesOf(LIGHT_DIAGRAM)
+  const dark = flashesOf(DARK_DIAGRAM)
+
+  it("finds the flashes of the dark diagram", () => {
+    expect(dark).toHaveLength(23)
+    expect(light).toHaveLength(dark.length)
+  })
+
+  it("flashes in the colors of the dark diagram", () => {
+    for (const [index, flash] of dark.entries()) {
+      const hex = LIGHT_DIAGRAM.match(/<rect class="hit"[^>]*\sstroke="(#[0-9A-F]{6})"/g)![index]!
+      const tone = TONES[/stroke="(#[0-9A-F]{6})"/.exec(hex)![1]!]!
+
+      expect(darkFlash(tone), `${tone}, flash ${index + 1}`).toEqual(flash)
+    }
+  })
+
+  it("has the dots and the retrying words of the dark diagram", () => {
+    const dots = /<pattern id="dots"[^>]*><circle [^>]*fill="(#[0-9A-F]{6})"/.exec(DARK_DIAGRAM)
+    const retrying = /<rect [^>]*fill="(#[0-9A-F]{6})"\/><text [^>]*>503 · retrying</.exec(
+      DARK_DIAGRAM
+    )
+    const html = renderToStaticMarkup(createElement(FlightPanel))
+
+    expect(TOKENS["dot-dark"]?.toUpperCase()).toBe(dots?.[1])
+    expect(TOKENS["amber-tint-dark"]?.toUpperCase()).toBe(retrying?.[1])
+    expect(html).toContain("dark:bg-[radial-gradient(var(--color-dot-dark)")
+    expect(html).toContain("dark:bg-amber-tint-dark")
+  })
+})

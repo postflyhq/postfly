@@ -5,7 +5,8 @@ import type { ComponentProps, ReactNode } from "react"
 /*
  * The parts that the sections of the homepage share, with the sizes of the design. A size is
  * written in pixels (`text-[15px]`): Tailwind's named sizes bring a line height of their own,
- * and the design has the browser's, unless it says otherwise.
+ * and the design has the browser's, unless it says otherwise. In the dark theme (`dark:`) they
+ * have the colors of the design's dark sections.
  */
 
 /** The width of the page's content: 1200 pixels, with room at the sides. */
@@ -17,7 +18,8 @@ export const SECTION = "py-[104px] upto-640:py-16"
 /** Cards side by side, as many as fit, and one below the other on a phone. */
 export const GRID = "grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-5"
 
-export const CARD = "flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-7"
+export const CARD =
+  "flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-7 dark:border-stone-800 dark:bg-stone-900"
 
 /** A block of code on a dark ground, which scrolls sideways when it is wider than its box. */
 export const CODE =
@@ -26,11 +28,14 @@ export const CODE =
 /** Headings are Outfit, the font of the wordmark. */
 export const DISPLAY = "font-display tracking-display"
 
+/** How a button looks, and how in the dark theme, where the dark one is the light one. */
 const LOOKS = {
   primary: "bg-orange-600 text-white",
-  light: "border border-stone-300 bg-white text-stone-900",
-  dark: "bg-stone-900 text-stone-50",
-  outline: "border border-stone-300 bg-transparent text-stone-900",
+  light:
+    "border border-stone-300 bg-white text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-50",
+  dark: "bg-stone-900 text-stone-50 dark:bg-stone-50 dark:text-stone-900",
+  outline:
+    "border border-stone-300 bg-transparent text-stone-900 dark:border-stone-700 dark:text-stone-50",
 }
 
 /**
@@ -71,7 +76,7 @@ export function Eyebrow({ className, children }: { className?: string; children:
   return (
     <div
       className={cn(
-        "text-[13px] font-semibold tracking-[0.08em] text-orange-700 uppercase",
+        "text-[13px] font-semibold tracking-[0.08em] text-orange-700 uppercase dark:text-orange-400",
         className
       )}
     >
@@ -91,7 +96,13 @@ export function SectionTitle({ className, children }: { className?: string; chil
 }
 
 export function Lead({ className, children }: { className?: string; children: ReactNode }) {
-  return <p className={cn("m-0 text-[18px] leading-[1.6] text-stone-600", className)}>{children}</p>
+  return (
+    <p
+      className={cn("m-0 text-[18px] leading-[1.6] text-stone-600 dark:text-stone-400", className)}
+    >
+      {children}
+    </p>
+  )
 }
 
 /** A box of code on a dark ground, with its name and a note above it. */

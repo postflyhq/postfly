@@ -8,7 +8,8 @@ import { cn } from "@workspace/ui/lib/utils"
  * place and size is a pixel of the stage, written as a part of its width (`cqw`) or as a
  * percentage, so that the whole stage grows and shrinks together. What moves is CSS
  * (`flight-*` in global.css), on one loop of 8 seconds. The times below are the seconds of
- * that loop at which each part starts.
+ * that loop at which each part starts. In the dark theme the panel has the colors of the dark
+ * diagram of the README (.github/assets/postfly-flow-dark.svg).
  */
 
 type Tone = "verified" | "forged" | "delivered" | "retrying"
@@ -216,7 +217,7 @@ function Connectors({
           strokeWidth={1.5}
           strokeDasharray={`2 ${gap}`}
           strokeLinecap="round"
-          className="stroke-stone-300"
+          className="stroke-stone-300 dark:stroke-stone-700"
         />
       ))}
       {PACKETS.map((packet, index) => {
@@ -261,7 +262,7 @@ function Hub({
 }) {
   return (
     <div
-      className="absolute box-border flex flex-col items-stretch justify-center border border-orange-300 bg-white"
+      className="absolute box-border flex flex-col items-stretch justify-center border border-orange-300 bg-white dark:border-orange-800 dark:bg-stone-900"
       style={{
         left: at.x(box.left),
         top: at.y(box.top),
@@ -276,13 +277,19 @@ function Hub({
       <img
         src="/brand/postfly-logo-light.svg"
         alt="Postfly"
-        className="w-auto self-center"
+        className="w-auto self-center dark:hidden"
+        style={{ height: at.u(look.logo), marginBottom: at.u(look.logoGap) }}
+      />
+      <img
+        src="/brand/postfly-logo-dark.svg"
+        alt="Postfly"
+        className="hidden w-auto self-center dark:block"
         style={{ height: at.u(look.logo), marginBottom: at.u(look.logoGap) }}
       />
       {STEPS.map((step) => (
         <div
           key={step.label}
-          className="relative box-content flex items-center border border-stone-200 bg-stone-50 font-medium text-stone-800"
+          className="relative box-content flex items-center border border-stone-200 bg-stone-50 font-medium text-stone-800 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-200"
           style={{
             height: at.u(look.step.height),
             borderRadius: at.u(look.step.radius),
@@ -294,14 +301,14 @@ function Hub({
           <Hits hits={step.hits} />
           <Icon
             name={step.icon}
-            className="relative text-orange-700"
+            className="relative text-orange-700 dark:text-orange-400"
             style={{ width: at.u(look.icon), height: at.u(look.icon) }}
           />
           <span className="relative">{step.label}</span>
         </div>
       ))}
       <div
-        className="flight-pop text-center font-semibold text-red-600"
+        className="flight-pop text-center font-semibold text-red-600 dark:text-red-400"
         style={{ fontSize: at.u(look.pop), animationDelay: seconds(REJECTED[1]) }}
       >
         {REJECTED[0]}
@@ -326,8 +333,13 @@ const WIDE_LINES: Lines = {
   })),
 }
 
-const CARD = "absolute box-border flex flex-col border border-stone-200 bg-white"
-const COLUMN = "absolute font-semibold tracking-[0.1em] text-stone-600 uppercase"
+const CARD =
+  "absolute box-border flex flex-col border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
+const COLUMN =
+  "absolute font-semibold tracking-[0.1em] text-stone-600 uppercase dark:text-stone-400"
+const NAME = "relative text-stone-900 dark:text-stone-50"
+const DETAIL = "relative text-stone-600 dark:text-stone-400"
+const FORGED = "text-red-600 dark:text-red-400"
 
 /** The diagram across: senders at the left, Postfly in the middle, services at the right. */
 function WideStage() {
@@ -366,11 +378,11 @@ function WideStage() {
           style={card(0, WIDE_ROWS[i]!)}
         >
           <Hits hits={sender.hits} />
-          <span className="relative font-semibold text-stone-900" style={{ fontSize: at.u(15) }}>
+          <span className={cn(NAME, "font-semibold")} style={{ fontSize: at.u(15) }}>
             {sender.name}
           </span>
           <span
-            className={cn("relative font-mono", sender.forged ? "text-red-600" : "text-stone-600")}
+            className={cn(DETAIL, "font-mono", sender.forged && FORGED)}
             style={{ fontSize: at.u(12) }}
           >
             {sender.event}
@@ -384,17 +396,14 @@ function WideStage() {
           style={card(904, WIDE_ROWS[i]!)}
         >
           <Hits hits={service.hits} />
-          <span
-            className="relative font-mono font-medium text-stone-900"
-            style={{ fontSize: at.u(14.5) }}
-          >
+          <span className={cn(NAME, "font-mono font-medium")} style={{ fontSize: at.u(14.5) }}>
             {service.name}
           </span>
-          <span className="relative text-stone-600" style={{ fontSize: at.u(12) }}>
+          <span className={DETAIL} style={{ fontSize: at.u(12) }}>
             {service.detail}
             {service.pop && (
               <span
-                className="flight-hit flex items-center bg-amber-tint font-semibold whitespace-nowrap text-amber-800"
+                className="flight-hit flex items-center bg-amber-tint font-semibold whitespace-nowrap text-amber-800 dark:bg-amber-tint-dark dark:text-amber-400"
                 style={{ animationDelay: seconds(service.pop[1]) }}
               >
                 {service.pop[0]}
@@ -465,10 +474,7 @@ function NarrowStage() {
         >
           <Hits hits={sender.hits} />
           <span
-            className={cn(
-              "relative font-semibold",
-              sender.forged ? "text-red-600" : "text-stone-900"
-            )}
+            className={cn(NAME, "font-semibold", sender.forged && FORGED)}
             style={{ fontSize: at.u(12) }}
           >
             {sender.short}
@@ -497,13 +503,10 @@ function NarrowStage() {
           style={card(NARROW_COLUMNS[i]!, 396, 48)}
         >
           <Hits hits={service.hits} />
-          <span
-            className="relative font-mono font-medium text-stone-900"
-            style={{ fontSize: at.u(11.5) }}
-          >
+          <span className={cn(NAME, "font-mono font-medium")} style={{ fontSize: at.u(11.5) }}>
             {service.short}
           </span>
-          <span className="relative text-stone-600" style={{ fontSize: at.u(10) }}>
+          <span className={DETAIL} style={{ fontSize: at.u(10) }}>
             {service.shortDetail}
           </span>
         </div>
@@ -518,8 +521,8 @@ function NarrowStage() {
 const LEGEND = [
   ["Verified event", "bg-orange-500"],
   ["Forged request", "bg-red-500"],
-  ["Delivered", "bg-emerald-500"],
-  ["Retrying", "bg-amber-500"],
+  ["Delivered", "bg-emerald-500 dark:bg-emerald-400"],
+  ["Retrying", "bg-amber-500 dark:bg-amber-400"],
 ]
 
 /**
@@ -529,9 +532,9 @@ const LEGEND = [
  */
 export function FlightPanel() {
   return (
-    <div className="rounded-[24px] border border-stone-200 bg-white bg-[radial-gradient(var(--color-stone-200)_1px,transparent_1.5px)] bg-size-[22px_22px] px-7 pt-[18px] pb-6 shadow-flight upto-640:px-[14px] upto-640:pt-4 upto-640:pb-5">
+    <div className="rounded-[24px] border border-stone-200 bg-white bg-[radial-gradient(var(--color-stone-200)_1px,transparent_1.5px)] bg-size-[22px_22px] px-7 pt-[18px] pb-6 shadow-flight dark:border-stone-800 dark:bg-stone-950 dark:bg-[radial-gradient(var(--color-dot-dark)_1px,transparent_1.5px)] upto-640:px-[14px] upto-640:pt-4 upto-640:pb-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
-        <div className="flex items-center gap-2.5 text-[14px] font-semibold text-stone-900">
+        <div className="flex items-center gap-2.5 text-[14px] font-semibold text-stone-900 dark:text-stone-50">
           <span
             aria-hidden="true"
             className="flight-live size-2 rounded-full bg-orange-500 ring-4 ring-orange-500/22"
@@ -540,7 +543,7 @@ export function FlightPanel() {
         </div>
         <div
           aria-hidden="true"
-          className="flex flex-wrap gap-x-[18px] gap-y-2 text-[13px] text-stone-600"
+          className="flex flex-wrap gap-x-[18px] gap-y-2 text-[13px] text-stone-600 dark:text-stone-400"
         >
           {LEGEND.map(([label, color]) => (
             <span key={label} className="inline-flex items-center gap-1.5">

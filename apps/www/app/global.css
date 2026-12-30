@@ -43,6 +43,10 @@
   --color-amber-800: #92400e;
   /* amber-500 at 12% on white, and opaque: it covers the words below it. */
   --color-amber-tint: #fef4e2;
+  /* The same in the dark theme: amber-400 at 16% on stone-900 (postfly-flow-dark.svg). */
+  --color-amber-tint-dark: #403419;
+  /* The dots of the flight panel in the dark theme, as the dark diagram has them. */
+  --color-dot-dark: #262220;
 
   --tracking-display: -0.015em;
 
@@ -59,9 +63,9 @@
 @custom-variant upto-640 (@media (max-width: 640px));
 
 /*
- * Whether the docs are dark is a class of the page (`.dark`), which the theme switch of
- * Fumadocs sets, and not the setting of the system that Tailwind's `dark:` follows by itself.
- * The homepage is light whatever the theme.
+ * Whether the site is dark is a class of the page (`.dark`), which the theme of the reader's
+ * system sets until they click the switch of the header, and not the setting of the system
+ * that Tailwind's `dark:` follows by itself.
  */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -199,6 +203,21 @@ html:not(.dark) :is(#nd-sidebar, #nd-sidebar-mobile) {
   .flight-hit-retrying {
     background: --alpha(var(--color-amber-500) / 12%);
     box-shadow: inset 0 0 0 1.5px var(--color-amber-500);
+  }
+  /* The flashes of the dark diagram: a little stronger, and in the lighter green and amber. */
+  .dark .flight-hit-verified {
+    background: --alpha(var(--color-orange-500) / 16%);
+  }
+  .dark .flight-hit-forged {
+    background: --alpha(var(--color-red-500) / 18%);
+  }
+  .dark .flight-hit-delivered {
+    background: --alpha(var(--color-emerald-400) / 14%);
+    box-shadow: inset 0 0 0 1.5px var(--color-emerald-400);
+  }
+  .dark .flight-hit-retrying {
+    background: --alpha(var(--color-amber-400) / 16%);
+    box-shadow: inset 0 0 0 1.5px var(--color-amber-400);
   }
   .flight-pop {
     opacity: 0;

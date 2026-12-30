@@ -17,7 +17,7 @@ const Name = ({ children }: { children: string }) => (
 /** What a service gets from Postfly: the body as it came, and the headers of Postfly. */
 export function ServiceRequest() {
   return (
-    <section className="border-b border-stone-200 bg-white">
+    <section className="border-b border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
       <div className={cn(WRAP, SECTION, "flex flex-wrap items-center gap-14")}>
         <div className="flex min-w-0 flex-[1_1_400px] flex-col gap-5">
           <Eyebrow>At your service</Eyebrow>
@@ -29,13 +29,22 @@ export function ServiceRequest() {
           <dl className="mt-2 mb-0 flex flex-col gap-4">
             {HEADERS.map(([name, text]) => (
               <div key={name}>
-                <dt className="font-mono text-[14px] font-medium text-orange-700">{name}</dt>
-                <dd className="mx-0 mt-1 mb-0 text-[15px] leading-[1.55] text-stone-600">{text}</dd>
+                <dt className="font-mono text-[14px] font-medium text-orange-700 dark:text-orange-400">
+                  {name}
+                </dt>
+                <dd className="mx-0 mt-1 mb-0 text-[15px] leading-[1.55] text-stone-600 dark:text-stone-400">
+                  {text}
+                </dd>
               </div>
             ))}
           </dl>
         </div>
-        <CodeWindow name="What billing-api receives" note="attempt 3" className="flex-[1_1_520px]">
+        <CodeWindow
+          name="What billing-api receives"
+          note="attempt 3"
+          // On the dark section it is darker still, as the dark sections have their code.
+          className="flex-[1_1_520px] dark:bg-stone-950 dark:ring-1 dark:ring-stone-800"
+        >
           <span className="text-orange-400">POST</span>
           {` /webhooks/stripe HTTP/1.1
 Host: billing-api.internal

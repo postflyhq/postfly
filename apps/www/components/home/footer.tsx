@@ -27,7 +27,7 @@ const COLUMNS = [
 
 export function Footer() {
   return (
-    <footer className="bg-stone-950 text-stone-400">
+    <footer className="bg-stone-950 text-stone-400 dark:border-t dark:border-stone-800">
       <div className={cn(WRAP, "flex flex-col gap-12 pt-[72px] pb-10")}>
         <div className="flex flex-wrap justify-between gap-x-16 gap-y-10">
           <div className="flex max-w-[320px] flex-col gap-4">

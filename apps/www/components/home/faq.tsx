@@ -30,14 +30,22 @@ const QUESTIONS = [
 
 export function Faq() {
   return (
-    <section id="faq" className="border-y border-stone-200 bg-white">
+    <section
+      id="faq"
+      className="border-y border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
+    >
       <div className={cn(WRAP, SECTION)}>
         <SectionTitle>Questions</SectionTitle>
         <div className="mt-12 grid grid-cols-[repeat(auto-fit,minmax(min(340px,100%),1fr))] gap-x-14 gap-y-10">
           {QUESTIONS.map(([question, answer]) => (
-            <div key={question} className="flex flex-col gap-2.5 border-t border-stone-200 pt-6">
+            <div
+              key={question}
+              className="flex flex-col gap-2.5 border-t border-stone-200 pt-6 dark:border-stone-800"
+            >
               <h3 className="m-0 text-[18px] font-semibold">{question}</h3>
-              <p className="m-0 text-[15px] leading-[1.65] text-stone-600">{answer}</p>
+              <p className="m-0 text-[15px] leading-[1.65] text-stone-600 dark:text-stone-400">
+                {answer}
+              </p>
             </div>
           ))}
         </div>

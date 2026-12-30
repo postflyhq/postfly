@@ -36,8 +36,10 @@ const CARDS = [
     text: (
       <>
         No CLA. Sign off your commits with{" "}
-        <span className="font-mono text-[13px] text-stone-800">git commit -s</span> and you&apos;re
-        done.
+        <span className="font-mono text-[13px] text-stone-800 dark:text-stone-200">
+          git commit -s
+        </span>{" "}
+        and you&apos;re done.
       </>
     ),
   },
@@ -68,7 +70,9 @@ export function OpenSource() {
         {CARDS.map((card) => (
           <div key={card.title} className={CARD}>
             <h3 className={cn(DISPLAY, "m-0 text-[21px] font-bold")}>{card.title}</h3>
-            <p className="m-0 text-[15px] leading-[1.6] text-stone-600">{card.text}</p>
+            <p className="m-0 text-[15px] leading-[1.6] text-stone-600 dark:text-stone-400">
+              {card.text}
+            </p>
           </div>
         ))}
       </div>

@@ -779,12 +779,21 @@ Whole stack, built from the checkout:
   shorter than `deploy/compose.yml` and has its image, settings and volumes
   (`self-hosting.test.ts`). Its links lead to a section of the page, a guide or the
   repository (`page.test.ts`).
-- The homepage is light, whatever the theme of the docs (`forcedTheme` on `/`), and no key
-  changes the theme (`hotKey: false`). The docs follow the system until the reader picks a
-  theme, light or dark in the homepage's colors: the tokens of Fumadocs (`--color-fd-*`) are
-  steps of its palette, those of its dark sections in `.dark`. `dark:` goes by that class, not
-  by the system, so it never applies on the homepage. Orange text on a tint of orange takes the
-  darker step, as the open page in the sidebar does.
+- The site has the theme of the reader's system until they click the theme switch of the
+  header (`ThemeToggle`), which turns it from light to dark or back, and keeps that. There are
+  the two themes and no third. The switch is one button, in the header at every width and not
+  in the menu of a phone, pressed while the site is dark (`aria-pressed`), which the page as
+  it is built does not say: it knows no reader (`theme-switch.test.ts`). Nothing forces a
+  theme and no key changes it (`THEME` in `lib/theme.ts`), and the layout of the docs has no
+  switch of its own.
+- The theme is a class of the page (`.dark`), and `dark:` goes by that class, not by the
+  system. Light is the design. Dark has the colors of the design's dark sections: stone-950 and
+  stone-900 for the grounds, stone-800 for the borders, stone-400 for the words that light has
+  in stone-600, and the 400 steps of orange for orange words. A part that has a light color has
+  its dark one in the same class list (`dark.test.ts`). The flight panel has the colors of
+  `.github/assets/postfly-flow-dark.svg` (`flight-panel.test.ts`). The tokens of Fumadocs
+  (`--color-fd-*`) are steps of the same palette, the dark ones in `.dark`. Orange text on a
+  tint of orange takes the darker step, as the open page in the sidebar does.
 - The docs have the header of the site above the layout of Fumadocs, which starts below a band
   of the header's height (`--fd-banner-height` in `app/docs/layout.tsx`). A change of the
   header's height changes the band. There the header is as wide as the layout of Fumadocs

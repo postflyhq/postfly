@@ -17,7 +17,8 @@
         "$TURBO_ROOT$/apps/web/lib/api/openapi.json",
         "$TURBO_ROOT$/deploy/compose.yml",
         "$TURBO_ROOT$/SECURITY.md",
-        "$TURBO_ROOT$/.github/workflows/ci.yml"
+        "$TURBO_ROOT$/.github/workflows/ci.yml",
+        "$TURBO_ROOT$/.github/assets/postfly-flow*.svg"
       ]
     }
   }

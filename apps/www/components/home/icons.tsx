@@ -1,7 +1,10 @@
 import { cn } from "@workspace/ui/lib/utils"
 import type { CSSProperties, ReactNode } from "react"
 
-/** The icons of the design, drawn on a grid of 24 with a line of 2, as it draws them. */
+/**
+ * The icons of the design, drawn on a grid of 24 with a line of 2, as it draws them, and those of
+ * the theme switch, drawn alike.
+ */
 const SHAPES = {
   arrow: <path d="M5 12h14M12 5l7 7-7 7" />,
   check: <path d="M20 6 9 17l-5-5" />,
@@ -51,6 +54,7 @@ const SHAPES = {
     </>
   ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z" />,
   replay: (
     <>
       <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
@@ -69,6 +73,12 @@ const SHAPES = {
     <>
       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
       <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
     </>
   ),
   star: (

@@ -15,12 +15,12 @@ const STRIPES =
   "h-1.5 bg-[repeating-linear-gradient(-45deg,var(--color-orange-500)_0_12px,var(--color-stone-50)_12px_18px,var(--color-stone-900)_18px_30px,var(--color-stone-50)_30px_36px)]"
 
 /**
- * The homepage, as design/website-reference/index.html draws it. It is light whatever the
- * theme of the docs, and its lines have the browser's own height unless a part sets one.
+ * The homepage, as design/website-reference/index.html draws it, and dark in the dark theme.
+ * Its lines have the browser's own height unless a part sets one.
  */
 export default function HomePage() {
   return (
-    <div className="min-w-[320px] bg-stone-50 leading-[normal] text-stone-900 [color-scheme:light]">
+    <div className="min-w-[320px] bg-stone-50 leading-[normal] text-stone-900 [color-scheme:light] dark:bg-stone-950 dark:text-stone-50 dark:[color-scheme:dark]">
       <div aria-hidden="true" className={STRIPES} />
       <Header />
       <main>

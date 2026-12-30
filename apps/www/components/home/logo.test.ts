@@ -59,16 +59,20 @@ describe("the website", () => {
     }
   })
 
-  // The homepage is light. The docs can be dark, and their header has the logo for a dark
-  // background there, which shows its wordmark in light.
-  it("shows the logo for each theme in the header, each where the other is hidden", () => {
-    const header = images.filter(({ file }) => file === "header.tsx").map(({ image }) => image)
+  // The site is light or dark. Where the ground goes with the theme, as in the header and in
+  // the flight panel, the logo for a dark ground shows its wordmark in light in the dark theme.
+  // The footer is dark in both, and the bird is for both.
+  it.each(["header.tsx", "flight-panel.tsx"])(
+    "shows the logo for each theme in %s, each where the other is hidden",
+    (component) => {
+      const logos = images.filter(({ file }) => file === component).map(({ image }) => image)
 
-    expect(header.map((image) => /src="\/brand\/([^"]+)"/.exec(image)?.[1])).toEqual([
-      "postfly-logo-light.svg",
-      "postfly-logo-dark.svg",
-    ])
-    expect(header[0]).toContain("dark:hidden")
-    expect(header[1]).toMatch(/"hidden [^"]*dark:block/)
-  })
+      expect(logos.map((image) => /src="\/brand\/([^"]+)"/.exec(image)?.[1])).toEqual([
+        "postfly-logo-light.svg",
+        "postfly-logo-dark.svg",
+      ])
+      expect(logos[0]).toMatch(/className="[^"]*dark:hidden/)
+      expect(logos[1]).toMatch(/className="hidden [^"]*dark:block/)
+    }
+  )
 })
