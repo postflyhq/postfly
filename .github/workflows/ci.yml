@@ -72,6 +72,16 @@ jobs:
         run: |
           pnpm --filter web build 2>&1 | tee build.log
           ! grep --ignore-case --extended-regexp 'warn|⚠' build.log
+      # postfly.org is files on Cloudflare, with no server of Next.js behind them, so the same
+      # holds for the website.
+      - name: Check that the website builds without a warning
+        run: |
+          pnpm --filter www build 2>&1 | tee www-build.log
+          ! grep --ignore-case --extended-regexp 'warn|⚠' www-build.log
+      # The quickstart downloads https://postfly.org/compose.yml, which is this file of the
+      # export, and has to be the one of the repository.
+      - name: Check that the website serves deploy/compose.yml as it is
+        run: cmp apps/www/out/compose.yml deploy/compose.yml
 
   e2e:
     name: End-to-end
