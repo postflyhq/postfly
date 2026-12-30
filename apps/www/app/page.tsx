@@ -10,9 +10,12 @@ import { OpenSource } from "@/components/home/open-source"
 import { SelfHosting } from "@/components/home/self-hosting"
 import { ServiceRequest } from "@/components/home/service-request"
 
-/** The striped band at the very top, which scrolls away under the header. */
+/**
+ * The striped band at the very top, which scrolls away under the header: orange and black, with
+ * the ground of the page in its gaps. In the dark theme, the ground is its black.
+ */
 const STRIPES =
-  "h-1.5 bg-[repeating-linear-gradient(-45deg,var(--color-orange-500)_0_12px,var(--color-stone-50)_12px_18px,var(--color-stone-900)_18px_30px,var(--color-stone-50)_30px_36px)]"
+  "h-1.5 bg-[repeating-linear-gradient(-45deg,var(--color-orange-500)_0_12px,transparent_12px_18px,var(--color-stone-900)_18px_30px,transparent_30px_36px)] dark:bg-[repeating-linear-gradient(-45deg,var(--color-orange-500)_0_12px,transparent_12px_24px)]"
 
 /**
  * The homepage, as design/website-reference/index.html draws it, and dark in the dark theme.

@@ -5,9 +5,12 @@ import { ButtonLink, CODE, DISPLAY, SECTION, WRAP } from "@/components/home/part
 import { LINKS, QUICKSTART } from "@/lib/links"
 import { cn } from "@workspace/ui/lib/utils"
 
-/** The striped border of the brand, as wide as the box is round. */
+/**
+ * The striped border of the brand, as wide as the box is round: orange and black, with the ground
+ * in its gaps. In the dark theme, the ground is its black.
+ */
 const STRIPES =
-  "bg-[repeating-linear-gradient(-45deg,var(--color-orange-500)_0_16px,var(--color-stone-50)_16px_24px,var(--color-stone-900)_24px_40px,var(--color-stone-50)_40px_48px)]"
+  "bg-[repeating-linear-gradient(-45deg,var(--color-orange-500)_0_16px,transparent_16px_24px,var(--color-stone-900)_24px_40px,transparent_40px_48px)] dark:bg-[repeating-linear-gradient(-45deg,var(--color-orange-500)_0_16px,transparent_16px_32px)]"
 
 export function FinalCta() {
   return (

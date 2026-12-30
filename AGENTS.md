@@ -797,9 +797,12 @@ Whole stack, built from the checkout:
   system. Light is the design. Dark has the colors of the design's dark sections: stone-950 and
   stone-900 for the grounds, stone-800 for the borders, and stone-400 for the words that light
   has in stone-600. A part that has a light color has its dark one in the same class list
-  (`dark.test.ts`). The flight panel has the colors of `.github/assets/postfly-flow-dark.svg`
-  (`flight-panel.test.ts`). The tokens of Fumadocs (`--color-fd-*`) are steps of the same
-  palette, the dark ones in `.dark`.
+  (`dark.test.ts`). The brand's stripes are orange and black, and their gaps are
+  `transparent`, the ground below them, which is the design's white in the light theme. In the
+  dark theme the ground is their black: orange and black stripes in turn, each as wide as the
+  orange of the light theme, and no white. The flight panel has the colors of
+  `.github/assets/postfly-flow-dark.svg` (`flight-panel.test.ts`). The tokens of Fumadocs
+  (`--color-fd-*`) are steps of the same palette, the dark ones in `.dark`.
 - The docs have the header of the site above the layout of Fumadocs, which starts below a band
   of the header's height (`--fd-banner-height` in `app/docs/layout.tsx`). A change of the
   header's height changes the band. There the header is as wide as the layout of Fumadocs

@@ -9,8 +9,10 @@ import Home from "./page"
  * sections in the dark one. So a part that has a light color, such as a white ground, a stone
  * border or dark words, has its dark color in the same class list (`dark:`), in the same state
  * (`dark:hover:`). The parts that are dark in both themes, such as the self-hosting section,
- * have no light color. The brand's stripes are the same in both, and so is the orange of the
- * buttons, which is that of orange words too (`orange-600`).
+ * have no light color. The brand's stripes are orange and black, with the ground of the page in
+ * their gaps, and in the dark theme that ground is their black: orange and black stripes of one
+ * width, never white. The orange of the buttons is the same in both, and it is that of orange
+ * words (`orange-600`).
  */
 
 /** A class that gives a part a light color, and the start of the class with its dark one. */
@@ -24,6 +26,19 @@ const LIGHT: [RegExp, string][] = [
 
 const html = renderToStaticMarkup(createElement(Home))
 const classLists = [...html.matchAll(/\sclass="([^"]*)"/g)].map(([, list]) => list!.split(/\s+/))
+
+/** The stripes of every striped part of the page, each with its color, start and end. */
+const striped = classLists
+  .flat()
+  .filter((name) => name.includes("repeating-linear-gradient"))
+  .map((name) => ({
+    dark: name.startsWith("dark:"),
+    stripes: [...name.matchAll(/(var\(--color-[a-z]+-\d+\)|transparent)_(\w+)_(\w+)/g)].map(
+      ([, color, from, to]) => ({ color: color!, from: from!, to: to! })
+    ),
+  }))
+const colorsOf = (dark: boolean) =>
+  striped.filter((part) => part.dark === dark).map(({ stripes }) => stripes.map((s) => s.color))
 
 /** The light colors of the page that have no dark one, each with its class list. */
 function withoutDark(lists: string[][]) {
@@ -53,6 +68,32 @@ describe("the homepage in the dark theme", () => {
 
   it("has a dark color for every light one", () => {
     expect(withoutDark(classLists).missing).toEqual([])
+  })
+
+  it("has stripes of orange and black, and the ground in their gaps", () => {
+    const brand = [
+      "var(--color-orange-500)",
+      "transparent",
+      "var(--color-stone-900)",
+      "transparent",
+    ]
+    expect(colorsOf(false)).toEqual([brand, brand])
+  })
+
+  it("has orange and black stripes of one width in the dark theme, the black of the ground", () => {
+    expect(colorsOf(true)).toEqual([
+      ["var(--color-orange-500)", "transparent"],
+      ["var(--color-orange-500)", "transparent"],
+    ])
+    expect(striped.map((part) => part.dark)).toEqual([false, true, false, true])
+    for (let i = 0; i < striped.length; i += 2) {
+      const [light, dark] = [striped[i]!.stripes, striped[i + 1]!.stripes]
+      const width = parseInt(light[0]!.to)
+      expect(dark).toEqual([
+        light[0],
+        { color: "transparent", from: `${width}px`, to: `${2 * width}px` },
+      ])
+    }
   })
 
   it("tells a light color without its dark one", () => {
