@@ -786,7 +786,9 @@ Whole stack, built from the checkout:
   shorter than `deploy/compose.yml` and has its image, settings and volumes
   (`self-hosting.test.ts`). Its box is as wide as its longest line (`max-content`), and goes
   below the text where that does not fit beside it, so that it scrolls sideways only on a
-  phone. Its links lead to a section of the page, a guide or the repository (`page.test.ts`).
+  phone. Its links lead to a section of the page, a guide or the repository (`page.test.ts`),
+  and the logo to the very top: `#top` is the page itself, not its first section, which the
+  header and the stripes are above.
 - The site has the theme of the reader's system until they click the theme switch of the
   header (`ThemeToggle`), which turns it from light to dark or back, and keeps that. There are
   the two themes and no third. The switch is one button, in the header at every width and not

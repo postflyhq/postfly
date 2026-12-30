@@ -9,7 +9,7 @@ const PRESETS = ["GitHub", "Stripe", "Any HMAC-SHA256"]
 
 export function Hero() {
   return (
-    <section id="top" className="pt-9 pb-24">
+    <section className="pt-9 pb-24">
       <div className={cn(WRAP, "flex flex-col items-center gap-4 text-center")}>
         <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-[13px] font-medium text-stone-700 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300">
           <span aria-hidden="true" className="size-[7px] rounded-full bg-orange-500" />

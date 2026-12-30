@@ -19,11 +19,15 @@ const STRIPES =
 
 /**
  * The homepage, as design/website-reference/index.html draws it, and dark in the dark theme.
- * Its lines have the browser's own height unless a part sets one.
+ * Its lines have the browser's own height unless a part sets one. The top that the logo leads to
+ * (`#top`) is the page itself, above the stripes and the header, not the first section.
  */
 export default function HomePage() {
   return (
-    <div className="min-w-[320px] bg-stone-50 leading-[normal] text-stone-900 [color-scheme:light] dark:bg-stone-950 dark:text-stone-50 dark:[color-scheme:dark]">
+    <div
+      id="top"
+      className="min-w-[320px] bg-stone-50 leading-[normal] text-stone-900 [color-scheme:light] dark:bg-stone-950 dark:text-stone-50 dark:[color-scheme:dark]"
+    >
       <div aria-hidden="true" className={STRIPES} />
       <Header />
       <main>

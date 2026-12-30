@@ -54,6 +54,15 @@ describe("the homepage", () => {
     }
   })
 
+  it("leads from the logo to the very top: the page itself, above the stripes and the header", () => {
+    const logo = /<a\s[^>]*?href="([^"]*)"[^>]*><img[^>]*alt="Postfly"/.exec(html)?.[1]
+    const page = html.replace(/^(<link[^>]*>)+/, "")
+
+    expect(logo).toBe(SECTIONS.top)
+    expect(page).toMatch(/^<div id="top"[\s>]/)
+    expect(html.match(/\sid="top"/g)).toHaveLength(1)
+  })
+
   it("has GitHub's mark on the buttons that lead to GitHub, and no other icon there", () => {
     // The header, its menu for a phone, and the hero.
     expect(onGitHubLinks.length).toBeGreaterThanOrEqual(3)
