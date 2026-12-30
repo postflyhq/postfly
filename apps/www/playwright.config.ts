@@ -13,6 +13,9 @@ const ADDRESS = `http://127.0.0.1:${PORT}`
 export default defineConfig({
   testDir: "./e2e",
   outputDir: "./e2e/.results",
+  // The approved pictures of the homepage (screenshots.spec.ts), by their names alone: they are
+  // made in one image of Playwright, whatever system starts it.
+  snapshotPathTemplate: "{testDir}/screenshots/{arg}{ext}",
   fullyParallel: true,
   forbidOnly: true,
   reporter: [["list"], ["html", { open: "never", outputFolder: "e2e/.report" }]],

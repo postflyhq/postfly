@@ -58,6 +58,8 @@ Web, run at the repository root. The pnpm version is pinned in `package.json`.
 - `pnpm --filter www e2e`: build the website, serve its export on port 18081 as Cloudflare
   serves it and run its end-to-end tests (Playwright). They use the browser of the web app's
   tests, one version of Playwright for both.
+- `pnpm --filter www screenshots`: build the website and compare the homepage with its approved
+  pictures, in the Docker image of Playwright. `--update-snapshots` draws them again.
 
 Whole stack, built from the checkout:
 `docker compose -f deploy/compose.yml -f deploy/compose.build.yml up --build`.
@@ -884,6 +886,14 @@ Whole stack, built from the checkout:
   is there, and to a part of the page that is there. The search finds a guide in the index that
   the build wrote. The copy button, the theme switch and the logo are used as a reader uses
   them.
+- The homepage is held to pictures of itself in the light theme, at the two sizes of the
+  design, 1440×900 and 390×844, as long as the page (`e2e/screenshots/`). The maintainer
+  approved them beside pictures of the design. Chromium draws text a little differently on every
+  system and with every set of fonts, so the pictures are made and compared in the Docker image
+  of the version of Playwright that the site has, for linux/amd64 and without a network
+  (`e2e/screenshots.sh`), in CI too. Elsewhere `screenshots.spec.ts` is skipped. A change of how
+  the homepage looks draws them again (`pnpm --filter www screenshots --update-snapshots`), and
+  they go in when the maintainer has approved them. Never edit them by hand.
 
 ### Brand
 

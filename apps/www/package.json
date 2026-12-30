@@ -10,7 +10,8 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "next build && playwright test"
+    "e2e": "next build && playwright test",
+    "screenshots": "next build && e2e/screenshots.sh"
   },
   "dependencies": {
     "@workspace/ui": "workspace:*",

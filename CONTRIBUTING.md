@@ -122,6 +122,18 @@ pnpm --filter www e2e
 It builds the website and serves `apps/www/out/` on port 18081, on this machine, for the tests
 in `apps/www/e2e/`.
 
+CI also compares the homepage with its approved pictures in `apps/www/e2e/screenshots/`. They
+are made in Playwright's Docker image, where text looks the same on every machine, so this
+needs Docker:
+
+```sh
+pnpm --filter www screenshots
+```
+
+When the homepage is meant to look different, `pnpm --filter www screenshots --update-snapshots`
+draws the pictures again. Look at them before they go into a pull request, and say there why
+the page changed.
+
 A pull request that changes the website alone, `apps/www` without its `README.md` and its
 `package.json`, which the backend's tests read, gets the checks of the website alone. One that
 changes `backend/` alone gets every check but those of the website. Any other pull request, and
