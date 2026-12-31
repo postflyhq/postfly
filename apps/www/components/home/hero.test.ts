@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
@@ -6,73 +6,46 @@ import { describe, expect, it } from "vitest"
 import { Hero } from "./hero"
 
 /*
- * The signature presets under the flight panel show GitHub and Stripe by their logos: the files
- * of their brand kits as they are, in the colors that each allows. GitHub's logo is black or
- * white (github.com/logos), and Stripe's wordmark is slate or blurple on a light ground and white
- * on a dark one (stripe.com/newsroom/brand-assets).
+ * The signature presets under the flight panel name the senders that Postfly has a preset for,
+ * as the design does. Stripe lets a project that is not its partner write its name, and show no
+ * logo of it (stripe.com/legal/marks), so the site has none of its logos.
  */
 
 const PUBLIC = new URL("../../public/", import.meta.url)
-const html = renderToStaticMarkup(createElement(Hero))
-const presets = html.slice(html.indexOf("Signature presets"))
-
-/** The images of the presets, with their attributes. */
-const images = [...presets.matchAll(/<img\s[^>]*>/g)].map(([tag]) =>
-  Object.fromEntries(
-    [...tag.matchAll(/\s([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value])
-  )
+const DESIGN = readFileSync(
+  new URL("../../../../design/website-reference/index.html", import.meta.url),
+  "utf8"
 )
+const html = renderToStaticMarkup(createElement(Hero))
 
-/** Each logo with the color that it has to have in each theme. */
-const LOGOS = [
-  { name: "GitHub", light: "github-lockup-black.svg", dark: "github-lockup-white.svg" },
-  { name: "Stripe", light: "stripe-wordmark-slate.svg", dark: "stripe-wordmark-white.svg" },
-]
-const COLORS: Record<string, string> = {
-  "github-lockup-black.svg": "black",
-  "github-lockup-white.svg": "white",
-  "stripe-wordmark-slate.svg": "#061B31",
-  "stripe-wordmark-white.svg": "white",
+/** The row of the presets in some markup, from its label to the end of the row. */
+function rowOf(markup: string) {
+  const row = markup.slice(markup.indexOf(">Signature presets<"))
+  return row.slice(0, row.indexOf("</div>"))
 }
 
-const svgOf = (file: string) => readFileSync(new URL(`logos/${file}`, PUBLIC), "utf8")
-
-/** The colors that the shapes of an SVG are painted in, without those of its clip paths. */
-const paintOf = (svg: string) =>
-  new Set(
-    [...svg.replace(/<defs>[\s\S]*<\/defs>/, "").matchAll(/<path\s[^>]*fill="([^"]+)"/g)].map(
-      ([, c]) => c
-    )
+/** The chips of the row, each with its classes and its text. */
+const chipsOf = (markup: string) =>
+  [...rowOf(markup).matchAll(/<span class="([^"]*)"[^>]*>([^<]*)<\/span>/g)].map(
+    ([, classes, text]) => ({ classes: classes!.split(" "), text })
   )
 
 describe("the signature presets", () => {
-  it("show GitHub and Stripe by their logos, each in its theme, and any other sender by name", () => {
-    expect(images.map(({ src, alt }) => [alt, src])).toEqual(
-      LOGOS.flatMap(({ name, light, dark }) => [
-        [name, `/logos/${light}`],
-        [name, `/logos/${dark}`],
-      ])
-    )
-    for (const [i, image] of images.entries()) {
-      expect(image.class!.split(" ")).toEqual(
-        expect.arrayContaining(i % 2 === 0 ? ["dark:hidden"] : ["hidden", "dark:block"])
-      )
-    }
-    expect(presets).toMatch(/>Any HMAC-SHA256<\/span>/)
+  it("name the senders as the design does", () => {
+    expect(chipsOf(DESIGN).map(({ text }) => text)).toEqual(["GitHub", "Stripe", "Any HMAC-SHA256"])
+    expect(chipsOf(html).map(({ text }) => text)).toEqual(chipsOf(DESIGN).map(({ text }) => text))
   })
 
-  it("have the logos in the colors of their brand kits, one color in a file", () => {
-    for (const [file, color] of Object.entries(COLORS)) {
-      expect([...paintOf(svgOf(file))], file).toEqual([color])
+  it("are words in the type of code, with no picture", () => {
+    for (const { classes, text } of chipsOf(html)) {
+      expect(classes, text).toContain("font-mono")
     }
+    expect(rowOf(html)).not.toMatch(/<(img|svg|picture)\b/)
   })
 
-  it("draw each logo in the size of its file", () => {
-    for (const image of images) {
-      const file = image.src!.slice("/logos/".length)
-      const box = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svgOf(file))
+  it("leave the site without a logo of Stripe", () => {
+    const files = readdirSync(PUBLIC, { recursive: true }).map(String)
 
-      expect([image.width, image.height], file).toEqual([box?.[1], box?.[2]])
-    }
+    expect(files.filter((file) => /stripe/i.test(file))).toEqual([])
   })
 })

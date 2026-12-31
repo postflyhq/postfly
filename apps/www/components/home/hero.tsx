@@ -6,31 +6,11 @@ import { DESCRIPTION } from "@/lib/site"
 import { cn } from "@workspace/ui/lib/utils"
 
 /**
- * The senders that Postfly has a signature preset for. GitHub and Stripe are shown by their
- * logos: the files of their brand kits as they are (github.com/logos, the logo with its word, and
- * stripe.com/newsroom/brand-assets, the wordmark), in the colors that each allows on a light and
- * on a dark ground. Each logo is as tall as its words look as large as the others.
+ * The senders that Postfly has a signature preset for, by name, as the design has them. Not by
+ * their logos: Stripe lets a project that is not its partner write its name, and show no logo of
+ * it (stripe.com/legal/marks).
  */
-const LOGOS = [
-  {
-    name: "GitHub",
-    light: "/logos/github-lockup-black.svg",
-    dark: "/logos/github-lockup-white.svg",
-    size: { width: 416, height: 95 },
-    className: "h-4",
-  },
-  {
-    name: "Stripe",
-    light: "/logos/stripe-wordmark-slate.svg",
-    dark: "/logos/stripe-wordmark-white.svg",
-    size: { width: 360, height: 151 },
-    className: "h-[19px]",
-  },
-]
-
-/** A preset, as tall as its words are in the design, also when it is a logo. */
-const CHIP =
-  "inline-flex h-[29px] items-center rounded-full border border-stone-200 bg-stone-100 px-2.5 dark:border-stone-800 dark:bg-stone-900"
+const PRESETS = ["GitHub", "Stripe", "Any HMAC-SHA256"]
 
 export function Hero() {
   return (
@@ -62,25 +42,14 @@ export function Hero() {
         <div className="mt-6 flex justify-center">
           <div className="flex flex-wrap items-center justify-center gap-2 text-[14px] text-stone-600 dark:text-stone-400">
             <span className="mr-1">Signature presets</span>
-            {LOGOS.map(({ name, light, dark, size, className }) => (
-              <span key={name} className={cn(CHIP, "px-3")}>
-                <img
-                  src={light}
-                  alt={name}
-                  {...size}
-                  className={cn("w-auto dark:hidden", className)}
-                />
-                <img
-                  src={dark}
-                  alt={name}
-                  {...size}
-                  className={cn("hidden w-auto dark:block", className)}
-                />
+            {PRESETS.map((preset) => (
+              <span
+                key={preset}
+                className="rounded-full border border-stone-200 bg-stone-100 px-2.5 py-[5px] font-mono text-[13px] text-stone-800 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-200"
+              >
+                {preset}
               </span>
             ))}
-            <span className={cn(CHIP, "font-mono text-[13px] text-stone-800 dark:text-stone-200")}>
-              Any HMAC-SHA256
-            </span>
           </div>
         </div>
       </div>
