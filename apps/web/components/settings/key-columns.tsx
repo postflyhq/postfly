@@ -8,7 +8,7 @@ import { Button } from "@workspace/ui/components/button"
 
 import { type DataColumn, tableParts } from "@/components/data-table"
 import { formatTime } from "@/lib/format"
-import { type ApiKey, isRevoked, startOf } from "@/lib/settings/keys"
+import { accessOf, type ApiKey, isRevoked, startOf } from "@/lib/settings/keys"
 
 /** A row of the list: one key. */
 export interface KeyRow {
@@ -69,6 +69,12 @@ export const KEY_COLUMNS: DataColumn<KeyRow>[] = column.columns([
     header: "Key",
     meta: { className: "hidden sm:table-cell" },
     cell: ({ row }) => <code className="font-mono text-xs">{startOf(row.original.key)}</code>,
+  }),
+  column.display({
+    id: "access",
+    header: "Access",
+    meta: { className: "hidden whitespace-nowrap sm:table-cell" },
+    cell: ({ row }) => accessOf(row.original.key),
   }),
   column.display({
     id: "status",

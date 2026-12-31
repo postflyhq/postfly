@@ -8,17 +8,22 @@ export interface KeyView {
   id: string
   name: string
   prefix: string
+  scopes: ("read" | "write")[]
   createdAt: string
   lastUsedAt: string | null
   revokedAt: string | null
 }
 
-/** Creates an API key through the API, and gives the key with what the list shows of it. */
+/**
+ * Creates an API key through the API, and gives the key with what the list shows of it. Without
+ * scopes, the key may only read, as the API makes it.
+ */
 export async function createKey(
   request: APIRequestContext,
-  name = unique("Key")
+  name = unique("Key"),
+  scopes?: KeyView["scopes"]
 ): Promise<KeyView & { key: string }> {
-  return (await send(request, "POST", "/api/api-keys", { name })).json()
+  return (await send(request, "POST", "/api/api-keys", scopes ? { name, scopes } : { name })).json()
 }
 
 /** Every key, as the API lists them. */
@@ -60,7 +65,13 @@ export function settingsPage(page: Page) {
     create: main.getByRole("button", { name: "Create API key" }),
     dialog,
     name: dialog.getByLabel("Name"),
-    nameField: dialog.locator('[data-slot="field"]'),
+    nameField: dialog
+      .locator('[data-slot="field"]')
+      .filter({ has: page.getByRole("textbox", { name: "Name" }) }),
+    /** What the key may do, and each of the choices by its words. */
+    access: dialog.getByRole("radiogroup", { name: "What it may do" }),
+    accessField: dialog.locator('[data-slot="field-set"]'),
+    choice: (label: string) => dialog.getByRole("radio", { name: label }),
     send: dialog.getByRole("button", { name: "Create key" }),
     cancel: dialog.getByRole("button", { name: "Cancel" }),
     refused: dialog.locator('[data-slot="field-error"]'),

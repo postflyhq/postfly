@@ -70,7 +70,9 @@ curl -H 'Authorization: Bearer pf_...' http://localhost:8080/api/sources
 ### The first key
 
 A key is created by the admin who is signed in. In the web UI, that is **Settings**, where
-the keys are listed and revoked too. From a terminal, it takes a sign-in with `curl`:
+the keys are listed and revoked too. Its form asks what the key may do: **Read only**, the
+choice it starts with, or **Read and write**. The list shows it under **Access**. From a
+terminal, it takes a sign-in with `curl`:
 
 ```sh
 POSTFLY=http://localhost:8080

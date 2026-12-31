@@ -20,8 +20,8 @@ export default function SettingsPage() {
         title="API keys"
         description={
           <>
-            A program uses the API with a key. It can do what you can do, except manage the keys,
-            and it works until it is revoked. See{" "}
+            A program uses the API with a key. It may read, or read and write, as you choose. No key
+            can manage the keys, and a key works until it is revoked. See{" "}
             <GuideLink href={API_KEY_GUIDE}>what a key can do</GuideLink>.
           </>
         }
