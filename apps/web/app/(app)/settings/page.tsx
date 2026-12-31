@@ -1,7 +1,6 @@
 import type { Metadata } from "next"
 
 import { GuideLink } from "@/components/guide-link"
-import { PageHeader } from "@/components/page-header"
 import { Section } from "@/components/section"
 import { CreateKey } from "@/components/settings/create-key"
 import { InstanceFacts } from "@/components/settings/instance-facts"
@@ -10,10 +9,10 @@ import { API_KEY_GUIDE } from "@/lib/navigation"
 
 export const metadata: Metadata = { title: "Settings" }
 
+/** The first tab of the settings: the API keys and the instance. */
 export default function SettingsPage() {
   return (
     <>
-      <PageHeader title="Settings" description="The API keys, and what this instance is." />
       {/* First, so that a link to the keys finds them at the top, also before they are there. */}
       <Section
         id="api-keys"

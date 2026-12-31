@@ -716,6 +716,15 @@ Whole stack, built from the checkout:
 - The settings page has the API keys first, at `#api-keys`, so that the item of the user menu
   finds them at the top, also before the page is there. A new key is a secret, shown once. A
   revoked key stays in the list, as the API keeps it, without the button that revokes it.
+- The settings are pages with tabs at their top (`SETTINGS_TABS`, `SettingsTabs`). A tab is a
+  link to a page of its own, not a tab of Base UI, which would have no address. `/settings` has
+  the API keys and the instance, and `/settings/activity` the audit log: a list as the events
+  are, with its filters in the address (`lib/audit/filters.ts`, `useAddressFilters`) and a page
+  at a time by the cursor of the API. The words of the actions, the actors and the results are
+  in `lib/audit/entries.ts`, and its test fails when the API has one that they lack.
+- The page of an event shows what the audit log has about the event and its deliveries
+  (`EventActivity`, with `event` of the API), a delivery by its number. A replay or a retry
+  asks for it again, as for the event (`useEventRefresh`).
 - A secret is on the screen once, in the answer to the request that made it, and kept
   nowhere: its mutation has `gcTime: 0` and is `reset` when its question opens or closes.
 - A secret that was typed is gone from the memory of the page when it is saved or taken back.
