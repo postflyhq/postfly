@@ -471,7 +471,9 @@ A page has up to `limit` events: 50 by itself, 200 at most.
 Postfly notes who did what through the API: every change that was done, every refusal of a user
 who is signed in or of a key that is valid, and every sign-in that failed. A request that Postfly
 answered with `401` is not noted, and neither is one that the API refused as one that it cannot
-use, such as a field that a source does not have: anyone can send those.
+use, such as a field that a source does not have: anyone can send those. Postfly deletes an entry
+once it is older than [the setting](configuration.md#old-entries-of-the-audit-log) says, 90 days
+unless it is changed.
 
 | Request | What it does |
 |---|---|

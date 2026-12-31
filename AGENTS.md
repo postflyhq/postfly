@@ -134,12 +134,13 @@ Whole stack, built from the checkout:
   column default `uuidv7()` where SQL does.
 - A statement that needs more than JPA offers stays SQL, as a native `@Query` on the
   repository. Those are the check of the encryption key and the event insert (both
-  `ON CONFLICT DO NOTHING`), the page of the list of events (it looks into the JSON of the
-  headers and compares a pair of values), the delivery queue (`FOR UPDATE SKIP LOCKED`, guarded
+  `ON CONFLICT DO NOTHING`), the pages of the list of events and of the audit log (they look
+  into JSON and compare a pair of values), the delivery queue (`FOR UPDATE SKIP LOCKED`, guarded
   updates, the database's clock), the retries of failed deliveries (`INSERT ... SELECT` with
   `ON CONFLICT DO NOTHING`), the lock reads (`FOR KEY SHARE`, `FOR NO KEY UPDATE` before a
   source, a destination or a connection is changed, and `FOR UPDATE SKIP LOCKED` before old
-  events are deleted), the oldest events (`LIMIT`), the lock for creating the first user
+  events are deleted), the oldest events (`LIMIT`), the deletion of the oldest entries of the
+  audit log (`LIMIT`, `FOR UPDATE SKIP LOCKED`), the lock for creating the first user
   (`LOCK TABLE`), the note that a session was used (it must not fail when the session is gone),
   the count of failed sign-ins for an email address (a sum over groups), the counts of the
   activity (`width_bucket`, the parts of a period) and the two changes of an API key (written
@@ -458,10 +459,15 @@ Whole stack, built from the checkout:
   the next day), then the connections through which they have deliveries (`lockByEventIds`).
   A source or a connection that is deleted at the same moment is waited for before the batch
   holds what that deletion takes.
+- The entries of the audit log that are older than `POSTFLY_AUDIT_RETENTION_DAYS` are deleted
+  by `Retention` too, 1,000 at a time, the oldest first (`deleteNotedBefore`). Nothing refers to
+  an entry, so a batch locks nothing first, and it leaves an entry that another instance is
+  deleting to that one.
 - `RetentionJob` deletes them every day at `POSTFLY_RETENTION_TIME`, in UTC, on the instances
-  that send deliveries (`POSTFLY_WORKER_ENABLED`). The tests, whose worker is off, never delete
-  by themselves: a test asks `Retention` with a moment of its own. Every instance checks the
-  settings when it starts.
+  that send deliveries (`POSTFLY_WORKER_ENABLED`): the events, and then the entries, also when
+  the events could not be deleted. The tests, whose worker is off, never delete by themselves:
+  a test asks `Retention` with a moment of its own. Every instance checks the settings when it
+  starts.
 - A message for the caller is one or more whole sentences, with a full stop. It repeats a
   name that the request made up, such as that of an unknown field, only if the name is plain
   (`JsonFields.plainName`).

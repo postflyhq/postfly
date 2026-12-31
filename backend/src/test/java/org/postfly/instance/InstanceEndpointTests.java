@@ -84,7 +84,7 @@ class InstanceEndpointTests {
                 new InstanceController(
                         "1.2.3",
                         PublicUrl.parse("https://postfly.example.test/"),
-                        new RetentionSettings(7, LocalTime.of(4, 30)));
+                        new RetentionSettings(7, 90, LocalTime.of(4, 30)));
 
         // The address without the slash at its end.
         assertThat(controller.getInstance())

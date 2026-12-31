@@ -2,6 +2,7 @@ package org.postfly.retention;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.postfly.IntegrationTest;
 import org.postfly.TestData;
+import org.postfly.audit.AuditEntryRepository;
 import org.postfly.connections.Connection;
 import org.postfly.connections.ConnectionRepository;
 import org.postfly.events.Event;
@@ -29,8 +31,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The deletion of old events, against the database. These tests commit their rows, because the
- * deletion commits each batch, and clean up afterwards.
+ * The deletion of old events and of old entries of the audit log, against the database. These tests
+ * commit their rows, because the deletion commits each batch, and clean up afterwards.
  */
 @IntegrationTest
 class RetentionTests {
@@ -45,6 +47,8 @@ class RetentionTests {
     @Autowired private SourceRepository sources;
 
     @Autowired private ConnectionRepository connections;
+
+    @Autowired private AuditEntryRepository entries;
 
     @Autowired private TransactionTemplate transaction;
 
@@ -315,10 +319,106 @@ class RetentionTests {
         assertThat(deletion.get(PATIENCE.toSeconds(), TimeUnit.SECONDS)).isOne();
     }
 
+    // The entries of the audit log
+
+    @Test
+    void entriesNotedBeforeTheMomentGoAndTheOthersStay() {
+        notedAt(BEFORE.minus(Duration.ofDays(3)));
+        notedAt(BEFORE.minusNanos(1000));
+        UUID atTheMoment = notedAt(BEFORE);
+        UUID later = notedAt(BEFORE.plus(Duration.ofDays(1)));
+
+        assertThat(retention.deleteNotedBefore(BEFORE, () -> true)).isEqualTo(2);
+
+        assertThat(entryIds()).containsExactly(atTheMoment, later);
+        assertThat(events.count()).as("the events are another matter").isZero();
+    }
+
+    @Test
+    void entriesGoInBatchesUntilNoneIsLeft() {
+        for (int day = 1; day <= 5; day++) {
+            notedAt(BEFORE.minus(Duration.ofDays(day)));
+        }
+        AtomicInteger batches = new AtomicInteger();
+
+        long deleted =
+                inBatchesOf(2)
+                        .deleteNotedBefore(
+                                BEFORE,
+                                () -> {
+                                    batches.incrementAndGet();
+                                    return true;
+                                });
+
+        assertThat(deleted).isEqualTo(5);
+        assertThat(batches).as("two full batches and the rest").hasValue(3);
+        assertThat(entryIds()).isEmpty();
+    }
+
+    @Test
+    void oldestEntriesGoFirstAndNoBatchFollowsWhenItIsToldToStop() {
+        List<UUID> newestFirst = new ArrayList<>();
+        for (int day = 1; day <= 5; day++) {
+            newestFirst.add(notedAt(BEFORE.minus(Duration.ofDays(day))));
+        }
+        AtomicInteger asked = new AtomicInteger();
+
+        long deleted = inBatchesOf(2).deleteNotedBefore(BEFORE, () -> asked.incrementAndGet() == 1);
+
+        assertThat(deleted).isEqualTo(2);
+        assertThat(entryIds()).containsExactlyElementsOf(newestFirst.subList(0, 3).reversed());
+    }
+
+    @Test
+    void momentBeforeAnyEntryDeletesNothing() {
+        UUID entry = notedAt(BEFORE);
+
+        assertThat(retention.deleteNotedBefore(Instant.EPOCH, () -> true)).isZero();
+        assertThat(retention.deleteNotedBefore(Instant.EPOCH.minusSeconds(1), () -> true)).isZero();
+        assertThat(entryIds()).containsExactly(entry);
+    }
+
+    /** Another instance that deletes at the same moment: each leaves the other its entries. */
+    @Test
+    void entryThatAnotherDeletionHoldsIsLeftToIt() {
+        UUID held = notedAt(BEFORE.minus(Duration.ofDays(2)));
+        UUID free = notedAt(BEFORE.minus(Duration.ofDays(1)));
+
+        long deleted =
+                transaction.execute(status -> {
+                    jdbc.sql("SELECT id FROM audit_log WHERE id = ? FOR UPDATE")
+                            .param(held)
+                            .query(UUID.class)
+                            .single();
+                    Future<Long> deletion =
+                            others.submit(() -> retention.deleteNotedBefore(BEFORE, () -> true));
+                    return finishesWithoutWaiting(deletion);
+                });
+
+        assertThat(deleted).isOne();
+        assertThat(entryIds()).doesNotContain(free).containsExactly(held);
+    }
+
     // Helpers
 
     private Retention inBatchesOf(int size) {
-        return new Retention(events, sources, connections, transaction, size);
+        return new Retention(events, sources, connections, entries, transaction, size);
+    }
+
+    /** An entry of the audit log, as if it had been noted at that moment. */
+    private UUID notedAt(Instant moment) {
+        return jdbc.sql(
+                        """
+                        INSERT INTO audit_log (at, actor_type, action, result, details)
+                        VALUES (?, 'system', 'read', 'denied', '{}') RETURNING id
+                        """)
+                .param(Timestamp.from(moment))
+                .query(UUID.class)
+                .single();
+    }
+
+    private List<UUID> entryIds() {
+        return jdbc.sql("SELECT id FROM audit_log ORDER BY at").query(UUID.class).list();
     }
 
     private Event receivedAt(Instant moment) {

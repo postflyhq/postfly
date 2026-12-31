@@ -34,6 +34,9 @@ class RetentionDocumentationTests {
     /** The section about old events, with each run of white space as one space. */
     private String section;
 
+    /** The section about old entries of the audit log, alike. */
+    private String auditSection;
+
     @BeforeEach
     void readTheGuide() throws IOException {
         // The file is there in a checkout of the repository, which is where the tests run.
@@ -43,6 +46,10 @@ class RetentionDocumentationTests {
         assertThat(start).as("the section about old events").isNotNegative();
         int end = guide.indexOf("\n## ", start + 1);
         section = flat(guide.substring(start, end < 0 ? guide.length() : end));
+        int auditStart = guide.indexOf("\n## Old entries of the audit log\n");
+        assertThat(auditStart).as("the section about old entries").isNotNegative();
+        int auditEnd = guide.indexOf("\n## ", auditStart + 1);
+        auditSection = flat(guide.substring(auditStart, auditEnd < 0 ? guide.length() : auditEnd));
     }
 
     @Test
@@ -61,6 +68,13 @@ class RetentionDocumentationTests {
                         "keeps an event for `POSTFLY_RETENTION_DAYS` days after it arrived, "
                                 + days
                                 + " unless you change it.");
+        String auditDays = environment.getProperty("postfly.retention.audit-days");
+        assertThat(defaultInTheTable(RetentionSettings.AUDIT_DAYS)).isEqualTo(auditDays);
+        assertThat(auditSection)
+                .contains(
+                        "for `POSTFLY_AUDIT_RETENTION_DAYS` days after it was noted, "
+                                + auditDays
+                                + " unless you change it.");
     }
 
     @Test
@@ -71,19 +85,25 @@ class RetentionDocumentationTests {
                                 Locale.ROOT,
                                 "deleted %,d at a time, the oldest first",
                                 Retention.BATCH_SIZE));
+        assertThat(auditSection)
+                .contains(
+                        String.format(
+                                Locale.ROOT,
+                                "The entries go %,d at a time, the oldest first",
+                                Retention.BATCH_SIZE));
     }
 
     @Test
     void valuesThatTheGuideShowsAreTaken() {
         for (String time : inBackticksAfter("`POSTFLY_RETENTION_TIME` is hours and minutes")) {
-            assertThatCode(() -> RetentionSettings.of(30, time))
+            assertThatCode(() -> RetentionSettings.of(30, 30, time))
                     .as(time)
                     .doesNotThrowAnyException();
         }
         Matcher large = Pattern.compile("such as (\\d+) for ten years").matcher(section);
         assertThat(large.find()).isTrue();
         int days = Integer.parseInt(large.group(1));
-        assertThatCode(() -> new RetentionSettings(days, LocalTime.NOON))
+        assertThatCode(() -> new RetentionSettings(days, days, LocalTime.NOON))
                 .doesNotThrowAnyException();
     }
 
@@ -94,8 +114,13 @@ class RetentionDocumentationTests {
 
         assertThat(flat(Files.readString(ROOT.resolve("README.md"))))
                 .contains("It deletes events after " + days + " days");
-        assertThat(flat(Files.readString(ROOT.resolve("docs/api.md"))))
-                .contains(days + " days unless it is changed");
+        String api = flat(Files.readString(ROOT.resolve("docs/api.md")));
+        assertThat(api).contains("[the setting](configuration.md#old-events) says, " + days);
+        assertThat(api)
+                .contains(
+                        "[the setting](configuration.md#old-entries-of-the-audit-log) says, "
+                                + defaultInTheTable(RetentionSettings.AUDIT_DAYS)
+                                + " days unless it is changed");
     }
 
     private String defaultInTheTable(String variable) {

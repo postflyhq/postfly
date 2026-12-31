@@ -7,14 +7,17 @@ import java.time.format.ResolverStyle;
 import java.util.Objects;
 
 /**
- * How long Postfly keeps events, and when it deletes those that are older.
+ * How long Postfly keeps events and the entries of the audit log, and when it deletes those that
+ * are older.
  *
  * @param days how many days an event is kept after it arrived
- * @param time the time of day at which the older events are deleted, every day, in UTC
+ * @param auditDays how many days an entry of the audit log is kept after it was noted
+ * @param time the time of day at which the older ones are deleted, every day, in UTC
  */
-public record RetentionSettings(int days, LocalTime time) {
+public record RetentionSettings(int days, int auditDays, LocalTime time) {
 
     static final String DAYS = "POSTFLY_RETENTION_DAYS";
+    static final String AUDIT_DAYS = "POSTFLY_AUDIT_RETENTION_DAYS";
     static final String TIME = "POSTFLY_RETENTION_TIME";
 
     /** Hours and minutes: {@code 03:00}, and {@code 3:00} too. */
@@ -22,14 +25,20 @@ public record RetentionSettings(int days, LocalTime time) {
             DateTimeFormatter.ofPattern("H:mm").withResolverStyle(ResolverStyle.STRICT);
 
     /**
-     * @throws InvalidRetentionSettingException if Postfly cannot keep events for this long
+     * @throws InvalidRetentionSettingException if Postfly cannot keep events or entries for this
+     *     long
      */
     public RetentionSettings {
+        atLeastOneDay(DAYS, days);
+        atLeastOneDay(AUDIT_DAYS, auditDays);
+        Objects.requireNonNull(time);
+    }
+
+    private static void atLeastOneDay(String variable, int days) {
         if (days < 1) {
             throw new InvalidRetentionSettingException(
-                    DAYS, DAYS + " must be a whole number, 1 or more. It is " + days + ".");
+                    variable, variable + " must be a whole number, 1 or more. It is " + days + ".");
         }
-        Objects.requireNonNull(time);
     }
 
     /**
@@ -37,13 +46,15 @@ public record RetentionSettings(int days, LocalTime time) {
      *
      * @throws InvalidRetentionSettingException if a value cannot be used
      */
-    static RetentionSettings of(int days, String time) {
+    static RetentionSettings of(int days, int auditDays, String time) {
+        LocalTime at;
         try {
-            return new RetentionSettings(days, LocalTime.parse(time.strip(), HOURS_AND_MINUTES));
+            at = LocalTime.parse(time.strip(), HOURS_AND_MINUTES);
         } catch (DateTimeParseException e) {
             throw new InvalidRetentionSettingException(
                     TIME,
                     TIME + " must be a time of day in UTC, in hours and minutes, such as 03:00.");
         }
+        return new RetentionSettings(days, auditDays, at);
     }
 }

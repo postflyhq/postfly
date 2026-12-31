@@ -29,6 +29,7 @@ In a checkout of the repository that is `deploy/.env`.
 | `POSTFLY_WORKER_ENABLED` | `true` | Whether this instance sends deliveries. See below. |
 | `POSTFLY_RETENTION_DAYS` | `90` | How many days Postfly keeps an event. Older events are deleted. See below. |
 | `POSTFLY_RETENTION_TIME` | `03:00` | Time of day, in UTC, at which the older events are deleted, every day. See below. |
+| `POSTFLY_AUDIT_RETENTION_DAYS` | `90` | How many days Postfly keeps an entry of the audit log. Older entries are deleted. See below. |
 | `POSTFLY_DESTINATIONS_ALLOW_PRIVATE` | `true` | Whether Postfly sends to addresses that are not on the public internet. See below. |
 | `POSTFLY_DESTINATIONS_ALLOWLIST` | empty | If set, the only hosts and addresses that Postfly sends to. See below. |
 | `POSTFLY_METRICS_TOKEN` | empty | Token with which Prometheus reads the metrics. Without it, they are closed. See below. |
@@ -360,6 +361,20 @@ deletes nothing that day, and the next day it deletes all that is old by then.
 `POSTFLY_RETENTION_DAYS` must be a whole number, 1 or more. To keep events for long, set a
 large number, such as 3650 for ten years. `POSTFLY_RETENTION_TIME` is hours and minutes, such
 as `03:00` or `3:00`. Postfly does not start otherwise.
+
+## Old entries of the audit log
+
+> [!NOTE]
+> Coming in the next release: the audit log.
+
+Postfly keeps an entry of [the audit log](api.md#the-audit-log) for
+`POSTFLY_AUDIT_RETENTION_DAYS` days after it was noted, 90 unless you change it. It deletes the
+older entries when it deletes the old events, every day at `POSTFLY_RETENTION_TIME`, in UTC, and
+also on a day when the events could not be deleted. The entries go 1,000 at a time, the oldest
+first, on the instances that delete the events. Several instances share the work.
+
+`POSTFLY_AUDIT_RETENTION_DAYS` must be a whole number, 1 or more, as `POSTFLY_RETENTION_DAYS`
+must. Postfly does not start otherwise.
 
 ## Where Postfly may send
 
