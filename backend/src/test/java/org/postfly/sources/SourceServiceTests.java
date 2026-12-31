@@ -31,6 +31,7 @@ import org.postfly.PostflyApplication;
 import org.postfly.SecondPostfly;
 import org.postfly.TestAdmin;
 import org.postfly.TestData;
+import org.postfly.audit.AuditLog;
 import org.postfly.common.InvalidInputException;
 import org.postfly.common.JsonFields;
 import org.postfly.crypto.SecretCipher;
@@ -57,6 +58,8 @@ import tools.jackson.databind.json.JsonMapper;
 class SourceServiceTests {
 
     private static final byte[] BODY = "{\"type\": \"test\"}".getBytes(StandardCharsets.UTF_8);
+
+    @Autowired private AuditLog audit;
 
     @Autowired private SourceService service;
 
@@ -154,7 +157,7 @@ class SourceServiceTests {
         SlugGenerator slugs = mock(SlugGenerator.class);
         when(slugs.generate()).thenReturn("taken-by-another", "taken-by-another", "still-free");
         SourceService withTheseSlugs =
-                new SourceService(sources, verifiers, slugs, cipher, transaction);
+                new SourceService(sources, verifiers, slugs, cipher, transaction, audit);
 
         Source created =
                 withTheseSlugs.create(
@@ -186,7 +189,7 @@ class SourceServiceTests {
         SlugGenerator slugs = mock(SlugGenerator.class);
         when(slugs.generate()).thenReturn("taken-by-another");
         SourceService withTheseSlugs =
-                new SourceService(sources, verifiers, slugs, cipher, transaction);
+                new SourceService(sources, verifiers, slugs, cipher, transaction, audit);
 
         assertThatThrownBy(() ->
                         withTheseSlugs.create(fields("{\"name\": \"a\", \"verifier\": \"none\"}")))
@@ -201,7 +204,7 @@ class SourceServiceTests {
     void slugOfItsOwnIsNotReplacedByARandomOne() {
         SlugGenerator slugs = mock(SlugGenerator.class);
         SourceService withTheseSlugs =
-                new SourceService(sources, verifiers, slugs, cipher, transaction);
+                new SourceService(sources, verifiers, slugs, cipher, transaction, audit);
 
         Source created =
                 withTheseSlugs.create(

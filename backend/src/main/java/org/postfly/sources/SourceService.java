@@ -9,6 +9,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.AuditLog;
 import org.postfly.common.ApiError;
 import org.postfly.common.ApiException;
 import org.postfly.common.Header;
@@ -93,18 +95,21 @@ public class SourceService {
     private final SlugGenerator slugs;
     private final SecretCipher cipher;
     private final TransactionTemplate transaction;
+    private final AuditLog audit;
 
     SourceService(
             SourceRepository sources,
             VerifierRegistry verifiers,
             SlugGenerator slugs,
             SecretCipher cipher,
-            TransactionTemplate transaction) {
+            TransactionTemplate transaction,
+            AuditLog audit) {
         this.sources = sources;
         this.verifiers = verifiers;
         this.slugs = slugs;
         this.cipher = cipher;
         this.transaction = transaction;
+        this.audit = audit;
     }
 
     /**
@@ -159,7 +164,12 @@ public class SourceService {
             Source source = new Source(ownSlug ? null : slugs.generate(), null, null);
             apply(fields, source);
             try {
-                Source created = sources.saveAndFlush(source);
+                Source created =
+                        transaction.execute(tx -> {
+                            Source saved = sources.saveAndFlush(source);
+                            audit.ok(AuditAction.SOURCE_CREATE, saved.getId());
+                            return saved;
+                        });
                 log.info("A source was created (id {})", created.getId());
                 return created;
             } catch (DataIntegrityViolationException e) {
@@ -192,7 +202,12 @@ public class SourceService {
                             sources.lockById(id)
                                     .map(source -> {
                                         apply(fields, source);
-                                        return sources.saveAndFlush(source);
+                                        Source saved = sources.saveAndFlush(source);
+                                        audit.ok(
+                                                AuditAction.SOURCE_UPDATE,
+                                                id,
+                                                AuditLog.changed(fields));
+                                        return saved;
                                     }));
         } catch (DataIntegrityViolationException e) {
             if (isATakenSlug(e)) {
@@ -219,7 +234,9 @@ public class SourceService {
                                 .map(source -> {
                                     String secret = SourceSecret.create();
                                     source.setSecret(cipher.encrypt(secret));
-                                    return new WithNewSecret(sources.saveAndFlush(source), secret);
+                                    Source saved = sources.saveAndFlush(source);
+                                    audit.ok(AuditAction.SOURCE_ROTATE_SECRET, id);
+                                    return new WithNewSecret(saved, secret);
                                 }));
         if (rotated.isPresent()) {
             log.info("A source got a new secret (id {})", id);
@@ -233,7 +250,14 @@ public class SourceService {
      * @return whether there was a source with this id
      */
     public boolean delete(UUID id) {
-        boolean deleted = sources.deleteWithId(id) > 0;
+        boolean deleted =
+                transaction.execute(tx -> {
+                    boolean gone = sources.deleteWithId(id) > 0;
+                    if (gone) {
+                        audit.ok(AuditAction.SOURCE_DELETE, id);
+                    }
+                    return gone;
+                });
         if (deleted) {
             log.info("A source was deleted, with its connections and events (id {})", id);
         }

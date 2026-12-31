@@ -3,7 +3,11 @@ package org.postfly.auth;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
+import org.postfly.audit.Actor;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.AuditLog;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,10 +34,12 @@ public class Sessions {
 
     private final SessionRepository sessions;
     private final Clock clock;
+    private final AuditLog audit;
 
-    Sessions(SessionRepository sessions, Clock clock) {
+    Sessions(SessionRepository sessions, Clock clock, AuditLog audit) {
         this.sessions = sessions;
         this.clock = clock;
+        this.audit = audit;
     }
 
     /**
@@ -48,6 +54,18 @@ public class Sessions {
         sessions.deleteEnded(now, now.minus(MAY_GO_UNUSED));
         String token = SessionToken.create();
         sessions.save(new Session(user, SessionToken.hash(token), now, now.plus(LIFETIME)));
+        return token;
+    }
+
+    /** Starts a session at a sign-in, as {@link #start} does, and notes the sign-in. */
+    @Transactional
+    public String signIn(User user) {
+        String token = start(user);
+        audit.ok(
+                Actor.user(user.getId(), user.getEmail()),
+                AuditAction.USER_SIGN_IN,
+                user.getId(),
+                Map.of());
         return token;
     }
 
@@ -85,5 +103,15 @@ public class Sessions {
         if (SessionToken.hasTheForm(token)) {
             sessions.deleteByTokenHash(SessionToken.hash(token));
         }
+    }
+
+    /**
+     * Ends the session with this token at a sign-out, as {@link #end} does, and notes that the user
+     * signed out.
+     */
+    @Transactional
+    public void signOut(String token, SignedIn user) {
+        end(token);
+        audit.ok(user.actor(), AuditAction.USER_SIGN_OUT, user.userId(), Map.of());
     }
 }

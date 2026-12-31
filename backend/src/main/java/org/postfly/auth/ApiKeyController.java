@@ -7,6 +7,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.Audited;
 import org.postfly.common.ApiError;
 import org.postfly.common.ApiException;
 import org.postfly.common.JsonFields;
@@ -101,6 +103,7 @@ class ApiKeyController {
 
     /** Creates a key. The answer shows it, this once. */
     @PostMapping
+    @Audited(AuditAction.API_KEY_CREATE)
     @ResponseStatus(HttpStatus.CREATED)
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(schema = @Schema(ref = AuthSchemas.NEW_KEY)))
@@ -133,6 +136,7 @@ class ApiKeyController {
      * key twice is fine.
      */
     @DeleteMapping("/{id}")
+    @Audited(AuditAction.API_KEY_REVOKE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void revokeApiKey(@PathVariable UUID id) {
         if (!keys.revoke(id)) {

@@ -1,6 +1,7 @@
 package org.postfly.auth;
 
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.postfly.common.InvalidInputException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -32,26 +33,41 @@ class Credentials {
     }
 
     /**
-     * The user with this address and this password, if there is one.
+     * What a sign-in found.
+     *
+     * @param account the user whose address it named, or {@code null} if no account has it, or if
+     *     the password was not checked because it is too long
+     * @param matches whether the password is the one of the account
+     */
+    record Checked(@Nullable User account, boolean matches) {
+
+        /** The user who signs in, if the address and the password are those of an account. */
+        Optional<User> user() {
+            return matches ? Optional.ofNullable(account) : Optional.empty();
+        }
+    }
+
+    /**
+     * Checks the address and the password, and finds the account of the address on the way.
      *
      * @throws InvalidInputException if the address or the password is missing, or if the address is
      *     none. That says nothing about who has an account.
      */
-    Optional<User> check(String email, String password) {
+    Checked check(String email, String password) {
         String address = EmailAddress.normalize(email);
         PasswordRules.checkThatThereIsOne(password);
         if (PasswordRules.isTooLong(password)) {
-            return Optional.empty();
+            return new Checked(null, false);
         }
         User user = users.findByEmail(address).orElse(null);
         String hash = user == null ? hashOfNoPassword : user.getPasswordHash();
         boolean matches = passwords.matches(password, hash);
         if (user == null || !matches) {
-            return Optional.empty();
+            return new Checked(user, false);
         }
         if (passwords.upgradeEncoding(hash)) {
             accounts.renewHash(user.getId(), hash, password);
         }
-        return Optional.of(user);
+        return new Checked(user, true);
     }
 }

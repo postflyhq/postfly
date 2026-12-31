@@ -63,7 +63,8 @@ class SchemaTests {
                         "connections",
                         "events",
                         "deliveries",
-                        "delivery_attempts");
+                        "delivery_attempts",
+                        "audit_log");
     }
 
     @Test
@@ -285,6 +286,64 @@ class SchemaTests {
         jdbc.sql("DELETE FROM users WHERE id = ?").param(user).update();
 
         assertThat(row("api_keys", id)).containsEntry("created_by", null);
+    }
+
+    /** An entry needs only who, what and what came of it. The rest has what fits nothing. */
+    @Test
+    void roundTripsAuditEntries() {
+        UUID id =
+                jdbc.sql(
+                                """
+                                INSERT INTO audit_log (actor_type, action, result)
+                                VALUES ('system', 'source.delete', 'ok')
+                                RETURNING id
+                                """)
+                        .query(UUID.class)
+                        .single();
+
+        Map<String, Object> row = row("audit_log", id);
+        assertThat(id.version()).isEqualTo(7);
+        assertThat(row)
+                .containsOnlyKeys(
+                        "id",
+                        "at",
+                        "actor_type",
+                        "actor_id",
+                        "actor_label",
+                        "action",
+                        "target_type",
+                        "target_id",
+                        "result",
+                        "details")
+                .containsEntry("actor_type", "system")
+                .containsEntry("actor_id", null)
+                .containsEntry("target_id", null);
+        assertThat(row.get("details")).hasToString("{}");
+        assertThat(timestamp(row, "at")).isCloseTo(Instant.now(), within(1, ChronoUnit.MINUTES));
+    }
+
+    /**
+     * The audit log is read by its time, by what an entry is about, and by the event that an entry
+     * about one of its deliveries names.
+     */
+    @Test
+    void auditEntriesAreIndexedByWhatTheyAreLookedUpBy() {
+        List<String> indexes =
+                jdbc.sql(
+                                """
+                                SELECT indexdef FROM pg_indexes
+                                WHERE schemaname = 'public' AND tablename = 'audit_log'
+                                """)
+                        .query(String.class)
+                        .list();
+
+        assertThat(indexes)
+                .anyMatch(index -> index.endsWith("(at DESC)"))
+                .anyMatch(index -> index.endsWith("(target_type, target_id, at DESC)"))
+                .anyMatch(index ->
+                        index.endsWith(
+                                "(((details ->> 'eventId'::text)), at DESC)"
+                                        + " WHERE ((details ->> 'eventId'::text) IS NOT NULL)"));
     }
 
     @Test

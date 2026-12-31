@@ -9,6 +9,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.postfly.audit.AuditLog;
+import org.postfly.audit.AuditedRequests;
 import org.postfly.common.ApiErrorResolver;
 import org.postfly.common.ApiErrorWriter;
 import org.springframework.http.HttpHeaders;
@@ -31,7 +33,10 @@ class ApiRefusalsTests {
     private static final String SECRET = "s3cret-that-must-stay-out";
 
     private final ApiRefusals refusals =
-            new ApiRefusals(new ApiErrorWriter(JsonMapper.builder().build()));
+            new ApiRefusals(
+                    new ApiErrorWriter(JsonMapper.builder().build()),
+                    mock(AuditLog.class),
+                    mock(AuditedRequests.class));
     private final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/x");
     private final MockHttpServletResponse response = new MockHttpServletResponse();
 

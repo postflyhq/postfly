@@ -146,9 +146,9 @@ Whole stack, built from the checkout:
   back as an entity, the note of its use could undo its revocation). Don't turn one into
   changes of an entity.
 - An entity that Hibernate never updates is `@Immutable`: `Event`, `Delivery`,
-  `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey` and `InstanceSetting`. A delivery
-  changes only through the statements in `DeliveryRepository`, a session only through those in
-  `SessionRepository`, an API key only through those in `ApiKeyRepository`.
+  `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry` and `InstanceSetting`. A
+  delivery changes only through the statements in `DeliveryRepository`, a session only through
+  those in `SessionRepository`, an API key only through those in `ApiKeyRepository`.
 - A value inside an entity, such as JSON or an encrypted value, is replaced and never edited in
   place. Its converter says so with `@Immutable`, which spares Hibernate a copy of the value for
   every row it reads. `PersistenceMappingTests` checks this rule and the one before it.
@@ -312,6 +312,26 @@ Whole stack, built from the checkout:
   one is answered `403` with `insufficient_scope` (`ApiRefusals`). Where anyone may ask, a key
   of any scope may ask too. A new key may only read, unless its request names its scopes. A
   key from before the scopes got both (the migration).
+- What is done through the API is noted in the audit log (`AuditLog`, the table `audit_log`):
+  every change that is done (`ok`), a refusal of a caller that Postfly let in (`denied`, such as
+  `insufficient_scope`), every sign-in whose password was checked and was wrong (`denied`), and
+  a change that Postfly failed at (`error`). A `401` of the rest of the API is not noted, nor a
+  request that the API refused as one that cannot be used (`400`, `404`, `409`): anyone could
+  send those.
+- A change is noted by its service, in the transaction that makes it (`audit.ok`), so that there
+  is no change without its entry. What is not done is noted on its own: a refusal by
+  `ApiRefusals`, a fault by `AuditFaults`, after the transaction is gone. Who did it is the
+  principal of the request (`Acting`: `SignedIn`, `ApiKeyHolder`), and Postfly itself (`system`)
+  where there is no request.
+- Every handler that changes something names its action (`@Audited`), which is what a refusal
+  and a fault of it are noted as (`AuditedRequests`). A request that only reads is noted only
+  when it is refused, as `read`, with its operation in the details. `AuditedHandlersTests` holds
+  every handler to this, and `SecretSweepTests` and `ApiAccessDocumentTests` hold every request
+  that they send to what the audit log got from it, once or not at all.
+- The details of an entry have ids, counts and the names of fields (`AuditLog.changed`), never
+  a value that was sent, a body, a secret or what a webhook brought. A sign-in that failed for an
+  address that no account has is noted too, without the address, so that it takes as long as a
+  wrong password of an account (`Credentials`).
 - Sign-ins that fail are counted in `sign_in_attempts`, for the address they come from and for
   the email address they name (`SignInAttempts`). An attempt is written down before its
   password is checked, outside any transaction, and counted after that. Don't turn this
@@ -445,9 +465,9 @@ Whole stack, built from the checkout:
   destination by its id, never by its slug or its URL: a slug is the address that the webhooks
   of a source are sent to, and a URL can have a token in it.
 - `SecretSweepTests` fills an instance with a secret of every kind, through the API, and looks
-  for each one in every answer, in the log, in what the database keeps and in what the
-  destinations are sent. It fails until a new operation is asked there. A new kind of secret is
-  noted there, with the places that may have it.
+  for each one in every answer, in the log, in what the database keeps, in the audit log and in
+  what the destinations are sent. It fails until a new operation is asked there. A new kind of
+  secret is noted there, with the places that may have it.
 - The headers of a destination are secrets as a whole. An answer has their names
   (`headerNames`) and no part of a value. Because nobody can read them back, a change sets or
   removes them one by one (`DestinationHeaders.with`) and never replaces the set.

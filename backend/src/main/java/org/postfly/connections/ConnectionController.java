@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.Audited;
 import org.postfly.common.ApiError;
 import org.postfly.common.ApiException;
 import org.postfly.common.InvalidInputException;
@@ -99,6 +101,7 @@ class ConnectionController {
     }
 
     @PostMapping
+    @Audited(AuditAction.CONNECTION_CREATE)
     @ResponseStatus(HttpStatus.CREATED)
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(schema = @Schema(ref = ConnectionSchemas.NEW)))
@@ -114,6 +117,7 @@ class ConnectionController {
 
     /** Changes the fields that the request names, and leaves the others as they are. */
     @PatchMapping("/{id}")
+    @Audited(AuditAction.CONNECTION_UPDATE)
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(schema = @Schema(ref = ConnectionSchemas.CHANGE)))
     ConnectionView changeConnection(@PathVariable UUID id, @RequestBody JsonNode body) {
@@ -125,6 +129,7 @@ class ConnectionController {
 
     /** Deletes a connection with its deliveries. The events stay. */
     @DeleteMapping("/{id}")
+    @Audited(AuditAction.CONNECTION_DELETE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteConnection(@PathVariable UUID id) {
         if (!connections.delete(id)) {

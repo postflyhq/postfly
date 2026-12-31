@@ -259,7 +259,9 @@ public class TestData {
      * server or use several threads.
      */
     public void deleteEverything() {
-        jdbc.sql("TRUNCATE sources, destinations, users, api_keys, sign_in_attempts CASCADE")
+        jdbc.sql(
+                        "TRUNCATE sources, destinations, users, api_keys, sign_in_attempts,"
+                                + " audit_log CASCADE")
                 .update();
     }
 
