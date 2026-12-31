@@ -438,6 +438,75 @@ class ApiGuideTests {
         }
     }
 
+    // The audit log
+
+    @Test
+    void parametersOfTheAuditLogAreTheOnesOfTheGuide() {
+        ServedDocument.Operation list = ServedDocument.operation(document, "listAuditLog");
+        Map<String, String> explained = guide.table("### The entries of the log");
+        Set<String> names = new TreeSet<>(explained.keySet());
+        // These two are in the text about the pages.
+        names.addAll(Set.of("limit", "cursor"));
+
+        assertThat(names).isEqualTo(list.queryParameters());
+        JsonNode limit = null;
+        for (JsonNode parameter : list.says().get("parameters")) {
+            if (parameter.get("name").asString().equals("limit")) {
+                limit = parameter.get("schema");
+            }
+        }
+        assertThat(limit).isNotNull();
+        assertThat(guide.section("### The entries of the log"))
+                .contains(
+                        "A page has up to `limit` entries: %d by itself, %d at most."
+                                .formatted(
+                                        limit.get("default").asInt(),
+                                        limit.get("maximum").asInt()));
+        assertThat(ApiGuide.literals(explained.get("actorType")))
+                .containsExactlyInAnyOrderElementsOf(valuesOf("AuditActorType"));
+        assertThat(ApiGuide.literals(explained.get("targetType")))
+                .containsExactlyInAnyOrderElementsOf(valuesOf("AuditTargetType"));
+        assertThat(ApiGuide.literals(explained.get("result")))
+                .containsExactlyInAnyOrderElementsOf(valuesOf("AuditResult"));
+    }
+
+    /**
+     * The guide has every action, in the order of the document, and names every field that the
+     * details of an entry can have: in the rows of the actions, and for a refusal in the text.
+     */
+    @Test
+    void actionsAndDetailsOfTheGuideAreTheOnesOfTheApi() {
+        assertThat(guide.table("### Actions").keySet())
+                .containsExactlyElementsOf(valuesOf("AuditAction"));
+
+        Set<String> named = new TreeSet<>();
+        guide.meanings("### Actions")
+                .values()
+                .forEach(cell -> named.addAll(ApiGuide.literals(cell)));
+        String entries = guide.section("### The entries of the log");
+        String ofTheDetails = entries.substring(entries.indexOf("- **`details`**"));
+        named.addAll(ApiGuide.literals(ofTheDetails));
+        named.remove("details");
+        assertThat(named)
+                .containsExactlyInAnyOrderElementsOf(
+                        document.at("/components/schemas/AuditDetails/properties").propertyNames());
+    }
+
+    @Test
+    void exampleOfAnEntryIsOneThatTheApiCouldAnswer() {
+        List<String> examples = guide.codeBlocks("### The entries of the log", "json");
+        assertThat(examples).hasSize(1);
+        JsonNode example = JSON.readTree(examples.get(0));
+        JsonNode schema = document.at("/components/schemas/AuditEntryView");
+
+        assertThat(example.propertyNames())
+                .containsExactlyElementsOf(schema.get("properties").propertyNames());
+        assertThat(valuesOf("AuditAction")).contains(example.get("action").asString());
+        assertThat(example.get("details").propertyNames())
+                .isSubsetOf(
+                        document.at("/components/schemas/AuditDetails/properties").propertyNames());
+    }
+
     // The numbers
 
     @Test

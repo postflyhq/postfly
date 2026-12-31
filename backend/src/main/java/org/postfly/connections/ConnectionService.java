@@ -145,8 +145,10 @@ public class ConnectionService {
                                 AuditAction.CONNECTION_CREATE,
                                 saved.getId(),
                                 Map.of(
-                                        SOURCE_ID, source.getId(),
-                                        DESTINATION_ID, destination.getId()));
+                                        AuditLog.SOURCE_ID,
+                                        source.getId(),
+                                        AuditLog.DESTINATION_ID,
+                                        destination.getId()));
                         return saved;
                     });
         } catch (DataIntegrityViolationException e) {

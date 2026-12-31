@@ -110,14 +110,6 @@ public class RedeliveryService {
             "A bulk retry needs a destination. Send its id as destinationId.";
     static final String NO_SUCH_DESTINATION_MESSAGE = "There is no destination with this id.";
 
-    /**
-     * The names in the details of an entry of the audit log: how many deliveries were stored, and
-     * the delivery that retries the one that failed.
-     */
-    static final String COUNT = "count";
-
-    static final String RETRY_ID = "retryId";
-
     private static final Logger log = LoggerFactory.getLogger(RedeliveryService.class);
 
     private final DeliveryRepository deliveries;
@@ -225,7 +217,10 @@ public class RedeliveryService {
                             });
                     int stored = deliveries.retryFailed(destinationId, from, to);
                     metrics.entered(DeliveryState.PENDING, stored);
-                    audit.ok(AuditAction.DELIVERY_BULK_RETRY, destinationId, Map.of(COUNT, stored));
+                    audit.ok(
+                            AuditAction.DELIVERY_BULK_RETRY,
+                            destinationId,
+                            Map.of(AuditLog.COUNT, stored));
                     return stored;
                 });
         log.info("{} failed deliveries to destination {} were retried", retried, destinationId);
@@ -261,7 +256,7 @@ public class RedeliveryService {
                                     latest.get(connection.getId()))));
             metrics.entered(state, 1);
         }
-        audit.ok(AuditAction.EVENT_REPLAY, eventId, Map.of(COUNT, stored.size()));
+        audit.ok(AuditAction.EVENT_REPLAY, eventId, Map.of(AuditLog.COUNT, stored.size()));
         return Optional.of(stored.stream().map(this::viewOfNew).toList());
     }
 
@@ -290,7 +285,7 @@ public class RedeliveryService {
             audit.ok(
                     AuditAction.DELIVERY_RETRY,
                     deliveryId,
-                    Map.of(AuditLog.EVENT_ID, eventId, RETRY_ID, retry.get()));
+                    Map.of(AuditLog.EVENT_ID, eventId, AuditLog.RETRY_ID, retry.get()));
             return retry.map(this::viewOfNew);
         }
         // Nothing was stored. A failed delivery stays failed, so either another delivery repeats

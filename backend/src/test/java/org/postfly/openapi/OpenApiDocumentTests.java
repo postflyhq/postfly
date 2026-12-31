@@ -76,10 +76,10 @@ class OpenApiDocumentTests {
     private static final Set<String> BODIES_THAT_CAN_BE_LEFT_OUT = Set.of("replayEvent");
 
     /**
-     * The one schema of an answer that has fields which can be left out: the rules are answered as
-     * they were given.
+     * The schemas of an answer that have fields which can be left out: the rules are answered as
+     * they were given, and the details of an entry of the audit log are those of its action.
      */
-    private static final String GIVEN_BACK_AS_IT_WAS = "FilterRule";
+    private static final Set<String> WITH_FIELDS_LEFT_OUT = Set.of("FilterRule", "AuditDetails");
 
     @Autowired private MockMvcTester mvc;
 
@@ -340,7 +340,8 @@ class OpenApiDocumentTests {
             }
         }
 
-        assertThat(taking).containsExactly("getActivity", "listConnections", "listEvents");
+        assertThat(taking)
+                .containsExactly("getActivity", "listAuditLog", "listConnections", "listEvents");
     }
 
     @Test
@@ -436,7 +437,7 @@ class OpenApiDocumentTests {
                 }
             }
         }
-        answered.remove(GIVEN_BACK_AS_IT_WAS);
+        answered.removeAll(WITH_FIELDS_LEFT_OUT);
         for (String name : answered) {
             JsonNode schema = schemas.get(name);
             if (schema.has("properties")) {
@@ -507,6 +508,11 @@ class OpenApiDocumentTests {
         for (String key : List.of("NewKey", "KeyView", "CreatedKeyView")) {
             expected.put(key + ".scopes", "ApiKeyScope");
         }
+        expected.put("AuditEntryView.actorType", "AuditActorType");
+        expected.put("AuditEntryView.action", "AuditAction");
+        expected.put("AuditEntryView.targetType", "AuditTargetType");
+        expected.put("AuditEntryView.result", "AuditResult");
+        expected.put("AuditEntryView.details", "AuditDetails");
         assertThat(pointing).isEqualTo(expected);
     }
 

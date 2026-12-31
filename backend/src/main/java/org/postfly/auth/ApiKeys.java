@@ -127,7 +127,7 @@ public class ApiKeys {
         audit.ok(
                 AuditAction.API_KEY_CREATE,
                 key.getId(),
-                Map.of(SCOPES, key.getScopes().stream().map(ApiKeyScope::value).toList()));
+                Map.of(AuditLog.SCOPES, key.getScopes().stream().map(ApiKeyScope::value).toList()));
         log.info("An API key was created: {} (id {})", key.getPrefix(), key.getId());
         return new Created(key, secret);
     }

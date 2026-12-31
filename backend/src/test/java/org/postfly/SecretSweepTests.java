@@ -1,6 +1,7 @@
 package org.postfly;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
@@ -16,11 +17,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.postfly.audit.AuditAction;
 import org.postfly.audit.AuditEntries;
 import org.postfly.audit.AuditEntries.Noted;
 import org.postfly.common.Header;
@@ -452,6 +455,9 @@ class SecretSweepTests {
         admin(mvc.get().uri("/api/stats"));
         admin(mvc.get().uri("/api/stats/activity?period=7d&timeZone=Europe/Berlin"));
         admin(mvc.get().uri("/api/instance"));
+        admin(mvc.get().uri("/api/audit-log"));
+        admin(mvc.get().uri("/api/audit-log?event=" + eventId));
+        withKey(mvc.get().uri("/api/audit-log?result=denied&limit=1"), key);
         answerText.shownBy(withKey(mvc.get().uri("/api/events/" + eventId), key), Part.BODY);
         admin(mvc.get().uri("/api/events/" + ownHeaderEventId));
         withKey(mvc.get().uri("/api/events/" + ownHeaderEventId), key);
@@ -587,6 +593,41 @@ class SecretSweepTests {
         assertThat(problems).isEmpty();
         assertThat(noted).as("the changes that are noted").isEqualTo(changes);
         assertThat(changes).hasSizeGreaterThan(20);
+    }
+
+    /**
+     * What the details of an entry have is what the guide to the API says that they have: for a
+     * change, the names in the row of its action, and for a refusal, the operation and the scope.
+     */
+    @Test
+    void detailsOfAnEntryAreTheOnesThatTheGuideHasForItsAction() {
+        assumeTrue(ApiGuide.read().isPresent(), "docs/api.md is not next to the backend folder");
+        Map<String, Set<String>> inTheGuide = new TreeMap<>();
+        ApiGuide.read()
+                .orElseThrow()
+                .meanings("### Actions")
+                .forEach((action, details) -> inTheGuide.put(action, ApiGuide.literals(details)));
+        fill();
+        empty();
+
+        Map<String, Set<String>> seen = new TreeMap<>();
+        for (Exchange exchange : exchanges) {
+            for (Noted entry : exchange.noted()) {
+                Set<String> names = new TreeSet<>(entry.details().propertyNames());
+                Set<String> said =
+                        entry.result().equals("ok")
+                                ? inTheGuide.get(entry.action())
+                                : Set.of("operation", "scope");
+                assertThat(said).as(entry.row()).isNotNull().containsAll(names);
+                if (entry.result().equals("ok")) {
+                    seen.computeIfAbsent(entry.action(), action -> new TreeSet<>()).addAll(names);
+                }
+            }
+        }
+
+        // A request that only reads is noted when it is refused, and never as done.
+        inTheGuide.remove(AuditAction.READ.value());
+        assertThat(seen).as("the details of each change").isEqualTo(inTheGuide);
     }
 
     /**

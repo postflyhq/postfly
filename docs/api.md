@@ -463,6 +463,96 @@ A page has up to `limit` events: 50 by itself, 200 at most.
   its deliveries. It is what `POSTFLY_RETENTION_DAYS` says, see
   [Old events](configuration.md#old-events).
 
+## The audit log
+
+> [!NOTE]
+> Coming in the next release: the audit log.
+
+Postfly notes who did what through the API: every change that was done, every refusal of a user
+who is signed in or of a key that is valid, and every sign-in that failed. A request that Postfly
+answered with `401` is not noted, and neither is one that the API refused as one that it cannot
+use, such as a field that a source does not have: anyone can send those.
+
+| Request | What it does |
+|---|---|
+| `GET /api/audit-log` | Lists the entries of the audit log, the newest first, a page at a time. |
+
+### The entries of the log
+
+| Parameter | The entries that |
+|---|---|
+| `actorType` | were done by `user`, `api_key` or `system` |
+| `action` | are of this action, see [Actions](#actions) |
+| `targetType` | were done to a thing of this kind: `user`, `api_key`, `source`, `destination`, `connection`, `event` or `delivery` |
+| `targetId` | were done to the thing with this id |
+| `result` | came to `ok`, `denied` or `error` |
+| `event` | were done to the event with this id, or to one of its deliveries |
+| `from` | were noted at this time or later |
+| `to` | were noted before this time |
+
+Several parameters narrow the list together. A value that fits nothing gives an empty list.
+
+A page has up to `limit` entries: 50 by itself, 200 at most. The pages go on as those of the
+[events](#the-list) do: send `nextCursor` as `cursor`, with the other parameters as they were.
+
+```json
+{
+  "id": "019b1f6d-02aa-7e61-8c0f-1a2b3c4d5e6f",
+  "at": "2026-01-31T12:00:00.123456Z",
+  "actorType": "api_key",
+  "actorId": "019b1f6c-11aa-7c20-9d0e-0a1b2c3d4e5f",
+  "actorLabel": "pf_Ab12Cd34",
+  "action": "delivery.retry",
+  "targetType": "delivery",
+  "targetId": "019b1f6b-7f00-7a10-8b2c-3d4e5f6a7b8c",
+  "result": "ok",
+  "details": {
+    "eventId": "019b1f6a-5e00-7b20-9c3d-4e5f6a7b8c9d",
+    "retryId": "019b1f6d-02a9-7d00-8e4f-5a6b7c8d9e0f"
+  }
+}
+```
+
+- **`actorType`** is who did it: a `user`, an `api_key`, or Postfly itself, `system`.
+  `actorId` is the id of the user or of the key, and `actorLabel` the email address of the user
+  or the prefix of the key. A sign-in that failed for an address that no account has has
+  neither: the address that was typed is not kept.
+- **`action`** is what was done, or asked for. `targetType` and `targetId` are the thing that it
+  was done to: a new thing, or the thing in the URL. `targetId` is `null` where there is no such
+  thing, such as a refused request whose URL has no id.
+- **`result`** is `ok` for what was done, `denied` for what the caller may not do and for a
+  sign-in that failed, and `error` for what Postfly failed at, by a fault of its own.
+- **`details`** has ids, counts and the names of fields, never a value that was sent: no
+  secret, no body and nothing that a webhook brought. A refusal and a fault have the
+  `operation` of the request, and a refusal of a key that lacks a scope has the `scope`.
+
+### Actions
+
+| Action | What was done | Its details |
+|---|---|---|
+| `user.setup` | The first admin was created, by the setup. | |
+| `user.sign_in` | A user signed in, or tried to. | |
+| `user.sign_out` | A user signed out. | |
+| `api_key.create` | A key was created. | `scopes`, what it may do |
+| `api_key.revoke` | A key was revoked. | |
+| `source.create` | A source was created. | |
+| `source.update` | A source was changed. | `fields`, the names of the fields that the change named |
+| `source.rotate_secret` | A source got a new secret. | |
+| `source.delete` | A source was deleted, with its events and its connections. | |
+| `destination.create` | A destination was created. | |
+| `destination.update` | A destination was changed. | `fields` |
+| `destination.pause` | A destination was paused. | |
+| `destination.resume` | A destination was resumed. | |
+| `destination.test` | A test request was sent to a destination. | `succeeded`, and the `statusCode` of the answer if there was one |
+| `destination.delete` | A destination was deleted, with its connections. | |
+| `connection.create` | A connection was created. | `sourceId` and `destinationId` |
+| `connection.update` | A connection was changed. | `fields` |
+| `connection.delete` | A connection was deleted. | |
+| `event.replay` | An event was sent again. | `count`, how many deliveries were stored |
+| `delivery.retry` | A failed delivery was sent again. | `eventId`, and the `retryId` of the new delivery |
+| `delivery.bulk_retry` | The failed deliveries to a destination were sent again. Its target is the destination. | `count` |
+| `read` | A request that only reads was refused. It has no target. | |
+
 ## The OpenAPI document
 
 | Request | What it does |
