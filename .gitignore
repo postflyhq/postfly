@@ -55,8 +55,10 @@ next-env.d.ts
 
 # local-only files (not part of the repository)
 IMPLEMENTATION_PLAN.md
+PLAN-v0.2-ai-and-agents.md
 postfly-brand.zip
 postfly-website-reference/
+postfly-website-reference-v0.2/
 
 # backend (Maven, IntelliJ)
 target/
