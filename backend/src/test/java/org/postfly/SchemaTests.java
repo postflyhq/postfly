@@ -323,8 +323,8 @@ class SchemaTests {
     }
 
     /**
-     * The audit log is read by its time, by what an entry is about, and by the event that an entry
-     * about one of its deliveries names.
+     * The audit log is read by its time and by what an entry is about: the entries of an event are
+     * those about it and about its deliveries.
      */
     @Test
     void auditEntriesAreIndexedByWhatTheyAreLookedUpBy() {
@@ -339,11 +339,7 @@ class SchemaTests {
 
         assertThat(indexes)
                 .anyMatch(index -> index.endsWith("(at DESC)"))
-                .anyMatch(index -> index.endsWith("(target_type, target_id, at DESC)"))
-                .anyMatch(index ->
-                        index.endsWith(
-                                "(((details ->> 'eventId'::text)), at DESC)"
-                                        + " WHERE ((details ->> 'eventId'::text) IS NOT NULL)"));
+                .anyMatch(index -> index.endsWith("(target_type, target_id, at DESC)"));
     }
 
     @Test

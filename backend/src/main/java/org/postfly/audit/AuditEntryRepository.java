@@ -11,13 +11,14 @@ public interface AuditEntryRepository extends JpaRepository<AuditEntry, UUID> {
 
     /**
      * A page of the audit log, the newest entries first, after the place where the page before
-     * ended. A limit that is {@code null} does not limit.
+     * ended. A value that is {@code null} limits nothing.
      *
-     * <p>The limits by time, by target and by event have an index to go by. The others read the
-     * entries that those leave, the newest first, until there is a page.
+     * <p>The limits by time, by target and by event have an index to go by: an event is the target
+     * of its entries, and its deliveries are found by their event. The others read the entries that
+     * those leave, the newest first, until there is a page.
      *
-     * @param eventId for the entries about this event, and about its deliveries: those name it in
-     *     their details
+     * @param eventId for the entries about this event, and about its deliveries: also a refusal of
+     *     a retry, which names the delivery alone
      * @param since for the entries from this moment on
      * @param until for the entries before this moment
      * @param afterTime the time of the last entry of the page before
@@ -35,7 +36,10 @@ public interface AuditEntryRepository extends JpaRepository<AuditEntry, UUID> {
                       AND (CAST(:result AS text) IS NULL OR a.result = :result)
                       AND (CAST(:eventId AS uuid) IS NULL
                            OR (a.target_type = 'event' AND a.target_id = CAST(:eventId AS uuid))
-                           OR a.details ->> 'eventId' = CAST(:eventId AS text))
+                           OR (a.target_type = 'delivery'
+                               AND a.target_id = ANY (ARRAY(
+                                   SELECT d.id FROM deliveries d
+                                   WHERE d.event_id = CAST(:eventId AS uuid)))))
                       AND (CAST(:since AS timestamptz) IS NULL OR a.at >= :since)
                       AND (CAST(:until AS timestamptz) IS NULL OR a.at < :until)
                       AND (CAST(:afterTime AS timestamptz) IS NULL
