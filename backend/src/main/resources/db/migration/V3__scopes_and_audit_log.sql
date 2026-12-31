@@ -24,8 +24,3 @@ CREATE TABLE audit_log (
 
 CREATE INDEX audit_log_time ON audit_log (at DESC);
 CREATE INDEX audit_log_target ON audit_log (target_type, target_id, at DESC);
-
--- The entries about a delivery name its event in the details, so that the page of an event finds
--- them together with those about the event itself.
-CREATE INDEX audit_log_event ON audit_log ((details ->> 'eventId'), at DESC)
-  WHERE details ->> 'eventId' IS NOT NULL;

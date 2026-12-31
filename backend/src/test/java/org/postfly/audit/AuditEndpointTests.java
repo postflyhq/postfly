@@ -23,6 +23,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.postfly.IntegrationTest;
 import org.postfly.TestAdmin;
 import org.postfly.TestData;
+import org.postfly.connections.Connection;
+import org.postfly.events.Event;
+import org.postfly.sources.Source;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -195,10 +198,20 @@ class AuditEndpointTests {
                 .isEqualTo(names.stream().map(name -> "" + ids.get(name)).toList());
     }
 
-    /** The page of an event asks once for what was done to it and to its deliveries. */
+    /**
+     * The page of an event asks once for what was done to it and to its deliveries: also for a
+     * refused retry, which names the delivery and not its event.
+     */
     @Test
     void entriesOfAnEventAreThoseAboutItAndAboutItsDeliveries() {
-        UUID replay = ok(NOON, "event.replay", "event", EVENT);
+        Source source = data.source("orders");
+        Connection connection = data.connection(source, data.destination());
+        Event event = data.event(source);
+        Event other = data.event(source);
+        UUID delivery = data.delivery(event, connection).getId();
+        UUID otherDelivery = data.delivery(other, connection).getId();
+
+        UUID replay = ok(NOON, "event.replay", "event", event.getId());
         UUID retry =
                 entry(
                         NOON.plusSeconds(60),
@@ -207,26 +220,32 @@ class AuditEndpointTests {
                         "admin@example.test",
                         "delivery.retry",
                         "delivery",
-                        DELIVERY,
+                        delivery,
                         "ok",
-                        "{\"eventId\": \"%s\", \"retryId\": \"%s\"}".formatted(EVENT, SOURCE));
-        ok(NOON.plusSeconds(120), "event.replay", "event", OTHER_EVENT);
-        entry(
-                NOON.plusSeconds(180),
-                "user",
-                USER,
-                "admin@example.test",
-                "delivery.retry",
-                "delivery",
-                DELIVERY,
-                "ok",
-                "{\"eventId\": \"%s\"}".formatted(OTHER_EVENT));
+                        "{\"eventId\": \"%s\"}".formatted(event.getId()));
+        UUID refused =
+                entry(
+                        NOON.plusSeconds(120),
+                        "api_key",
+                        KEY,
+                        "pf_x",
+                        "delivery.retry",
+                        "delivery",
+                        delivery,
+                        "denied",
+                        "{\"operation\": \"retryDelivery\", \"scope\": \"write\"}");
+        ok(NOON.plusSeconds(180), "event.replay", "event", other.getId());
+        ok(NOON.plusSeconds(240), "delivery.retry", "delivery", otherDelivery);
         // Another kind of thing with the same id is another thing.
-        ok(NOON.plusSeconds(240), "source.update", "source", EVENT);
+        ok(NOON.plusSeconds(300), "source.update", "source", event.getId());
+        ok(NOON.plusSeconds(360), "destination.update", "destination", delivery);
 
-        assertThat(idsOf(list("?event=" + EVENT))).containsExactly("" + retry, "" + replay);
-        assertThat(idsOf(list("?event=" + EVENT + "&action=event.replay")))
+        assertThat(idsOf(list("?event=" + event.getId())))
+                .containsExactly("" + refused, "" + retry, "" + replay);
+        assertThat(idsOf(list("?event=" + event.getId() + "&action=event.replay")))
                 .containsExactly("" + replay);
+        assertThat(idsOf(list("?event=" + event.getId() + "&result=denied")))
+                .containsExactly("" + refused);
     }
 
     @Test

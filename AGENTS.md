@@ -334,8 +334,8 @@ Whole stack, built from the checkout:
   address that no account has is noted too, without the address, so that it takes as long as a
   wrong password of an account (`Credentials`).
 - `GET /api/audit-log` lists the entries a page at a time, as the events are (`Cursor`). Its
-  `event` gives the entries of an event and those of its deliveries, which have the event in
-  their details (`eventId`, the index `audit_log_event`). The details are named once, in
+  `event` gives the entries of an event and those of its deliveries, which are found by their
+  event: a refused retry names the delivery alone. The details are named once, in
   `AuditLog`, and the guide to the API has the ones of each action: `SecretSweepTests` holds
   every entry to it. They are the one answer whose fields depend on what it is about, so
   `AuditDetails` has no field that is always there.
