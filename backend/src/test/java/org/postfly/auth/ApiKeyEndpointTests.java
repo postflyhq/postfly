@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import jakarta.servlet.http.Cookie;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -38,8 +39,8 @@ import tools.jackson.databind.json.JsonMapper;
 @IntegrationTest
 class ApiKeyEndpointTests {
 
-    private static final String NAME_ONLY =
-            "The request has a field that this URL does not take. It takes: name.";
+    private static final String NAME_AND_SCOPES =
+            "The request has a field that this URL does not take. It takes: name, scopes.";
 
     private static final String UNAUTHENTICATED =
             """
@@ -88,7 +89,14 @@ class ApiKeyEndpointTests {
         String key = created.get("key").asString();
         assertThat(created.propertyNames())
                 .containsExactly(
-                        "id", "name", "prefix", "key", "createdAt", "lastUsedAt", "revokedAt");
+                        "id",
+                        "name",
+                        "prefix",
+                        "scopes",
+                        "key",
+                        "createdAt",
+                        "lastUsedAt",
+                        "revokedAt");
         assertThat(key).matches("pf_[A-Za-z0-9]{43}");
         assertThat(created.get("name").asString()).isEqualTo("ci");
         assertThat(created.get("prefix").asString()).isEqualTo(key.substring(0, 11));
@@ -160,6 +168,69 @@ class ApiKeyEndpointTests {
                 .hasStatus(HttpStatus.CREATED);
     }
 
+    @Test
+    void keyThatTheRequestGivesNoScopesMayReadAndChangeNothing() throws Exception {
+        JsonNode created = bodyOf(create("{\"name\": \"ci\"}"));
+
+        assertThat(created.get("scopes").toString()).isEqualTo("[\"read\"]");
+        assertThat(scopesOfTheRow()).containsExactly("read");
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "[\"read\"]          | [\"read\"]",
+                "[\"write\"]         | [\"write\"]",
+                "[\"read\", \"write\"] | [\"read\",\"write\"]",
+                "[\"write\", \"read\"] | [\"read\",\"write\"]",
+            })
+    void keyHasTheScopesThatTheRequestGivesIt(String asked, String answered) throws Exception {
+        JsonNode created = bodyOf(create("{\"name\": \"ci\", \"scopes\": %s}".formatted(asked)));
+
+        assertThat(created.get("scopes").toString()).isEqualTo(answered);
+        assertThat(bodyOf(list()).get("items").get(0).get("scopes").toString()).isEqualTo(answered);
+        assertThat(String.join(",", scopesOfTheRow()))
+                .isEqualTo(answered.replaceAll("[\\[\\]\"]", ""));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "\"read\"          | The value of scopes must be a list.",
+                "{\"read\": true}  | The value of scopes must be a list.",
+                "[]              | The value of scopes must name at least one scope. Leave the"
+                        + " field out for a key that may only read.",
+                "null            | The value of scopes must name at least one scope. Leave the"
+                        + " field out for a key that may only read.",
+                "[\"admin\"]       | The value of scopes names what is no scope. A scope is one of:"
+                        + " read, write.",
+                "[\"Read\"]        | The value of scopes names what is no scope. A scope is one of:"
+                        + " read, write.",
+                "[\"read\", \"\"]  | The value of scopes names what is no scope. A scope is one of:"
+                        + " read, write.",
+                "[null]          | The value of scopes names what is no scope. A scope is one of:"
+                        + " read, write.",
+                "[1]             | The value of scopes names what is no scope. A scope is one of:"
+                        + " read, write.",
+                "[true]          | The value of scopes names what is no scope. A scope is one of:"
+                        + " read, write.",
+                "[\"read\", \"read\"] | The value of scopes names a scope twice.",
+            })
+    void scopesThatCannotBeUsedAreRefusedAsInputOfThatField(String scopes, String message) {
+        assertThat(create("{\"name\": \"ci\", \"scopes\": %s}".formatted(scopes)))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .isStrictlyEqualTo(
+                        """
+                        {"error": {"code": "invalid_input", "message": "%s",
+                                   "details": {"field": "scopes"}}}
+                        """
+                                .formatted(message));
+        assertThat(rows()).isZero();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "ci", "[]", "{\"name\": "})
     void bodyThatIsNoJsonObjectIsRefused(String body) {
@@ -171,7 +242,7 @@ class ApiKeyEndpointTests {
         assertThat(rows()).isZero();
     }
 
-    /** Jackson alone would read the number as its digits and name the key "5". */
+    /** The digits of a number are no name, and Postfly does not take them for one. */
     @ParameterizedTest
     @ValueSource(
             strings = {
@@ -185,19 +256,22 @@ class ApiKeyEndpointTests {
         assertThat(create(body))
                 .hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson()
-                .extractingPath("$.error.code")
-                .isEqualTo("invalid_body");
+                .isStrictlyEqualTo(
+                        """
+                        {"error": {"code": "invalid_input", "details": {"field": "name"},
+                                   "message": "The value of name must be text."}}
+                        """);
         assertThat(rows()).isZero();
     }
 
     /** A key that was asked to end on a day would be created as one that never ends. */
     @ParameterizedTest
-    @ValueSource(strings = {"expiresAt", "scopes", "Name", "description"})
+    @ValueSource(strings = {"expiresAt", "scope", "Name", "description"})
     void fieldThatANewKeyDoesNotTakeIsRefusedAndNamed(String field) {
         MvcTestResult result =
                 create("{\"name\": \"ci\", \"%s\": \"2027-01-01T00:00:00Z\"}".formatted(field));
 
-        ApiAnswers.assertRefused(result, field, NAME_ONLY);
+        ApiAnswers.assertRefused(result, field, NAME_AND_SCOPES);
         assertThat(rows()).isZero();
     }
 
@@ -218,7 +292,14 @@ class ApiKeyEndpointTests {
         String key = "pf_" + "aB3".repeat(14) + "z";
         ApiKeyController.CreatedKeyView view =
                 new ApiKeyController.CreatedKeyView(
-                        UUID.randomUUID(), "ci", "pf_aB3aB3aB", key, Instant.now(), null, null);
+                        UUID.randomUUID(),
+                        "ci",
+                        "pf_aB3aB3aB",
+                        List.of("read"),
+                        key,
+                        Instant.now(),
+                        null,
+                        null);
 
         assertThat(view.toString())
                 .contains("ci")
@@ -239,7 +320,7 @@ class ApiKeyEndpointTests {
         MvcTestResult result =
                 create("{\"name\": \"ci\", \"%s\": \"%s\"}".formatted(field, wanted));
 
-        ApiAnswers.assertRefused(result, field, NAME_ONLY);
+        ApiAnswers.assertRefused(result, field, NAME_AND_SCOPES);
         assertThat(ApiAnswers.textOf(result)).doesNotContain(wanted);
         assertThat(rows()).isZero();
     }
@@ -283,8 +364,9 @@ class ApiKeyEndpointTests {
         assertThat(body.get("items").size()).isEqualTo(1);
         JsonNode listed = body.get("items").get(0);
         assertThat(listed.propertyNames())
-                .containsExactly("id", "name", "prefix", "createdAt", "lastUsedAt", "revokedAt");
-        for (String same : new String[] {"id", "name", "prefix", "createdAt"}) {
+                .containsExactly(
+                        "id", "name", "prefix", "scopes", "createdAt", "lastUsedAt", "revokedAt");
+        for (String same : new String[] {"id", "name", "prefix", "scopes", "createdAt"}) {
             assertThat(listed.get(same)).as(same).isEqualTo(created.get(same));
         }
         assertThat(result.getResponse().getContentAsString())
@@ -608,5 +690,10 @@ class ApiKeyEndpointTests {
 
     private long rows() {
         return jdbc.sql("SELECT count(*) FROM api_keys").query(Long.class).single();
+    }
+
+    /** The scopes of the one key, as the database keeps them. */
+    private List<String> scopesOfTheRow() {
+        return jdbc.sql("SELECT unnest(scopes) FROM api_keys").query(String.class).list();
     }
 }

@@ -93,7 +93,7 @@ class StaticUiTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"/api/leak", "/api/leak.html", "/api/does-not-exist"})
-    @WithMockUser
+    @WithMockUser(roles = "ADMIN")
     void apiPathsNeverReachTheUiEvenWhenSignedIn(String url) {
         assertThat(mvc.get().uri(url))
                 .hasStatus(HttpStatus.NOT_FOUND)

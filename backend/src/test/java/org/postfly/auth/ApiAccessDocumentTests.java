@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.BiFunction;
 import org.junit.jupiter.api.AfterEach;
@@ -44,6 +45,9 @@ class ApiAccessDocumentTests {
     private static final String SESSION = "session";
     private static final String CSRF_TOKEN = "csrfToken";
     private static final String API_KEY = "apiKey";
+
+    private static final String READ = "read";
+    private static final String WRITE = "write";
 
     private static final Set<String> SESSION_AND_TOKEN = Set.of(SESSION, CSRF_TOKEN);
 
@@ -111,6 +115,64 @@ class ApiAccessDocumentTests {
             }
         }
         assertThat(asked).isEqualTo(operations.size() * 8).isGreaterThan(250);
+    }
+
+    /**
+     * A key with one scope, asked for every operation: it gets in where the document names its
+     * scope or none, and is told which scope it lacks everywhere else that a key may ask.
+     */
+    @Test
+    void everyOperationTakesAKeyWithTheScopeThatTheDocumentNames() {
+        List<Operation> operations = ServedDocument.operationsOf(document());
+        Map<String, Set<String>> refused = new TreeMap<>();
+        int asked = 0;
+        for (Operation operation : operations) {
+            for (String scope : List.of(READ, WRITE)) {
+                data.deleteEverything();
+                Cookie session = TestAdmin.setUp(mvc);
+                String key = TestAdmin.createKey(mvc, session, scope);
+
+                String outcome = outcomeOf(ask(operation, Set.of(API_KEY), session, key));
+
+                assertThat(outcome)
+                        .as("%s, asked with a key that may %s", operation.line(), scope)
+                        .isEqualTo(expectedOfAKeyThatMay(operation, scope));
+                if (outcome.equals("403 insufficient_scope")) {
+                    refused.computeIfAbsent(scope, any -> new TreeSet<>()).add(operation.line());
+                }
+                asked++;
+            }
+        }
+        assertThat(asked).isEqualTo(operations.size() * 2);
+        assertThat(refused.get(READ))
+                .as("a key that may read changes nothing")
+                .hasSizeGreaterThan(15);
+        assertThat(refused.get(WRITE))
+                .as("a key that may write reads nothing")
+                .hasSizeGreaterThan(10);
+    }
+
+    /**
+     * A key that may read can ask every read, and a key that may write every change, apart from
+     * where anyone may ask and what takes a user. The API has no change that only reads.
+     */
+    @Test
+    void keyNeedsTheScopeReadToReadAndTheScopeWriteToChange() {
+        for (Operation operation : ServedDocument.operationsOf(document())) {
+            Map<String, List<String>> ways = scopesOf(operation);
+            if (!ways.containsKey(API_KEY)) {
+                continue;
+            }
+            List<String> expected;
+            if (List.of(SecurityConfig.PUBLIC_API).contains(operation.path())) {
+                expected = List.of();
+            } else if (operation.method().equals("GET")) {
+                expected = List.of(READ);
+            } else {
+                expected = List.of(WRITE);
+            }
+            assertThat(ways.get(API_KEY)).as(operation.line()).isEqualTo(expected);
+        }
     }
 
     /**
@@ -356,6 +418,34 @@ class ApiAccessDocumentTests {
             return "403 csrf_token_invalid";
         }
         return ways.stream().anyMatch(shown::containsAll) ? "in" : "401 unauthenticated";
+    }
+
+    /**
+     * What the document says about a request with a key that has this scope alone. A request with a
+     * key is answered by its key alone, so a session next to it would count for nothing.
+     */
+    private static String expectedOfAKeyThatMay(Operation operation, String scope) {
+        if (waysIn(operation).isEmpty()) {
+            return "in";
+        }
+        List<String> needed = scopesOf(operation).get(API_KEY);
+        if (needed == null) {
+            return "403 forbidden";
+        }
+        return needed.isEmpty() || needed.contains(scope) ? "in" : "403 insufficient_scope";
+    }
+
+    /** The scopes that each way in names, by the name of the way that names a key. */
+    private static Map<String, List<String>> scopesOf(Operation operation) {
+        Map<String, List<String>> scopes = new TreeMap<>();
+        for (JsonNode way : operation.says().get("security")) {
+            for (Map.Entry<String, JsonNode> part : way.properties()) {
+                List<String> names = new ArrayList<>();
+                part.getValue().forEach(name -> names.add(name.stringValue()));
+                scopes.put(part.getKey(), names);
+            }
+        }
+        return scopes;
     }
 
     private static List<Set<String>> waysIn(Operation operation) {

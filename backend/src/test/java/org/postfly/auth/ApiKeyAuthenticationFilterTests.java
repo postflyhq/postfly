@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import jakarta.servlet.http.Cookie;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,8 @@ import tools.jackson.databind.json.JsonMapper;
 class ApiKeyAuthenticationFilterTests {
 
     private static final String KEY = "pf_" + "aB3".repeat(14) + "z";
-    private static final ApiKeyHolder CI = new ApiKeyHolder(UUID.randomUUID(), "ci");
+    private static final ApiKeyHolder CI =
+            new ApiKeyHolder(UUID.randomUUID(), "ci", "pf_aB3aB3aB", Set.of(ApiKeyScope.READ));
     private static final String INVALID_KEY_ANSWER =
             "{\"error\":{\"code\":\"invalid_api_key\",\"message\":\"The API key is not valid. It"
                     + " may have been revoked.\",\"details\":{}}}";
@@ -126,7 +128,7 @@ class ApiKeyAuthenticationFilterTests {
         assertThat(seenByTheRest.getCredentials()).as("the key is not kept").isNull();
         assertThat(seenByTheRest.getAuthorities())
                 .extracting(GrantedAuthority::getAuthority)
-                .containsExactly("ROLE_API_KEY");
+                .containsExactly("ROLE_API_KEY", "SCOPE_read");
         assertThat(response.getHeaderNames()).isEmpty();
     }
 

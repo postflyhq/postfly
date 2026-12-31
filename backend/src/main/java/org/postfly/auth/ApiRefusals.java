@@ -3,11 +3,13 @@ package org.postfly.auth;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Map;
 import org.postfly.common.ApiError;
 import org.postfly.common.ApiErrorWriter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -25,6 +27,9 @@ class ApiRefusals implements AuthenticationEntryPoint, AccessDeniedHandler {
     /** Someone is signed in, but may not do this. */
     static final String FORBIDDEN = "forbidden";
 
+    /** The request has an API key that may not do this: it lacks the scope that it takes. */
+    static final String INSUFFICIENT_SCOPE = "insufficient_scope";
+
     static final String UNAUTHENTICATED_MESSAGE = "Sign in to use the API.";
     static final String CSRF_MESSAGE =
             "The request has no valid CSRF token. Send the value of the cookie %s in the header %s."
@@ -32,12 +37,21 @@ class ApiRefusals implements AuthenticationEntryPoint, AccessDeniedHandler {
     static final String FORBIDDEN_MESSAGE = "You are not allowed to do this.";
     static final String FORBIDDEN_WITH_A_KEY_MESSAGE =
             "An API key cannot do this. It takes a user who is signed in.";
+    static final String INSUFFICIENT_SCOPE_MESSAGE =
+            "This API key may not do this. It takes a key with the scope %s.";
+
+    /** The challenge of a {@code 403} for a key that lacks a scope, as RFC 6750 words it. */
+    static final String INSUFFICIENT_SCOPE_CHALLENGE =
+            "Bearer error=\"insufficient_scope\", scope=\"%s\"";
 
     /**
      * How to get in, as every {@code 401} has to say: with a key in the header {@code
      * Authorization}. A browser asks nobody for a password on seeing this scheme.
      */
     static final String CHALLENGE = "Bearer";
+
+    /** The name in the details of the scope that a key lacks. */
+    static final String SCOPE = "scope";
 
     private final ApiErrorWriter errors;
 
@@ -60,15 +74,26 @@ class ApiRefusals implements AuthenticationEntryPoint, AccessDeniedHandler {
     }
 
     /**
-     * The request may not do this. A missing or wrong CSRF token is told apart from the rest, and
-     * so is a request with an API key that asks for what only a user may do.
+     * The request may not do this. A key that lacks the scope of the request is told apart from the
+     * rest, and so are a missing or wrong CSRF token and a request with an API key that asks for
+     * what only a user may do.
      */
     @Override
     public void handle(
             HttpServletRequest request, HttpServletResponse response, AccessDeniedException denial)
             throws IOException {
         ApiError error;
-        if (denial instanceof CsrfException) {
+        if (denial instanceof AuthorizationDeniedException denied
+                && denied.getAuthorizationResult() instanceof ApiScopes.MissingScope missing) {
+            String scope = missing.needed().value();
+            response.setHeader(
+                    HttpHeaders.WWW_AUTHENTICATE, INSUFFICIENT_SCOPE_CHALLENGE.formatted(scope));
+            error =
+                    ApiError.of(
+                            INSUFFICIENT_SCOPE,
+                            INSUFFICIENT_SCOPE_MESSAGE.formatted(scope),
+                            Map.of(SCOPE, scope));
+        } else if (denial instanceof CsrfException) {
             error = ApiError.of(ApiError.CSRF_TOKEN_INVALID, CSRF_MESSAGE);
         } else if (ApiKeyAuthenticationFilter.letInByKey(request)) {
             error = ApiError.of(FORBIDDEN, FORBIDDEN_WITH_A_KEY_MESSAGE);

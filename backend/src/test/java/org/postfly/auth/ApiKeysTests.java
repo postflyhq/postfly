@@ -16,6 +16,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,7 +71,7 @@ class ApiKeysTests {
 
     @Test
     void keyIsStoredAsItsHashWithItsFirstCharacters() throws Exception {
-        ApiKeys.Created created = at(START).create("ci", admin);
+        ApiKeys.Created created = at(START).create("ci", null, admin);
 
         String secret = created.secret();
         byte[] sha256 =
@@ -95,7 +96,7 @@ class ApiKeysTests {
     /** So that the answer which shows the new key names the same time as every later one. */
     @Test
     void timeOfCreationIsKeptToTheMicrosecondAsTheDatabaseKeepsIt() {
-        ApiKeys.Created created = at(START.plusNanos(123_456_789)).create("ci", admin);
+        ApiKeys.Created created = at(START.plusNanos(123_456_789)).create("ci", null, admin);
 
         assertThat(created.key().getCreatedAt()).isEqualTo(START.plusNanos(123_456_000));
         assertThat(repository.findById(created.key().getId()).orElseThrow().getCreatedAt())
@@ -104,7 +105,7 @@ class ApiKeysTests {
 
     @Test
     void whatCreatingAKeyReturnsAgreesWithWhatIsStored() {
-        ApiKey returned = at(START).create("ci", admin).key();
+        ApiKey returned = at(START).create("ci", null, admin).key();
 
         ApiKey stored = repository.findById(returned.getId()).orElseThrow();
         assertThat(returned.getName()).isEqualTo(stored.getName()).isEqualTo("ci");
@@ -117,7 +118,7 @@ class ApiKeysTests {
 
     @Test
     void nameIsStoredWithoutTheSpacesAroundIt() {
-        ApiKeys.Created created = at(START).create("  ci deploys \t", admin);
+        ApiKeys.Created created = at(START).create("  ci deploys \t", null, admin);
 
         assertThat(created.key().getName()).isEqualTo("ci deploys");
         assertThat(row(created.key().getId())).containsEntry("name", "ci deploys");
@@ -129,7 +130,7 @@ class ApiKeysTests {
     void keyNeedsAName(String name) {
         InvalidInputException refused =
                 catchThrowableOfType(
-                        InvalidInputException.class, () -> at(START).create(name, admin));
+                        InvalidInputException.class, () -> at(START).create(name, null, admin));
 
         assertThat(refused).hasMessage("Give the API key a name.");
         assertThat(refused.field()).isEqualTo("name");
@@ -142,7 +143,7 @@ class ApiKeysTests {
     void nameCannotHaveControlCharacters(String name) {
         InvalidInputException refused =
                 catchThrowableOfType(
-                        InvalidInputException.class, () -> at(START).create(name, admin));
+                        InvalidInputException.class, () -> at(START).create(name, null, admin));
 
         assertThat(refused)
                 .hasMessage("The name cannot have line breaks or other control characters.");
@@ -154,10 +155,11 @@ class ApiKeysTests {
     void nameCanHaveAHundredCharacters() {
         String longest = "x".repeat(ApiKeys.NAME_MAX);
 
-        ApiKeys.Created created = at(START).create(longest, admin);
+        ApiKeys.Created created = at(START).create(longest, null, admin);
         InvalidInputException refused =
                 catchThrowableOfType(
-                        InvalidInputException.class, () -> at(START).create(longest + "x", admin));
+                        InvalidInputException.class,
+                        () -> at(START).create(longest + "x", null, admin));
 
         assertThat(ApiKeys.NAME_MAX).isEqualTo(100);
         assertThat(created.key().getName()).isEqualTo(longest);
@@ -171,10 +173,11 @@ class ApiKeysTests {
     void charactersOfANameAreCountedAsPeopleCountThem() {
         String longest = "😀".repeat(ApiKeys.NAME_MAX);
 
-        ApiKeys.Created created = at(START).create(longest, admin);
+        ApiKeys.Created created = at(START).create(longest, null, admin);
         InvalidInputException refused =
                 catchThrowableOfType(
-                        InvalidInputException.class, () -> at(START).create(longest + "😀", admin));
+                        InvalidInputException.class,
+                        () -> at(START).create(longest + "😀", null, admin));
 
         assertThat(row(created.key().getId())).containsEntry("name", longest);
         assertThat(refused).isNotNull();
@@ -182,8 +185,8 @@ class ApiKeysTests {
 
     @Test
     void twoKeysCanHaveTheSameName() {
-        ApiKeys.Created first = at(START).create("ci", admin);
-        ApiKeys.Created second = at(START).create("ci", admin);
+        ApiKeys.Created first = at(START).create("ci", null, admin);
+        ApiKeys.Created second = at(START).create("ci", null, admin);
 
         assertThat(rows()).isEqualTo(2);
         assertThat(first.secret()).isNotEqualTo(second.secret());
@@ -193,7 +196,7 @@ class ApiKeysTests {
     /** A record prints its fields. This one is about to be printed by nobody, and still. */
     @Test
     void textOfANewKeyDoesNotShowTheKey() {
-        ApiKeys.Created created = at(START).create("ci", admin);
+        ApiKeys.Created created = at(START).create("ci", null, admin);
 
         assertThat(created.toString())
                 .contains(created.key().getId().toString())
@@ -204,7 +207,7 @@ class ApiKeysTests {
     @Test
     @ExtendWith(OutputCaptureExtension.class)
     void logSaysThatAKeyWasCreatedAndShowsNoMoreOfItThanItsFirstCharacters(CapturedOutput output) {
-        ApiKeys.Created created = at(START).create("deploys of bo", admin);
+        ApiKeys.Created created = at(START).create("deploys of bo", null, admin);
 
         String prefix = created.secret().substring(0, 11);
         assertThat(output.getAll())
@@ -220,23 +223,23 @@ class ApiKeysTests {
 
     @Test
     void keyLetsItsHolderIn() {
-        ApiKeys.Created created = at(START).create("ci", admin);
+        ApiKeys.Created created = at(START).create("ci", null, admin);
 
         Optional<ApiKeyHolder> holder = at(START).find(created.secret());
 
-        assertThat(holder).contains(new ApiKeyHolder(created.key().getId(), "ci"));
+        assertThat(holder).contains(holderOf(created));
     }
 
     @Test
     void keyThatWasNeverCreatedLetsNobodyIn() {
-        at(START).create("ci", admin);
+        at(START).create("ci", null, admin);
 
         assertThat(at(START).find(ApiKeySecret.create())).isEmpty();
     }
 
     @Test
     void keyThatDiffersInItsLastCharacterLetsNobodyIn() {
-        String secret = at(START).create("ci", admin).secret();
+        String secret = at(START).create("ci", null, admin).secret();
         String last = secret.endsWith("a") ? "b" : "a";
 
         assertThat(at(START).find(secret.substring(0, 45) + last)).isEmpty();
@@ -247,7 +250,7 @@ class ApiKeysTests {
      */
     @Test
     void whatTheTableHoldsOfAKeyLetsNobodyIn() {
-        ApiKeys.Created created = at(START).create("ci", admin);
+        ApiKeys.Created created = at(START).create("ci", null, admin);
 
         assertThat(at(START).find(created.key().getKeyHash())).isEmpty();
         assertThat(at(START).find(created.key().getPrefix())).isEmpty();
@@ -275,13 +278,36 @@ class ApiKeysTests {
     }
 
     @Test
+    void holderOfAKeyMayDoWhatItsScopesSay() {
+        ApiKeys.Created both =
+                at(START).create("ci", Set.of(ApiKeyScope.READ, ApiKeyScope.WRITE), admin);
+        ApiKeys.Created writes = at(START).create("deploys", Set.of(ApiKeyScope.WRITE), admin);
+
+        assertThat(at(START).find(both.secret()).orElseThrow().scopes())
+                .containsExactlyInAnyOrder(ApiKeyScope.READ, ApiKeyScope.WRITE);
+        ApiKeyHolder writer = at(START).find(writes.secret()).orElseThrow();
+        assertThat(writer.may(ApiKeyScope.WRITE)).isTrue();
+        assertThat(writer.may(ApiKeyScope.READ)).isFalse();
+    }
+
+    /** A key that a later version gave a scope of its own may do no more here than its others. */
+    @Test
+    void scopeThatThisVersionDoesNotKnowGivesTheKeyNothing() {
+        ApiKeys.Created created = at(START).create("ci", null, admin);
+        jdbc.sql("UPDATE api_keys SET scopes = ARRAY['read', 'admin']").update();
+
+        assertThat(at(START).find(created.secret()).orElseThrow().scopes())
+                .containsExactly(ApiKeyScope.READ);
+    }
+
+    @Test
     void keyGoesOnWorkingWhenTheUserWhoCreatedItIsGone() {
-        ApiKeys.Created created = at(START).create("ci", admin);
+        ApiKeys.Created created = at(START).create("ci", null, admin);
         jdbc.sql("DELETE FROM users WHERE id = ?").param(admin).update();
 
         Optional<ApiKeyHolder> holder = at(START).find(created.secret());
 
-        assertThat(holder).contains(new ApiKeyHolder(created.key().getId(), "ci"));
+        assertThat(holder).contains(holderOf(created));
         assertThat(row(created.key().getId())).containsEntry("created_by", null);
     }
 
@@ -289,7 +315,7 @@ class ApiKeysTests {
 
     @Test
     void firstUseOfAKeyIsNoted() {
-        ApiKeys.Created created = at(START).create("ci", admin);
+        ApiKeys.Created created = at(START).create("ci", null, admin);
 
         at(START.plusSeconds(5)).find(created.secret());
 
@@ -301,7 +327,7 @@ class ApiKeysTests {
     @ParameterizedTest
     @CsvSource({"PT0S, false", "PT1S, false", "PT59.999S, false", "PT1M, true", "PT1H, true"})
     void laterUseIsNotedOnceAMinuteHasPassed(Duration later, boolean noted) {
-        ApiKeys.Created created = at(START).create("ci", admin);
+        ApiKeys.Created created = at(START).create("ci", null, admin);
         at(START).find(created.secret());
 
         Optional<ApiKeyHolder> holder = at(START.plus(later)).find(created.secret());
@@ -315,8 +341,8 @@ class ApiKeysTests {
 
     @Test
     void useOfOneKeyIsNotNotedForAnother() {
-        ApiKeys.Created used = at(START).create("ci", admin);
-        ApiKeys.Created unused = at(START).create("deploys", admin);
+        ApiKeys.Created used = at(START).create("ci", null, admin);
+        ApiKeys.Created unused = at(START).create("deploys", null, admin);
 
         at(START.plusSeconds(5)).find(used.secret());
 
@@ -325,7 +351,7 @@ class ApiKeysTests {
 
     @Test
     void attemptWithARevokedKeyIsNotNotedAsAUse() {
-        ApiKeys.Created created = at(START).create("ci", admin);
+        ApiKeys.Created created = at(START).create("ci", null, admin);
         at(START).revoke(created.key().getId());
 
         at(START.plus(MINUTE)).find(created.secret());
@@ -339,7 +365,7 @@ class ApiKeysTests {
      */
     @Test
     void notingAUseLeavesARevocationAsItIs() {
-        UUID id = at(START).create("ci", admin).key().getId();
+        UUID id = at(START).create("ci", null, admin).key().getId();
         at(START.plusSeconds(1)).revoke(id);
 
         repository.noteUse(id, START.plusSeconds(2));
@@ -354,7 +380,7 @@ class ApiKeysTests {
 
     @Test
     void revokedKeyLetsNobodyInAndStaysInTheTable() {
-        ApiKeys.Created created = at(START).create("ci", admin);
+        ApiKeys.Created created = at(START).create("ci", null, admin);
         Map<String, Object> before = row(created.key().getId());
 
         boolean found = at(START.plusSeconds(9)).revoke(created.key().getId());
@@ -374,7 +400,7 @@ class ApiKeysTests {
 
     @Test
     void revokingAKeyTwiceIsFineAndKeepsTheTimeOfTheFirst() {
-        UUID id = at(START).create("ci", admin).key().getId();
+        UUID id = at(START).create("ci", null, admin).key().getId();
         at(START.plusSeconds(1)).revoke(id);
 
         boolean found = at(START.plusSeconds(60)).revoke(id);
@@ -385,7 +411,7 @@ class ApiKeysTests {
 
     @Test
     void thereIsNothingToRevokeUnderAnIdThatNoKeyHas() {
-        UUID id = at(START).create("ci", admin).key().getId();
+        UUID id = at(START).create("ci", null, admin).key().getId();
 
         boolean found = at(START).revoke(UUID.randomUUID());
 
@@ -395,8 +421,8 @@ class ApiKeysTests {
 
     @Test
     void revokingOneKeyLeavesTheOthersInUse() {
-        ApiKeys.Created revoked = at(START).create("ci", admin);
-        ApiKeys.Created kept = at(START).create("deploys", admin);
+        ApiKeys.Created revoked = at(START).create("ci", null, admin);
+        ApiKeys.Created kept = at(START).create("deploys", null, admin);
 
         at(START).revoke(revoked.key().getId());
 
@@ -407,7 +433,7 @@ class ApiKeysTests {
     @Test
     @ExtendWith(OutputCaptureExtension.class)
     void logSaysOnceThatAKeyWasRevoked(CapturedOutput output) {
-        UUID id = at(START).create("ci", admin).key().getId();
+        UUID id = at(START).create("ci", null, admin).key().getId();
 
         at(START).revoke(id);
         at(START).revoke(id);
@@ -422,9 +448,9 @@ class ApiKeysTests {
 
     @Test
     void keysAreListedNewestFirstAndTheRevokedOnesToo() {
-        UUID first = at(START).create("first", admin).key().getId();
-        UUID second = at(START.plusSeconds(1)).create("second", admin).key().getId();
-        UUID third = at(START.plusSeconds(2)).create("third", admin).key().getId();
+        UUID first = at(START).create("first", null, admin).key().getId();
+        UUID second = at(START.plusSeconds(1)).create("second", null, admin).key().getId();
+        UUID third = at(START.plusSeconds(2)).create("third", null, admin).key().getId();
         at(START.plusSeconds(3)).revoke(second);
 
         List<ApiKey> keys = at(START.plusSeconds(4)).list();
@@ -437,9 +463,9 @@ class ApiKeysTests {
     /** The ids are UUIDv7, which grow with time, so the order is the same on every reading. */
     @Test
     void keysOfTheSameMomentAreListedInTheOrderOfTheirIds() {
-        UUID first = at(START).create("first", admin).key().getId();
-        UUID second = at(START).create("second", admin).key().getId();
-        UUID third = at(START).create("third", admin).key().getId();
+        UUID first = at(START).create("first", null, admin).key().getId();
+        UUID second = at(START).create("second", null, admin).key().getId();
+        UUID third = at(START).create("third", null, admin).key().getId();
 
         assertThat(at(START).list())
                 .extracting(ApiKey::getId)
@@ -457,11 +483,23 @@ class ApiKeysTests {
         return new ApiKeys(repository, users, Clock.fixed(time, ZoneOffset.UTC));
     }
 
+    /** The row of a key, with its scopes as a text, which can be compared. */
     private Map<String, Object> row(UUID id) {
-        return jdbc.sql("SELECT * FROM api_keys WHERE id = ?").param(id).query().singleRow();
+        return jdbc.sql(
+                        "SELECT id, name, prefix, key_hash, created_by, last_used_at, revoked_at,"
+                                + " created_at, array_to_string(scopes, ',') AS scopes"
+                                + " FROM api_keys WHERE id = ?")
+                .param(id)
+                .query()
+                .singleRow();
     }
 
     private long rows() {
         return jdbc.sql("SELECT count(*) FROM api_keys").query(Long.class).single();
+    }
+
+    private static ApiKeyHolder holderOf(ApiKeys.Created created) {
+        return new ApiKeyHolder(
+                created.key().getId(), "ci", created.key().getPrefix(), Set.of(ApiKeyScope.READ));
     }
 }

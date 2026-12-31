@@ -23,7 +23,7 @@ There are two ways in: a sign-in, for a person in a browser, and an API key, for
 | | A sign-in | An API key |
 |---|---|---|
 | The request has | The cookie `postfly_session` | The header `Authorization: Bearer pf_...` |
-| A request that changes something needs | [The CSRF token](#the-csrf-token) too | Nothing else |
+| A request that changes something needs | [The CSRF token](#the-csrf-token) too | The scope `write` |
 | It ends | After 30 days, after 7 days without a request, or with a sign-out | When the key is revoked |
 | It can manage the API keys | Yes | No |
 
@@ -31,6 +31,9 @@ A request with neither is answered with `401`. Four URLs are open, because they 
 a sign-in: `/api/auth/session`, `/api/auth/login`, `/api/auth/logout` and `/api/auth/setup`.
 
 ### An API key
+
+> [!NOTE]
+> Coming in the next release: the scopes of a key. Until then, every key may read and write.
 
 ```sh
 curl -H 'Authorization: Bearer pf_...' http://localhost:8080/api/sources
@@ -43,8 +46,16 @@ curl -H 'Authorization: Bearer pf_...' http://localhost:8080/api/sources
 - **A request with a key is answered by its key alone.** A cookie that comes with it counts
   for nothing. A key that is wrong or revoked is answered with `401`, whatever the request
   asks for.
-- **A key can do what the admin can do, except manage keys.** `/api/api-keys` takes a sign-in
-  and answers a key with `403`. A key that could create keys would outlive its own revocation.
+- **A key has scopes, which say what it may do: `read`, `write` or both.** `read` lets it ask
+  for everything that only reads (`GET`). `write` lets it change things: every `POST`, `PATCH`
+  and `DELETE`. A request that takes a scope that its key does not have is answered with `403`
+  and the code `insufficient_scope`, and `details.scope` names the scope. The OpenAPI document
+  names the scope of every operation.
+- **A new key may only read, unless its request names its scopes.** The scopes of a key stay as
+  they were made. For a key that may do more or less, create another one and revoke this one.
+  A key that was created before keys had scopes may read and write, as it could before.
+- **No key can manage keys, whatever its scopes.** `/api/api-keys` takes a sign-in and answers a
+  key with `403`. A key that could create keys would outlive its own revocation.
 - **A revoked key lets nobody in from the next request on**, at every instance of Postfly. It
   stays in the list, with the time it was revoked at (`revokedAt`).
 - **`lastUsedAt` says when a key was last used**, to the minute: Postfly notes the use of a
@@ -53,7 +64,7 @@ curl -H 'Authorization: Bearer pf_...' http://localhost:8080/api/sources
 | Request | What it does |
 |---|---|
 | `GET /api/api-keys` | Lists every key, the newest first, the revoked ones too. |
-| `POST /api/api-keys` | Creates a key. The body names it: `{"name": "deploy script"}`. The answer has the `key`. |
+| `POST /api/api-keys` | Creates a key. The body names it and what it may do: `{"name": "deploy script", "scopes": ["read", "write"]}`. Without `scopes`, the key may only read. The answer has the `key`. |
 | `DELETE /api/api-keys/{id}` | Revokes a key. Revoking a key twice is fine. |
 
 ### The first key
@@ -77,7 +88,7 @@ curl -s -b cookies.txt -c cookies.txt -H "X-XSRF-TOKEN: $(token)" \
 # 3. Create the key. The answer shows it, this once.
 curl -s -b cookies.txt -H "X-XSRF-TOKEN: $(token)" \
   -H 'Content-Type: application/json' \
-  -d '{"name": "deploy script"}' \
+  -d '{"name": "deploy script", "scopes": ["read", "write"]}' \
   $POSTFLY/api/api-keys
 
 # 4. Sign out, and delete the cookies.
@@ -192,6 +203,7 @@ Every error of the API has one form:
 | `401` | `invalid_credentials` | A sign-in with a wrong email address or a wrong password. |
 | `403` | `csrf_token_invalid` | The request has no [CSRF token](#the-csrf-token), or not the one of its cookie. |
 | `403` | `forbidden` | The request has an API key, and asks for what takes a sign-in. |
+| `403` | `insufficient_scope` | The request has an API key that may not do this: it lacks the scope that `details.scope` names. |
 | `404` | `not_found` | The API has nothing at this URL, or nothing with this id. |
 | `405` | `method_not_allowed` | The URL does not take requests with this method. |
 | `406` | `not_acceptable` | The request asks for an answer that is no JSON (`Accept`). |

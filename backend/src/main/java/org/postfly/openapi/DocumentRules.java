@@ -22,7 +22,8 @@ import org.springdoc.core.customizers.OpenApiCustomizer;
  * <ul>
  *   <li>An answer always has all of its fields. One that has nothing to say is {@code null}, and
  *       not left out. So every field of a schema that springdoc made from a class is required.
- *   <li>A field that points at a schema by its name says nothing else about itself.
+ *   <li>A field that points at a schema by its name says nothing else about itself, and nor does
+ *       the schema of the entries of a list that does.
  *   <li>Every operation can answer an error, and every error has one form.
  *   <li>The schemas that the features declare ({@link ApiSchemas}) are part of the document.
  *   <li>The paths and the schemas are in the order of their names, and not in the order in which
@@ -83,11 +84,18 @@ final class DocumentRules implements OpenApiCustomizer {
         }
         schema.setRequired(new ArrayList<>(schema.getProperties().keySet()));
         for (Schema<?> field : schema.getProperties().values()) {
-            if (field.get$ref() != null) {
-                // springdoc leaves the type of the Java field next to the name.
-                field.setType(null);
-                field.setTypes(null);
+            pointsOnly(field);
+            if (field.getItems() != null) {
+                pointsOnly(field.getItems());
             }
+        }
+    }
+
+    /** A schema that points at another by its name: springdoc leaves the Java type next to it. */
+    private static void pointsOnly(Schema<?> schema) {
+        if (schema.get$ref() != null) {
+            schema.setType(null);
+            schema.setTypes(null);
         }
     }
 

@@ -422,6 +422,8 @@ export interface components {
         }
       }
     }
+    /** @enum {string} */
+    ApiKeyScope: "read" | "write"
     AtDestination: {
       /** Format: uuid */
       destinationId: string
@@ -497,6 +499,7 @@ export interface components {
       id: string
       name: string
       prefix: string
+      scopes: components["schemas"]["ApiKeyScope"][]
       key: string
       /** Format: date-time */
       createdAt: string
@@ -658,6 +661,7 @@ export interface components {
       id: string
       name: string
       prefix: string
+      scopes: components["schemas"]["ApiKeyScope"][]
       /** Format: date-time */
       createdAt: string
       /** Format: date-time */
@@ -688,6 +692,12 @@ export interface components {
     }
     NewKey: {
       name: string
+      /**
+       * @default [
+       *       "read"
+       *     ]
+       */
+      scopes?: components["schemas"]["ApiKeyScope"][]
     }
     NewRetryPolicy: {
       maxAttempts?: number | null

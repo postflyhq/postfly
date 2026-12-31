@@ -7,9 +7,14 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.UUID;
 import org.hibernate.annotations.Immutable;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UuidGenerator;
+import org.hibernate.type.SqlTypes;
 
 /**
  * A key that a program sends to use the API. This row holds the hash of the key and its first
@@ -34,6 +39,10 @@ public class ApiKey {
 
     private String keyHash;
 
+    /** The names of the scopes, in the order of {@link ApiKeyScope#ALL}. */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    private String[] scopes;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")
     private User createdBy;
@@ -50,13 +59,28 @@ public class ApiKey {
      * @param name what the key is called, to tell it from the others
      * @param prefix the start of the key as {@link ApiKeySecret#prefixOf} returns it
      * @param keyHash the key as {@link ApiKeySecret#hash} returns it
+     * @param scopes what the key may do: one scope or more
      * @param createdBy the user who creates the key
      * @param now the time the key is created at
      */
-    public ApiKey(String name, String prefix, String keyHash, User createdBy, Instant now) {
+    public ApiKey(
+            String name,
+            String prefix,
+            String keyHash,
+            Set<ApiKeyScope> scopes,
+            User createdBy,
+            Instant now) {
+        if (scopes.isEmpty()) {
+            throw new IllegalArgumentException("A key has a scope at least");
+        }
         this.name = name;
         this.prefix = prefix;
         this.keyHash = keyHash;
+        this.scopes =
+                ApiKeyScope.ALL.stream()
+                        .filter(scopes::contains)
+                        .map(ApiKeyScope::value)
+                        .toArray(String[]::new);
         this.createdBy = createdBy;
         this.createdAt = now;
     }
@@ -76,6 +100,16 @@ public class ApiKey {
 
     public String getKeyHash() {
         return keyHash;
+    }
+
+    /**
+     * What the key may do. A name that this version does not know, which a later one may have
+     * written, gives the key nothing.
+     */
+    public Set<ApiKeyScope> getScopes() {
+        Set<ApiKeyScope> known = EnumSet.noneOf(ApiKeyScope.class);
+        Arrays.stream(scopes).flatMap(name -> ApiKeyScope.named(name).stream()).forEach(known::add);
+        return known;
     }
 
     /** Who created the key, or {@code null} if that user is gone. */

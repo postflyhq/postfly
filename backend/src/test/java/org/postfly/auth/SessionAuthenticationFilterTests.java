@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import jakarta.servlet.http.Cookie;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -135,7 +136,8 @@ class SessionAuthenticationFilterTests {
     @Test
     void requestThatAnApiKeyLetInIsLeftAsItIs() throws Exception {
         ApiKeys keys = mock(ApiKeys.class);
-        ApiKeyHolder ci = new ApiKeyHolder(UUID.randomUUID(), "ci");
+        ApiKeyHolder ci =
+                new ApiKeyHolder(UUID.randomUUID(), "ci", "pf_aB3aB3aB", Set.of(ApiKeyScope.READ));
         when(keys.find("a-key")).thenReturn(Optional.of(ci));
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer a-key");
         request.setCookies(new Cookie("postfly_session", TOKEN));

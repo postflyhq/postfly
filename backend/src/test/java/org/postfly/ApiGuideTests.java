@@ -138,6 +138,9 @@ class ApiGuideTests {
                 "csrf_token_invalid",
                 () -> json(mvc.post().uri("/api/sources"), "{}").cookie(session).exchange());
         ways.put("forbidden", () -> withKey(TestAdmin.createKey(mvc, session), "/api/api-keys"));
+        ways.put(
+                "insufficient_scope",
+                () -> withKey(TestAdmin.createKey(mvc, session, "write"), "/api/sources"));
         ways.put("not_found", () -> admin(mvc.get().uri("/api/sources/" + UUID.randomUUID())));
         ways.put("method_not_allowed", () -> admin(json(mvc.put().uri("/api/sources"), "{}")));
         ways.put(

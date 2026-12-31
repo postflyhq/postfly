@@ -458,6 +458,12 @@ class OpenApiDocumentTests {
                             .as("%s.%s", schema.getKey(), field.getKey())
                             .containsExactly("$ref");
                 }
+                JsonNode entries = field.getValue().path("items");
+                if (entries.has("$ref")) {
+                    assertThat(entries.propertyNames())
+                            .as("the entries of %s.%s", schema.getKey(), field.getKey())
+                            .containsExactly("$ref");
+                }
             }
         }
     }
@@ -498,6 +504,9 @@ class OpenApiDocumentTests {
         expected.put("ConnectionView.retryPolicy", "RetryPolicy");
         expected.put("DeliveryView.state", "DeliveryState");
         expected.put("DeliveryView.origin", "DeliveryOrigin");
+        for (String key : List.of("NewKey", "KeyView", "CreatedKeyView")) {
+            expected.put(key + ".scopes", "ApiKeyScope");
+        }
         assertThat(pointing).isEqualTo(expected);
     }
 
