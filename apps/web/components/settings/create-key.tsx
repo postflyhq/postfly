@@ -14,25 +14,36 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@workspace/ui/components/dialog"
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field"
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+} from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
+import { RadioGroup, RadioGroupItem } from "@workspace/ui/components/radio-group"
 
 import { CodeBlock } from "@/components/code-block"
 import { SubmitButton } from "@/components/submit-button"
 import { fieldOf, messageOf } from "@/lib/api/errors"
 import { $api } from "@/lib/api/query"
-import { headerOf } from "@/lib/settings/keys"
+import { ACCESS, DEFAULT_ACCESS, headerOf, scopesOf } from "@/lib/settings/keys"
 
 /**
- * The button that creates an API key, and the form that names it. The answer is the one place
- * where the API shows a key. It is on the screen until the question is closed, and kept nowhere
- * after that.
+ * The button that creates an API key, and the form that names it and says what it may do. The
+ * answer is the one place where the API shows a key. It is on the screen until the question is
+ * closed, and kept nowhere after that.
  */
 export function CreateKey() {
   const id = useId()
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState("")
+  const [access, setAccess] = useState(DEFAULT_ACCESS)
   const create = $api.useMutation("post", "/api/api-keys", {
     // Not kept after the question is closed: the answer has the key.
     gcTime: 0,
@@ -42,6 +53,7 @@ export function CreateKey() {
   const created = create.data
   const refused = create.isError ? messageOf(create.error) : undefined
   const atName = create.isError && fieldOf(create.error) === "name"
+  const atScopes = create.isError && fieldOf(create.error) === "scopes"
 
   return (
     <Dialog
@@ -53,6 +65,7 @@ export function CreateKey() {
         // A new question starts with an empty form and without the answer to the last one, and
         // a closed one keeps nothing.
         setName("")
+        setAccess(DEFAULT_ACCESS)
         create.reset()
       }}
     >
@@ -63,14 +76,14 @@ export function CreateKey() {
             className="grid gap-4"
             onSubmit={(event) => {
               event.preventDefault()
-              create.mutate({ body: { name } })
+              create.mutate({ body: { name, scopes: scopesOf(access) } })
             }}
           >
             <DialogHeader>
               <DialogTitle>Create an API key</DialogTitle>
               <DialogDescription>
-                Postfly makes a key and shows it once. A program that sends it can do what you can
-                do, except manage the keys.
+                Postfly makes a key and shows it once. A program that sends it can do what you
+                choose here, and no key can manage the keys.
               </DialogDescription>
             </DialogHeader>
             <Field data-invalid={atName || undefined}>
@@ -84,8 +97,41 @@ export function CreateKey() {
               />
               <FieldError>{atName ? refused : undefined}</FieldError>
             </Field>
-            {/* What the API says about something that the field does not stand for. */}
-            {refused !== undefined && !atName ? <FieldError>{refused}</FieldError> : null}
+            <FieldSet data-invalid={atScopes || undefined}>
+              <FieldLegend id={`${id}-access`} variant="label">
+                What it may do
+              </FieldLegend>
+              <RadioGroup
+                aria-labelledby={`${id}-access`}
+                value={access}
+                onValueChange={(next) => {
+                  if (typeof next === "string") {
+                    setAccess(next)
+                  }
+                }}
+              >
+                {ACCESS.map((choice) => (
+                  <FieldLabel key={choice.value} htmlFor={`${id}-${choice.value}`}>
+                    <Field orientation="horizontal">
+                      <RadioGroupItem
+                        value={choice.value}
+                        id={`${id}-${choice.value}`}
+                        aria-invalid={atScopes || undefined}
+                      />
+                      <FieldContent>
+                        <FieldTitle>{choice.label}</FieldTitle>
+                        <FieldDescription>{choice.description}</FieldDescription>
+                      </FieldContent>
+                    </Field>
+                  </FieldLabel>
+                ))}
+              </RadioGroup>
+              <FieldError>{atScopes ? refused : undefined}</FieldError>
+            </FieldSet>
+            {/* What the API says about something that no field stands for. */}
+            {refused !== undefined && !atName && !atScopes ? (
+              <FieldError>{refused}</FieldError>
+            ) : null}
             <DialogFooter>
               <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
               <SubmitButton busy={create.isPending}>Create key</SubmitButton>
