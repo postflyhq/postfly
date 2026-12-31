@@ -21,11 +21,15 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
 
-/** The job that deletes old events every day, with a deletion that only notes what it is asked. */
+/**
+ * The job that deletes old events and old entries of the audit log every day, with a deletion that
+ * only notes what it is asked.
+ */
 @ExtendWith(OutputCaptureExtension.class)
 class RetentionJobTests {
 
-    private static final RetentionSettings AT_THREE = new RetentionSettings(30, LocalTime.of(3, 0));
+    private static final RetentionSettings AT_THREE =
+            new RetentionSettings(30, 60, LocalTime.of(3, 0));
     private static final Instant NOW = Instant.parse("2026-12-19T10:15:30Z");
     private static final Duration PATIENCE = Duration.ofSeconds(10);
 
@@ -55,7 +59,8 @@ class RetentionJobTests {
 
     @Test
     void timeOfTheSettingsIsInUtc() {
-        RetentionJob job = job(new RetentionSettings(30, LocalTime.of(23, 45)), Clock.systemUTC());
+        RetentionJob job =
+                job(new RetentionSettings(30, 60, LocalTime.of(23, 45)), Clock.systemUTC());
 
         assertThat(job.nextRun(Instant.parse("2026-03-29T00:30:00Z")))
                 .as("whatever the clocks of a country do that night")
@@ -110,6 +115,36 @@ class RetentionJobTests {
                 .contains("IllegalStateException: a bug of Postfly");
     }
 
+    @Test
+    void entriesOlderThanTheirDaysOfTheSettingsAreDeleted(CapturedOutput output) {
+        Noted deletion = new Noted();
+        RetentionJob job = job(deletion, AT_THREE, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThat(job.deleteOldAuditEntries(() -> true)).isEqualTo(5);
+
+        assertThat(deletion.auditAsked).containsExactly(NOW.minus(Duration.ofDays(60)));
+        assertThat(deletion.asked).as("the events").isEmpty();
+        assertThat(output.getOut())
+                .contains("Deleted 5 entries of the audit log that are older than 60 days");
+    }
+
+    @Test
+    void failureToDeleteEntriesIsLoggedByItsKind(CapturedOutput output) {
+        Noted deletion = new Noted();
+        deletion.auditFailure =
+                new DataAccessResourceFailureException("row of admin@example.test was locked");
+        RetentionJob job = job(deletion, AT_THREE, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThat(job.deleteOldAuditEntries(() -> true)).isEqualTo(-1);
+
+        assertThat(output.getOut())
+                .contains(
+                        "Old entries of the audit log could not be deleted. Postfly tries again"
+                                + " tomorrow at 03:00 UTC. The database failed:"
+                                + " DataAccessResourceFailureException")
+                .doesNotContain("admin@example.test");
+    }
+
     // Running with the application
 
     @Test
@@ -120,7 +155,9 @@ class RetentionJobTests {
 
         job.start();
         try {
-            assertThat(deletion.started.await(PATIENCE.toSeconds(), TimeUnit.SECONDS)).isTrue();
+            // The entries go after the events.
+            assertThat(deletion.auditStarted.await(PATIENCE.toSeconds(), TimeUnit.SECONDS))
+                    .isTrue();
         } finally {
             job.stop();
         }
@@ -132,8 +169,37 @@ class RetentionJobTests {
                                 .isCloseTo(
                                         threeOClock.minus(Duration.ofDays(30)),
                                         within(2, ChronoUnit.SECONDS)));
+        assertThat(deletion.auditAsked)
+                .singleElement()
+                .satisfies(before ->
+                        assertThat(before)
+                                .isCloseTo(
+                                        threeOClock.minus(Duration.ofDays(60)),
+                                        within(2, ChronoUnit.SECONDS)));
         assertThat(output.getOut())
-                .contains("Deleting old events: those older than 30 days, every day at 03:00 UTC");
+                .contains(
+                        "Deleting old events: those older than 30 days, and the entries of the"
+                                + " audit log that are older than 60 days, every day at 03:00"
+                                + " UTC");
+    }
+
+    @Test
+    void entriesAreDeletedAlsoWhenTheEventsCouldNotBe(CapturedOutput output) throws Exception {
+        Noted deletion = new Noted();
+        deletion.failure = new DataAccessResourceFailureException("the database is gone");
+        RetentionJob job =
+                job(deletion, AT_THREE, runningFrom(Instant.parse("2026-12-19T02:59:59.700Z")));
+
+        job.start();
+        try {
+            assertThat(deletion.auditStarted.await(PATIENCE.toSeconds(), TimeUnit.SECONDS))
+                    .isTrue();
+        } finally {
+            job.stop();
+        }
+
+        assertThat(output.getOut()).contains("Old events could not be deleted.");
+        assertThat(deletion.auditAsked).hasSize(1);
     }
 
     @Test
@@ -261,6 +327,9 @@ class RetentionJobTests {
     private static final class Noted extends Retention {
 
         final List<Instant> asked = new CopyOnWriteArrayList<>();
+        final List<Instant> auditAsked = new CopyOnWriteArrayList<>();
+        final CountDownLatch auditStarted = new CountDownLatch(1);
+        volatile RuntimeException auditFailure;
         final CountDownLatch started = new CountDownLatch(1);
         volatile RuntimeException failure;
         volatile boolean batchesUntilStopped;
@@ -268,7 +337,17 @@ class RetentionJobTests {
         volatile boolean finished;
 
         Noted() {
-            super(null, null, null, null);
+            super(null, null, null, null, null);
+        }
+
+        @Override
+        public long deleteNotedBefore(Instant before, BooleanSupplier goOn) {
+            auditAsked.add(before);
+            auditStarted.countDown();
+            if (auditFailure != null) {
+                throw auditFailure;
+            }
+            return 5;
         }
 
         @Override

@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface AuditEntryRepository extends JpaRepository<AuditEntry, UUID> {
@@ -56,4 +57,24 @@ public interface AuditEntryRepository extends JpaRepository<AuditEntry, UUID> {
             Instant afterTime,
             UUID afterId,
             int limit);
+
+    /**
+     * Deletes the oldest entries that were noted before the moment, up to the limit. An entry that
+     * another transaction is deleting is left to it, so that instances that delete at the same
+     * moment share the work and do not wait for each other.
+     *
+     * @return how many entries were deleted
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value =
+                    """
+                    DELETE FROM audit_log WHERE id IN (
+                        SELECT id FROM audit_log WHERE at < :before
+                        ORDER BY at
+                        LIMIT :limit
+                        FOR UPDATE SKIP LOCKED)
+                    """,
+            nativeQuery = true)
+    int deleteNotedBefore(Instant before, int limit);
 }
