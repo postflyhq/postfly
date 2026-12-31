@@ -10,6 +10,7 @@ import { cn } from "@workspace/ui/lib/utils"
 
 import { CopyButton } from "@/components/copy-button"
 import { DeliveryList } from "@/components/events/delivery-list"
+import { EventActivity } from "@/components/events/event-activity"
 import { EventBody } from "@/components/events/event-body"
 import { HeaderTable } from "@/components/events/header-table"
 import { ReplayDialog } from "@/components/events/replay-dialog"
@@ -196,6 +197,9 @@ function EventOf({ id }: { id: string }) {
           connections={connections.data?.items}
           now={now}
         />
+      </Section>
+      <Section title="Activity" description="What was done to the event and its deliveries.">
+        <EventActivity eventId={event.id} deliveries={event.deliveries} now={now} />
       </Section>
       <Section title="Body">
         <EventBody event={event} />

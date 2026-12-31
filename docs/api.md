@@ -475,6 +475,9 @@ use, such as a field that a source does not have: anyone can send those. Postfly
 once it is older than [the setting](configuration.md#old-entries-of-the-audit-log) says, 90 days
 unless it is changed.
 
+The web UI shows the audit log under **Settings**, at **Activity**. The page of an event has the
+entries about the event and its deliveries, such as a replay or a refused retry.
+
 | Request | What it does |
 |---|---|
 | `GET /api/audit-log` | Lists the entries of the audit log, the newest first, a page at a time. |

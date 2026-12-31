@@ -6,8 +6,9 @@ import { useCallback } from "react"
 import { $api } from "@/lib/api/query"
 
 /**
- * The way to ask the API again for an event after something was sent again: for the event, and
- * for the number of failed deliveries in the sidebar, which a retry and a replay both change.
+ * The way to ask the API again for an event after something was sent again: for the event, for
+ * the number of failed deliveries in the sidebar, which a retry and a replay both change, and for
+ * the audit log, which notes them.
  */
 export function useEventRefresh(eventId: string): () => void {
   const client = useQueryClient()
@@ -17,5 +18,6 @@ export function useEventRefresh(eventId: string): () => void {
     })
     void client.invalidateQueries({ queryKey: event.queryKey })
     void client.invalidateQueries({ queryKey: ["get", "/api/stats"] })
+    void client.invalidateQueries({ queryKey: ["get", "/api/audit-log"] })
   }, [client, eventId])
 }

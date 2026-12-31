@@ -6,6 +6,7 @@ import { describe, expect, test } from "vitest"
 import { HOME_PATH } from "./auth/guard"
 import * as navigation from "./navigation"
 import {
+  ACTIVITY_PATH,
   API_KEYS_PATH,
   breadcrumbs,
   connectionPath,
@@ -23,6 +24,8 @@ import {
   newConnectionPath,
   NEW_SOURCE_PATH,
   SETTINGS_NAV,
+  SETTINGS_TABS,
+  settingsTabAt,
   sourcePath,
 } from "./navigation"
 
@@ -306,6 +309,36 @@ describe("the addresses of the pages of the sources", () => {
       named: { kind: "source", id: "abc" },
     })
     expect(breadcrumbs(NEW_SOURCE_PATH).at(-1)).toEqual({ title: "New source" })
+  })
+})
+
+describe("the tabs of the settings", () => {
+  test("start with the settings themselves, and then the activity", () => {
+    expect(SETTINGS_TABS.map((tab) => [tab.title, tab.href])).toEqual([
+      ["General", SETTINGS_NAV.href],
+      ["Activity", ACTIVITY_PATH],
+    ])
+  })
+
+  test.each(SETTINGS_TABS)("lead to a page that there is, below the settings: $href", (tab) => {
+    expect(existsSync(pageOf(tab.href))).toBe(true)
+    expect(isActive(SETTINGS_NAV.href, tab.href)).toBe(true)
+  })
+
+  test("mark the one of the page alone, also with a slash at the end", () => {
+    expect(settingsTabAt("/settings")?.title).toBe("General")
+    expect(settingsTabAt("/settings/")?.title).toBe("General")
+    expect(settingsTabAt("/settings/activity")?.title).toBe("Activity")
+    expect(settingsTabAt("/settings/activity/")?.title).toBe("Activity")
+    expect(settingsTabAt("/settings/nothing")).toBeUndefined()
+  })
+
+  test("have breadcrumbs that lead back to the settings", () => {
+    expect(breadcrumbs("/settings")).toEqual([{ title: "Settings" }])
+    expect(breadcrumbs(ACTIVITY_PATH, "?result=denied")).toEqual([
+      { title: "Settings", href: "/settings" },
+      { title: "Activity" },
+    ])
   })
 })
 

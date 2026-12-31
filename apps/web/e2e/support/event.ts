@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 
 /** The parts of the page of an event, as a test finds them. */
 export function eventPage(page: Page) {
@@ -42,6 +42,16 @@ export function eventPage(page: Page) {
     }),
     retry: (number: number) =>
       delivery(number).getByRole("button", { name: `Retry delivery #${number}` }),
+    /** What the audit log has about the event and its deliveries, the newest first. */
+    activity: part("Activity"),
+    activityRows: part("Activity")
+      .getByRole("table", { name: "Activity of the event" })
+      .locator("tbody tr"),
+    /**
+     * The words of the action of a row of the activity, and the delivery below them. Who did it
+     * is below them too, on a phone alone.
+     */
+    activityAction: (row: Locator) => row.locator("td").nth(1).locator("span > span:visible"),
     body: part("Body"),
     pretty: main.getByLabel("The body, laid out for reading"),
     raw: main.getByLabel("The body as it was sent"),

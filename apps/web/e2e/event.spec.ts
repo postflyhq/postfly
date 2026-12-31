@@ -22,6 +22,7 @@ import {
 } from "./support/data"
 import { eventPage, eventRequests } from "./support/event"
 import { eventList } from "./support/events"
+import { createKey } from "./support/settings"
 import { shell } from "./support/shell"
 
 const SECRET = "e2e-signing-secret-7pQ2"
@@ -1257,6 +1258,60 @@ test.describe("a retry", () => {
     await expect
       .poll(() => deliveryStates(request, id), { timeout: 20_000 })
       .toEqual(["FAILED", "FAILED"])
+  })
+})
+
+test.describe("the activity of an event", () => {
+  test.beforeEach(async ({ page }) => {
+    await signIn(page)
+  })
+
+  test("says who retried a delivery and replayed the event, the newest first", async ({ page }) => {
+    const { id } = await eventThrough(page.request, hook, ["/fail"])
+    await expect.poll(() => deliveryStates(page.request, id)).toEqual(["FAILED"])
+    await page.goto(pathOf(id))
+    const event = eventPage(page)
+    await expect(event.activity).toContainText("Nothing was done to this event yet.")
+
+    await event.retry(1).click()
+
+    await expect(event.toast).toHaveText("Delivery #1 is on the way again.")
+    await expect(event.activityRows).toHaveCount(1)
+    const retried = event.activityRows.first()
+    await expect(event.activityAction(retried)).toHaveText(["Retry a delivery", "Delivery 1"])
+    await expect(retried.locator("td").nth(2)).toHaveText(ADMIN.email)
+    await expect(retried.locator("td").nth(3)).toHaveText("Done")
+    await expect(retried.locator("time")).toHaveText(A_TIME)
+
+    await event.replay.click()
+    await event.confirm.click()
+
+    await expect(event.activityRows).toHaveCount(2)
+    await expect(event.activityAction(event.activityRows.first())).toHaveText(["Replay an event"])
+  })
+
+  test("shows a refusal of a key, by the key", async ({ page }) => {
+    const { id } = await eventThrough(page.request, hook, ["/fail"])
+    await expect.poll(() => deliveryStates(page.request, id)).toEqual(["FAILED"])
+    const shown = (await (await page.request.get(`/api/events/${id}`)).json()) as {
+      deliveries: { id: string }[]
+    }
+    const key = await createKey(page.request)
+    const refused = await page.request.post(
+      `/api/deliveries/${shown.deliveries[0]?.id ?? ""}/retry`,
+      { headers: { Authorization: `Bearer ${key.key}` } }
+    )
+    expect(refused.status()).toBe(403)
+
+    await page.goto(pathOf(id))
+    const event = eventPage(page)
+
+    await expect(event.activityRows).toHaveCount(1)
+    const row = event.activityRows.first()
+    await expect(event.activityAction(row)).toHaveText(["Retry a delivery", "Delivery 1"])
+    await expect(row.locator("td").nth(2)).toHaveText(`API key ${key.prefix}`)
+    await expect(row.locator("td").nth(3)).toHaveText("Refused")
+    await expect(event.retry(1)).toBeVisible()
   })
 })
 
