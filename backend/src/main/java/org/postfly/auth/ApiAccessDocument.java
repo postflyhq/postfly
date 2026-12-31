@@ -18,9 +18,10 @@ import org.springframework.web.util.pattern.PathPatternParser;
  * SecurityConfig} goes by, so that the document cannot say something else than the checks do.
  *
  * <p>A request gets in one of two ways. A browser sends the cookie of its session, and with a
- * request that changes something also the CSRF token. A program sends an API key and needs neither.
- * The document has each way as a list of what it takes, and an operation names the ways that it can
- * be asked.
+ * request that changes something also the CSRF token. A program sends an API key and needs neither,
+ * but the key needs the scope that the operation takes ({@link ApiScopes}). The document has each
+ * way as a list of what it takes, the scope of a key with it, and an operation names the ways that
+ * it can be asked.
  */
 @Component
 class ApiAccessDocument implements OpenApiCustomizer {
@@ -70,7 +71,9 @@ class ApiAccessDocument implements OpenApiCustomizer {
                                 .scheme("bearer")
                                 .description(
                                         "An API key, for a program. A request with a key is"
-                                                + " answered by its key alone."));
+                                                + " answered by its key alone. An operation"
+                                                + " names the scope that the key needs: read or"
+                                                + " write."));
         if (document.getPaths() == null) {
             return;
         }
@@ -87,14 +90,19 @@ class ApiAccessDocument implements OpenApiCustomizer {
      */
     static List<SecurityRequirement> waysIn(String path, HttpMethod method) {
         boolean changes = !READS.contains(method);
-        SecurityRequirement byKey = new SecurityRequirement().addList(API_KEY);
         if (List.of(SecurityConfig.PUBLIC_API).contains(path)) {
-            // Nobody has to be signed in. A change still takes the CSRF token, or a key in its
-            // place, as everywhere.
+            // Nobody has to be signed in. A change still takes the CSRF token, or a key of any
+            // scope in its place, as everywhere.
             return changes
-                    ? List.of(new SecurityRequirement().addList(CSRF_TOKEN), byKey)
+                    ? List.of(
+                            new SecurityRequirement().addList(CSRF_TOKEN),
+                            new SecurityRequirement().addList(API_KEY))
                     : List.of();
         }
+        // The scope that a key needs, as the rule of the API asks for it.
+        SecurityRequirement byKey =
+                new SecurityRequirement()
+                        .addList(API_KEY, ApiScopes.neededBy(method.name(), path).value());
         SecurityRequirement bySession = new SecurityRequirement().addList(SESSION);
         if (changes) {
             bySession.addList(CSRF_TOKEN);

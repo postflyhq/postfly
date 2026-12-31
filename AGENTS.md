@@ -305,6 +305,13 @@ Whole stack, built from the checkout:
   user, `ApiKeyHolder` for a key. What takes a user and no key is named in `SecurityConfig`
   (`FOR_USERS_ONLY`): the API keys themselves, because a key that could create keys would
   outlive its own revocation.
+- A key has scopes (`ApiKeyScope`): `read`, `write` or both, as they were made. A request that
+  only reads (`GET`) takes `read`, and every other one `write`, but the requests with `POST`
+  that change nothing, which are named in `ApiScopes.READS_BY_POST`. `ApiScopes` is the rule of
+  every URL that takes a sign-in: a user who is signed in needs no scope, and a key that lacks
+  one is answered `403` with `insufficient_scope` (`ApiRefusals`). Where anyone may ask, a key
+  of any scope may ask too. A new key may only read, unless its request names its scopes. A
+  key from before the scopes got both (the migration).
 - Sign-ins that fail are counted in `sign_in_attempts`, for the address they come from and for
   the email address they name (`SignInAttempts`). An attempt is written down before its
   password is checked, outside any transaction, and counted after that. Don't turn this
@@ -331,7 +338,7 @@ Whole stack, built from the checkout:
   leaves the others. `null` takes away what a thing can be without, and is refused for the
   rest. A URL that takes no fields, such as `/pause`, refuses a body that has some
   (`JsonFields.takesNone`).
-- The few bodies that are read into a record (the setup, a sign-in, a new API key) get no
+- The few bodies that are read into a record (the setup and a sign-in) get no
   number and no `true` in the place of a text either (`JsonConfig`). Such a body is answered
   as one that cannot be read (`invalid_body`). A field that the record does not have is
   refused too, and answered as `JsonFields` answers it, by its name (`ApiErrorResolver`). Such
@@ -475,9 +482,10 @@ Whole stack, built from the checkout:
 - The id of an operation is the name of its handler, so every handler has a name of its own
   (`listSources`, not `list`). The web app's client calls them by these names.
 - Who an operation lets in is written by `ApiAccessDocument`, from the rules of
-  `SecurityConfig`. `ApiAccessDocumentTests` asks every operation of the document in every way
-  that there is, also with a key and a session that count no longer, so a new operation needs
-  no test of its own for who gets in.
+  `SecurityConfig`, and the scope that a key needs from `ApiScopes`. `ApiAccessDocumentTests`
+  asks every operation of the document in every way that there is, also with a key and a
+  session that count no longer and with a key of each scope, so a new operation needs no test
+  of its own for who gets in.
 - The errors are described once, as the `default` answer of every operation (`ApiError`), and
   the document has no texts that explain: the guides in `docs/` do that.
 - `docs/api.md` is the guide to the API: how to get in, the rules of every request, the table

@@ -6,6 +6,7 @@ const key: ApiKey = {
   id: "019b1f6c-9d3e-7a10-b2c4-5d6e7f8091a2",
   name: "deploy script",
   prefix: "pf_Hx4pWq7d",
+  scopes: ["read"],
   createdAt: "2026-03-01T09:00:00Z",
   lastUsedAt: null,
   revokedAt: null,

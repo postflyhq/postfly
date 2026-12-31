@@ -143,7 +143,7 @@ class RequestSchemaTests {
         // A walk that found nothing to try would agree with any API.
         assertThat(sent)
                 .containsEntry("setup", 14)
-                .containsEntry("createApiKey", 10)
+                .containsEntry("createApiKey", 22)
                 .containsEntry("replayEvent", 13);
         assertThat(sent.get("createSource")).isGreaterThan(30);
         assertThat(sent.get("createDestination")).isGreaterThan(35);
@@ -171,7 +171,10 @@ class RequestSchemaTests {
     }
 
     private Prepared createApiKey() {
-        return new Prepared("/api/api-keys", admin(), object("{\"name\": \"deploy script\"}"));
+        return new Prepared(
+                "/api/api-keys",
+                admin(),
+                object("{\"name\": \"deploy script\", \"scopes\": [\"read\", \"write\"]}"));
     }
 
     private Prepared createSource() {
@@ -446,6 +449,14 @@ class RequestSchemaTests {
                 long least = schema.get("minimum").longValue();
                 set(name + " as its least", path, "" + least, true);
                 set(name + " as one less than its least", path, "" + (least - 1), false);
+            }
+            if (schema.has("minItems") && sample.isArray()) {
+                int least = schema.get("minItems").intValue();
+                ArrayNode fewer = json.createArrayNode();
+                for (int i = 0; i < least - 1; i++) {
+                    fewer.add(sample.get(i).deepCopy());
+                }
+                set(name + " with fewer entries than its least", path, fewer.toString(), false);
             }
             if (schema.has("maximum")) {
                 long most = schema.get("maximum").longValue();

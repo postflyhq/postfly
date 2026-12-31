@@ -31,8 +31,9 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
  * <ul>
  *   <li>{@code /in/**} takes webhooks from other servers. It is public, and the ingest endpoint
  *       checks signatures itself.
- *   <li>{@code /api/**} is the admin API. It needs a signed-in user, apart from the few requests
- *       that lead to a sign-in.
+ *   <li>{@code /api/**} is the admin API. It needs a signed-in user or an API key with the scope
+ *       that the request takes ({@link ApiScopes}), apart from the few requests that lead to a
+ *       sign-in.
  *   <li>Everything else: the files of the web UI, which are public, and the actuator, of which only
  *       the health check is open, and the metrics to the token of the metrics ({@link
  *       MetricsToken}).
@@ -118,8 +119,9 @@ class SecurityConfig {
                                 .permitAll()
                                 .requestMatchers(FOR_USERS_ONLY)
                                 .hasAuthority(SessionAuthenticationFilter.ROLE)
+                                // A user, or a key with the scope that the request takes.
                                 .anyRequest()
-                                .authenticated())
+                                .access(new ApiScopes()))
                 .addFilterBefore(
                         new SessionAuthenticationFilter(sessions, errors, signedIn),
                         AnonymousAuthenticationFilter.class)
