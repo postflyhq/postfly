@@ -884,9 +884,9 @@ test.describe("the form of a new connection", () => {
     const filters = form.rules.getByRole("link", { name: "how a rule compares" })
     const retries = form.retries.getByRole("link", { name: "the retry policy" })
 
-    await expect(filters).toHaveAttribute("href", /\/docs\/filters\.md#operators$/)
+    await expect(filters).toHaveAttribute("href", /\/docs\/filters#operators$/)
     await expect(filters).toHaveAttribute("target", "_blank")
-    await expect(retries).toHaveAttribute("href", /\/docs\/retries\.md#the-retry-policy$/)
+    await expect(retries).toHaveAttribute("href", /\/docs\/retries#the-retry-policy$/)
     await expect(retries).toHaveAttribute("rel", "noreferrer")
   })
 

@@ -93,7 +93,7 @@ test.describe("the list of failed deliveries", () => {
     await page.goto(PATH)
     const list = failedPage(page)
 
-    await expect(list.guide).toHaveAttribute("href", /\/docs\/deliveries\.md#sending-again$/)
+    await expect(list.guide).toHaveAttribute("href", /\/docs\/deliveries#sending-again$/)
     await expect(list.guide).toHaveAttribute("target", "_blank")
     await list.failedEvents.click()
 
@@ -253,6 +253,8 @@ test.describe("a retry of the failed deliveries to a destination", () => {
   test("sends again only those that failed in the while that is chosen", async ({ page }) => {
     const request = page.request
     const { destination } = await failingDestination(request, hook.url("/fail"), 2)
+    // The retries have somewhere to go: one that failed again would bring the row back.
+    await send(request, "PATCH", `/api/destinations/${destination.id}`, { url: hook.url("/ok") })
     // Two hours from now, for the page: the deliveries failed more than an hour before.
     const now = Date.now() + 2 * HOUR
     await page.clock.setFixedTime(now)

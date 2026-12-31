@@ -76,7 +76,7 @@ test.describe("the list of API keys", () => {
     await page.goto(PATH)
     const settings = settingsPage(page)
 
-    await expect(settings.guide).toHaveAttribute("href", /\/docs\/api\.md#an-api-key$/)
+    await expect(settings.guide).toHaveAttribute("href", /\/docs\/api#an-api-key$/)
     await expect(settings.guide).toHaveAttribute("target", "_blank")
   })
 
@@ -363,14 +363,14 @@ test.describe("what the instance is", () => {
     await expect(settings.fact("Public URL").locator("code")).toHaveText(baseURL ?? "")
     await expect(settings.fact("Public URL").getByRole("link")).toHaveAttribute(
       "href",
-      /\/docs\/configuration\.md#the-public-url$/
+      /\/docs\/configuration#the-public-url$/
     )
     // Nothing sets the days for the tests.
     expect(instance.retentionDays).toBe(90)
     await expect(settings.fact("Old events").locator("span")).toHaveText("Deleted after 90 days")
     await expect(settings.fact("Old events").getByRole("link")).toHaveAttribute(
       "href",
-      /\/docs\/configuration\.md#old-events$/
+      /\/docs\/configuration#old-events$/
     )
   })
 
