@@ -99,7 +99,7 @@ class ApiRefusals implements AuthenticationEntryPoint, AccessDeniedHandler {
         if (denial instanceof AuthorizationDeniedException denied
                 && denied.getAuthorizationResult() instanceof ApiScopes.MissingScope missing) {
             String scope = missing.needed().value();
-            details.put(SCOPE, scope);
+            details.put(AuditLog.SCOPE, scope);
             response.setHeader(
                     HttpHeaders.WWW_AUTHENTICATE, INSUFFICIENT_SCOPE_CHALLENGE.formatted(scope));
             error =

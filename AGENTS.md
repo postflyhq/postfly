@@ -332,6 +332,12 @@ Whole stack, built from the checkout:
   a value that was sent, a body, a secret or what a webhook brought. A sign-in that failed for an
   address that no account has is noted too, without the address, so that it takes as long as a
   wrong password of an account (`Credentials`).
+- `GET /api/audit-log` lists the entries a page at a time, as the events are (`Cursor`). Its
+  `event` gives the entries of an event and those of its deliveries, which have the event in
+  their details (`eventId`, the index `audit_log_event`). The details are named once, in
+  `AuditLog`, and the guide to the API has the ones of each action: `SecretSweepTests` holds
+  every entry to it. They are the one answer whose fields depend on what it is about, so
+  `AuditDetails` has no field that is always there.
 - Sign-ins that fail are counted in `sign_in_attempts`, for the address they come from and for
   the email address they name (`SignInAttempts`). An attempt is written down before its
   password is checked, outside any transaction, and counted after that. Don't turn this

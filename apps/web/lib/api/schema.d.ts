@@ -36,6 +36,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/audit-log": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations["listAuditLog"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/auth/login": {
     parameters: {
       query?: never
@@ -457,6 +473,74 @@ export interface components {
       /** Format: int64 */
       noAnswer: number
     }
+    /** @enum {string} */
+    AuditAction:
+      | "user.setup"
+      | "user.sign_in"
+      | "user.sign_out"
+      | "api_key.create"
+      | "api_key.revoke"
+      | "source.create"
+      | "source.update"
+      | "source.rotate_secret"
+      | "source.delete"
+      | "destination.create"
+      | "destination.update"
+      | "destination.pause"
+      | "destination.resume"
+      | "destination.test"
+      | "destination.delete"
+      | "connection.create"
+      | "connection.update"
+      | "connection.delete"
+      | "event.replay"
+      | "delivery.retry"
+      | "delivery.bulk_retry"
+      | "read"
+    /** @enum {string} */
+    AuditActorType: "user" | "api_key" | "system"
+    AuditDetails: {
+      operation?: string
+      scope?: string
+      scopes?: string[]
+      fields?: string[]
+      count?: number
+      /** Format: uuid */
+      eventId?: string
+      /** Format: uuid */
+      retryId?: string
+      /** Format: uuid */
+      sourceId?: string
+      /** Format: uuid */
+      destinationId?: string
+      succeeded?: boolean
+      statusCode?: number
+    }
+    AuditEntryList: {
+      items: components["schemas"]["AuditEntryView"][]
+      nextCursor: string | null
+    }
+    AuditEntryView: {
+      /** Format: uuid */
+      id: string
+      /** Format: date-time */
+      at: string
+      actorType: components["schemas"]["AuditActorType"]
+      /** Format: uuid */
+      actorId: string | null
+      actorLabel: string | null
+      action: components["schemas"]["AuditAction"]
+      targetType: components["schemas"]["AuditTargetType"] | null
+      /** Format: uuid */
+      targetId: string | null
+      result: components["schemas"]["AuditResult"]
+      details: components["schemas"]["AuditDetails"]
+    }
+    /** @enum {string} */
+    AuditResult: "ok" | "denied" | "error"
+    /** @enum {string} */
+    AuditTargetType:
+      "user" | "api_key" | "source" | "destination" | "connection" | "event" | "delivery"
     BulkRetried: {
       /** Format: int32 */
       retried: number
@@ -910,6 +994,46 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description An error. Every error of the API has this form, whatever its status. */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ApiError"]
+        }
+      }
+    }
+  }
+  listAuditLog: {
+    parameters: {
+      query?: {
+        actorType?: components["schemas"]["AuditActorType"]
+        action?: components["schemas"]["AuditAction"]
+        targetType?: components["schemas"]["AuditTargetType"]
+        targetId?: string
+        result?: components["schemas"]["AuditResult"]
+        event?: string
+        from?: string
+        to?: string
+        cursor?: string
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AuditEntryList"]
+        }
       }
       /** @description An error. Every error of the API has this form, whatever its status. */
       default: {

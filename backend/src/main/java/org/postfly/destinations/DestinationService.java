@@ -92,11 +92,6 @@ public class DestinationService {
     /** What PostgreSQL calls a row that cannot go because another row points to it. */
     private static final Set<String> STILL_REFERENCED = Set.of("23001", "23503");
 
-    /** The names in the details of an entry of the audit log of what a test came to. */
-    static final String SUCCEEDED = "succeeded";
-
-    static final String STATUS_CODE = "statusCode";
-
     private static final Logger log = LoggerFactory.getLogger(DestinationService.class);
 
     private final DestinationRepository destinations;
@@ -256,9 +251,9 @@ public class DestinationService {
             log.info("A test request was sent to a destination (id {})", id);
             // Whether it worked, and not what came back: the words can have the host in them.
             Map<String, Object> details = new LinkedHashMap<>();
-            details.put(SUCCEEDED, sent.succeeded());
+            details.put(AuditLog.SUCCEEDED, sent.succeeded());
             if (sent.statusCode() != null) {
-                details.put(STATUS_CODE, sent.statusCode());
+                details.put(AuditLog.STATUS_CODE, sent.statusCode());
             }
             audit.ok(AuditAction.DESTINATION_TEST, id, details);
         });
