@@ -6,10 +6,13 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.AuditLog;
 import org.postfly.common.InvalidInputException;
 import org.postfly.common.JsonFields;
 import org.postfly.common.Names;
@@ -62,11 +65,13 @@ public class ApiKeys {
     private final ApiKeyRepository keys;
     private final UserRepository users;
     private final Clock clock;
+    private final AuditLog audit;
 
-    ApiKeys(ApiKeyRepository keys, UserRepository users, Clock clock) {
+    ApiKeys(ApiKeyRepository keys, UserRepository users, Clock clock, AuditLog audit) {
         this.keys = keys;
         this.users = users;
         this.clock = clock;
+        this.audit = audit;
     }
 
     /**
@@ -119,6 +124,10 @@ public class ApiKeys {
                                 may,
                                 users.getReferenceById(createdBy),
                                 now));
+        audit.ok(
+                AuditAction.API_KEY_CREATE,
+                key.getId(),
+                Map.of(SCOPES, key.getScopes().stream().map(ApiKeyScope::value).toList()));
         log.info("An API key was created: {} (id {})", key.getPrefix(), key.getId());
         return new Created(key, secret);
     }
@@ -155,12 +164,17 @@ public class ApiKeys {
      *
      * @return whether there is such a key
      */
+    @Transactional
     public boolean revoke(UUID id) {
-        if (keys.revoke(id, clock.instant()) == 1) {
+        boolean revoked = keys.revoke(id, clock.instant()) == 1;
+        if (revoked) {
             log.info("An API key was revoked (id {})", id);
-            return true;
         }
-        return keys.existsById(id);
+        boolean there = revoked || keys.existsById(id);
+        if (there) {
+            audit.ok(AuditAction.API_KEY_REVOKE, id);
+        }
+        return there;
     }
 
     /**

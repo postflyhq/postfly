@@ -28,6 +28,7 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.postfly.IntegrationTest;
 import org.postfly.TestData;
+import org.postfly.audit.AuditLog;
 import org.postfly.common.InvalidInputException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -40,6 +41,8 @@ class ApiKeysTests {
 
     private static final Instant START = Instant.parse("2026-03-01T10:00:00Z");
     private static final Duration MINUTE = Duration.ofMinutes(1);
+
+    @Autowired private AuditLog audit;
 
     @Autowired private ApiKeyRepository repository;
 
@@ -271,7 +274,10 @@ class ApiKeysTests {
         ApiKeyRepository untouched = mock(ApiKeyRepository.class);
         ApiKeys keys =
                 new ApiKeys(
-                        untouched, mock(UserRepository.class), Clock.fixed(START, ZoneOffset.UTC));
+                        untouched,
+                        mock(UserRepository.class),
+                        Clock.fixed(START, ZoneOffset.UTC),
+                        mock(AuditLog.class));
 
         assertThat(keys.find(text)).isEmpty();
         verifyNoInteractions(untouched);
@@ -480,7 +486,7 @@ class ApiKeysTests {
     // Helpers
 
     private ApiKeys at(Instant time) {
-        return new ApiKeys(repository, users, Clock.fixed(time, ZoneOffset.UTC));
+        return new ApiKeys(repository, users, Clock.fixed(time, ZoneOffset.UTC), audit);
     }
 
     /** The row of a key, with its scopes as a text, which can be compared. */

@@ -73,6 +73,7 @@ class PersistenceMappingTests {
                         "Session",
                         "SignInAttempt",
                         "ApiKey",
+                        "AuditEntry",
                         "InstanceSetting");
     }
 }

@@ -3,9 +3,14 @@ package org.postfly.auth;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.postfly.audit.Actor;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.AuditLog;
+import org.postfly.audit.Audited;
 import org.postfly.auth.SignInAttempts.Attempt;
 import org.postfly.common.ApiException;
 import org.slf4j.Logger;
@@ -42,18 +47,21 @@ class AuthController {
     private final SignInAttempts attempts;
     private final Sessions sessions;
     private final CsrfTokenRepository csrfTokens;
+    private final AuditLog audit;
 
     AuthController(
             AdminAccounts accounts,
             Credentials credentials,
             SignInAttempts attempts,
             Sessions sessions,
-            CsrfTokenRepository csrfTokens) {
+            CsrfTokenRepository csrfTokens,
+            AuditLog audit) {
         this.accounts = accounts;
         this.credentials = credentials;
         this.attempts = attempts;
         this.sessions = sessions;
         this.csrfTokens = csrfTokens;
+        this.audit = audit;
     }
 
     /**
@@ -91,6 +99,7 @@ class AuthController {
      */
     @PostMapping("/setup")
     @ResponseStatus(HttpStatus.CREATED)
+    @Audited(AuditAction.USER_SETUP)
     SessionView setup(
             @RequestBody EmailAndPassword admin,
             HttpServletRequest request,
@@ -99,10 +108,10 @@ class AuthController {
             throw setupDone();
         }
         User created =
-                accounts.createFirst(admin.email(), admin.password())
+                accounts.setUp(admin.email(), admin.password())
                         .orElseThrow(AuthController::setupDone);
         log.info("The admin account was created in the setup of the web UI.");
-        return signIn(created, request, response);
+        return signIn(created, sessions.start(created), request, response);
     }
 
     /**
@@ -111,6 +120,7 @@ class AuthController {
      * (see {@link SignInAttempts}).
      */
     @PostMapping("/login")
+    @Audited(AuditAction.USER_SIGN_IN)
     SessionView login(
             @RequestBody EmailAndPassword login,
             HttpServletRequest request,
@@ -119,30 +129,58 @@ class AuthController {
         String email = EmailAddress.normalize(login.email());
         PasswordRules.checkThatThereIsOne(login.password());
         Attempt attempt = attempts.begin(request.getRemoteAddr(), email);
-        Optional<User> user = credentials.check(email, login.password());
+        Credentials.Checked checked = credentials.check(email, login.password());
+        Optional<User> user = checked.user();
         if (user.isEmpty()) {
             attempts.failed(attempt);
+            // For an address that no account has too, so that both take as long. Such an address
+            // is not kept: it can be anything that somebody typed.
+            User account = checked.account();
+            audit.denied(
+                    account == null
+                            ? Actor.UNKNOWN_USER
+                            : Actor.user(account.getId(), account.getEmail()),
+                    AuditAction.USER_SIGN_IN,
+                    account == null ? null : account.getId(),
+                    Map.of());
             throw new ApiException(
                     HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS, INVALID_CREDENTIALS_MESSAGE);
         }
         attempts.succeeded(attempt);
-        return signIn(user.get(), request, response);
+        return signIn(user.get(), sessions.signIn(user.get()), request, response);
     }
 
     /** Ends the session of the request. Signing out twice, or without a session, is fine. */
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void logout(HttpServletRequest request, HttpServletResponse response) {
-        SessionCookie.read(request).ifPresent(sessions::end);
+    @Audited(AuditAction.USER_SIGN_OUT)
+    void logout(
+            @AuthenticationPrincipal @Nullable SignedIn signedIn,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        // Noted when it ends the session of somebody: without one, nobody signs out.
+        SessionCookie.read(request)
+                .ifPresent(token -> {
+                    if (signedIn == null) {
+                        sessions.end(token);
+                    } else {
+                        sessions.signOut(token, signedIn);
+                    }
+                });
         SessionCookie.clear(request, response);
         renewCsrfToken(request, response);
     }
 
+    /**
+     * Gives the browser the cookie of a session that was started for the user.
+     *
+     * @param token the token of the new session
+     */
     private SessionView signIn(
-            User user, HttpServletRequest request, HttpServletResponse response) {
+            User user, String token, HttpServletRequest request, HttpServletResponse response) {
         // A browser that signs in while it is signed in gets a new session in place of the old.
         SessionCookie.read(request).ifPresent(sessions::end);
-        SessionCookie.set(request, response, sessions.start(user));
+        SessionCookie.set(request, response, token);
         renewCsrfToken(request, response);
         return new SessionView(false, new UserView(user.getId(), user.getEmail()));
     }

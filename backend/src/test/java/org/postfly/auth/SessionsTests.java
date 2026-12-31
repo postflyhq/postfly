@@ -19,6 +19,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.postfly.IntegrationTest;
 import org.postfly.TestData;
+import org.postfly.audit.AuditLog;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -32,6 +33,8 @@ class SessionsTests {
 
     private static final Instant START = Instant.parse("2026-03-01T10:00:00Z");
     private static final String NO_SESSION = "kQ3uX0yJ8mVbT1cZr5nLw9dHs2fGa7pEoIiUuYyTtRr";
+
+    @Autowired private AuditLog audit;
 
     @Autowired private SessionRepository repository;
 
@@ -253,7 +256,7 @@ class SessionsTests {
     }
 
     private Sessions at(Instant time) {
-        return new Sessions(repository, Clock.fixed(time, ZoneOffset.UTC));
+        return new Sessions(repository, Clock.fixed(time, ZoneOffset.UTC), audit);
     }
 
     private Sessions after(Duration sinceTheStart) {

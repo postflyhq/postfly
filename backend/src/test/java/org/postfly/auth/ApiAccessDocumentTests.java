@@ -21,9 +21,12 @@ import org.junit.jupiter.api.Test;
 import org.postfly.IntegrationTest;
 import org.postfly.TestAdmin;
 import org.postfly.TestData;
+import org.postfly.audit.AuditEntries;
+import org.postfly.audit.AuditedRequests;
 import org.postfly.openapi.ServedDocument;
 import org.postfly.openapi.ServedDocument.Operation;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -31,6 +34,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -61,10 +65,17 @@ class ApiAccessDocumentTests {
 
     @Autowired private AdminAccounts accounts;
 
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping handlers;
+
+    private AuditEntries audit;
+
     @BeforeEach
     @AfterEach
     void cleanUp() {
         data.deleteEverything();
+        audit = new AuditEntries(jdbc);
     }
 
     @Test
@@ -105,12 +116,14 @@ class ApiAccessDocumentTests {
                 data.deleteEverything();
                 Cookie session = TestAdmin.setUp(mvc);
                 String key = TestAdmin.createKey(mvc, session);
+                audit.added();
 
                 MvcTestResult result = ask(operation, shown, session, key);
 
                 assertThat(outcomeOf(result))
                         .as("%s, asked with %s", operation.line(), shown)
                         .isEqualTo(expected(operation, shown));
+                checkWhatIsNoted(operation, shown, result);
                 asked++;
             }
         }
@@ -131,8 +144,10 @@ class ApiAccessDocumentTests {
                 data.deleteEverything();
                 Cookie session = TestAdmin.setUp(mvc);
                 String key = TestAdmin.createKey(mvc, session, scope);
+                audit.added();
 
-                String outcome = outcomeOf(ask(operation, Set.of(API_KEY), session, key));
+                MvcTestResult result = ask(operation, Set.of(API_KEY), session, key);
+                String outcome = outcomeOf(result);
 
                 assertThat(outcome)
                         .as("%s, asked with a key that may %s", operation.line(), scope)
@@ -140,6 +155,7 @@ class ApiAccessDocumentTests {
                 if (outcome.equals("403 insufficient_scope")) {
                     refused.computeIfAbsent(scope, any -> new TreeSet<>()).add(operation.line());
                 }
+                checkWhatIsNoted(operation, Set.of(API_KEY), result);
                 asked++;
             }
         }
@@ -385,6 +401,62 @@ class ApiAccessDocumentTests {
             request = request.header(HttpHeaders.AUTHORIZATION, "Bearer " + key);
         }
         return request.exchange();
+    }
+
+    /**
+     * What the audit log got from the request, which is what Postfly knows of it: a refusal of a
+     * caller that it let in, and a change that was done. A request whose caller is not known is not
+     * noted, and neither is a sign-out with nobody to sign out.
+     */
+    private void checkWhatIsNoted(Operation operation, Set<String> shown, MvcTestResult result) {
+        int status = result.getResponse().getStatus();
+        String outcome = outcomeOf(result);
+        boolean byKey = shown.contains(API_KEY);
+        String expected;
+        if (status == 403 && !outcome.equals("403 csrf_token_invalid")) {
+            expected = "denied";
+        } else if (status / 100 == 2
+                && !operation.method().equals("GET")
+                && (!operation.id().equals("logout") || shown.contains(SESSION) && !byKey)) {
+            expected = "ok";
+        } else {
+            expected = null;
+        }
+        List<AuditEntries.Noted> noted = audit.added();
+        String what = "what %s, asked with %s, noted".formatted(operation.line(), shown);
+        if (expected == null) {
+            assertThat(noted).as(what).isEmpty();
+            return;
+        }
+        assertThat(noted).as(what).hasSize(1);
+        AuditEntries.Noted entry = noted.getFirst();
+        assertThat(entry.result()).as(what).isEqualTo(expected);
+        assertThat(entry.action())
+                .as(what)
+                .isEqualTo(AuditEntries.actionOf(handlers, operation.id()));
+        assertThat(entry.actorType()).as(what).isEqualTo(byKey ? "api_key" : "user");
+        assertThat(entry.actorId())
+                .as(what)
+                .isEqualTo(
+                        jdbc.sql(
+                                        byKey
+                                                ? "SELECT id::text FROM api_keys"
+                                                : "SELECT id::text FROM users")
+                                .query(String.class)
+                                .single());
+        if (expected.equals("denied")) {
+            assertThat(entry.details().get(AuditedRequests.OPERATION).stringValue())
+                    .as(what)
+                    .isEqualTo(operation.id());
+            JsonNode scope = entry.details().get("scope");
+            assertThat(scope == null ? null : scope.stringValue())
+                    .as(what)
+                    .isEqualTo(
+                            outcome.equals("403 insufficient_scope")
+                                    ? ApiScopes.neededBy(operation.method(), operation.path())
+                                            .value()
+                                    : null);
+        }
     }
 
     /** Whether the request got in, and if not, the code of the answer that turned it away. */

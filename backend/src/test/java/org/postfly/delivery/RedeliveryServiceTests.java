@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.postfly.audit.AuditLog;
 import org.postfly.common.ApiException;
 import org.postfly.common.InvalidInputException;
 import org.postfly.common.JsonFields;
@@ -59,7 +60,8 @@ class RedeliveryServiceTests {
                     connections,
                     destinations,
                     mock(DeliveryMetrics.class),
-                    new TransactionTemplate(transactions));
+                    new TransactionTemplate(transactions),
+                    mock(AuditLog.class));
 
     private final JsonMapper json = JsonMapper.shared();
 

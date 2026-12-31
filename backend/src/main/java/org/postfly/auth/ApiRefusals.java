@@ -3,9 +3,15 @@ package org.postfly.auth;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import org.postfly.audit.Actor;
+import org.postfly.audit.AuditLog;
+import org.postfly.audit.AuditedRequests;
 import org.postfly.common.ApiError;
 import org.postfly.common.ApiErrorWriter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -53,10 +59,16 @@ class ApiRefusals implements AuthenticationEntryPoint, AccessDeniedHandler {
     /** The name in the details of the scope that a key lacks. */
     static final String SCOPE = "scope";
 
-    private final ApiErrorWriter errors;
+    private static final Logger log = LoggerFactory.getLogger(ApiRefusals.class);
 
-    ApiRefusals(ApiErrorWriter errors) {
+    private final ApiErrorWriter errors;
+    private final AuditLog audit;
+    private final AuditedRequests requests;
+
+    ApiRefusals(ApiErrorWriter errors, AuditLog audit, AuditedRequests requests) {
         this.errors = errors;
+        this.audit = audit;
+        this.requests = requests;
     }
 
     /** Nobody is signed in. */
@@ -76,16 +88,18 @@ class ApiRefusals implements AuthenticationEntryPoint, AccessDeniedHandler {
     /**
      * The request may not do this. A key that lacks the scope of the request is told apart from the
      * rest, and so are a missing or wrong CSRF token and a request with an API key that asks for
-     * what only a user may do.
+     * what only a user may do. The audit log notes the refusal when the caller is known.
      */
     @Override
     public void handle(
             HttpServletRequest request, HttpServletResponse response, AccessDeniedException denial)
             throws IOException {
         ApiError error;
+        Map<String, Object> details = new LinkedHashMap<>();
         if (denial instanceof AuthorizationDeniedException denied
                 && denied.getAuthorizationResult() instanceof ApiScopes.MissingScope missing) {
             String scope = missing.needed().value();
+            details.put(SCOPE, scope);
             response.setHeader(
                     HttpHeaders.WWW_AUTHENTICATE, INSUFFICIENT_SCOPE_CHALLENGE.formatted(scope));
             error =
@@ -100,6 +114,24 @@ class ApiRefusals implements AuthenticationEntryPoint, AccessDeniedHandler {
         } else {
             error = ApiError.of(FORBIDDEN, FORBIDDEN_MESSAGE);
         }
+        AuditLog.knownCaller().ifPresent(actor -> note(actor, request, details));
         errors.write(response, HttpStatus.FORBIDDEN, error);
+    }
+
+    /**
+     * Notes that the caller may not do what the request asks for. A refusal is answered also when
+     * the audit log cannot note it.
+     */
+    private void note(Actor actor, HttpServletRequest request, Map<String, Object> details) {
+        try {
+            requests.of(request)
+                    .ifPresent(asked -> {
+                        details.putAll(asked.details());
+                        audit.denied(actor, asked.action(), asked.targetId(), details);
+                    });
+        } catch (RuntimeException e) {
+            // Not its words: they can repeat the row, with the address of a user.
+            log.warn("The audit log could not note a refusal: {}", e.getClass().getName());
+        }
     }
 }

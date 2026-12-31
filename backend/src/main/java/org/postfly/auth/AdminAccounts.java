@@ -1,7 +1,11 @@
 package org.postfly.auth;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.postfly.audit.Actor;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.AuditLog;
 import org.postfly.common.InvalidInputException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -22,11 +26,17 @@ public class AdminAccounts {
     private final UserRepository users;
     private final SessionRepository sessions;
     private final PasswordEncoder passwords;
+    private final AuditLog audit;
 
-    AdminAccounts(UserRepository users, SessionRepository sessions, PasswordEncoder passwords) {
+    AdminAccounts(
+            UserRepository users,
+            SessionRepository sessions,
+            PasswordEncoder passwords,
+            AuditLog audit) {
         this.users = users;
         this.sessions = sessions;
         this.passwords = passwords;
+        this.audit = audit;
     }
 
     /** Whether nobody can sign in yet, because there is no user. */
@@ -42,6 +52,22 @@ public class AdminAccounts {
      * @return the new admin, or nothing if a user exists already
      * @throws InvalidInputException if the email or the password cannot be used
      */
+    /**
+     * Creates the first admin in the setup of the web UI, as {@link #createFirst} does, and notes
+     * that the new admin did it.
+     */
+    @Transactional
+    public Optional<User> setUp(String email, String password) {
+        Optional<User> created = createFirst(email, password);
+        created.ifPresent(user ->
+                audit.ok(
+                        Actor.user(user.getId(), user.getEmail()),
+                        AuditAction.USER_SETUP,
+                        user.getId(),
+                        Map.of()));
+        return created;
+    }
+
     @Transactional
     public Optional<User> createFirst(String email, String password) {
         String address = EmailAddress.normalize(email);

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.postfly.IntegrationTest;
 import org.postfly.TestData;
+import org.postfly.audit.AuditLog;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -31,6 +32,8 @@ class FirstAdminRaceTests {
     private static final Duration PATIENCE = Duration.ofSeconds(10);
     private static final String PASSWORD = "correct horse battery staple";
     private static final String HASH = "{argon2}not a real hash";
+
+    @Autowired private AuditLog audit;
 
     @Autowired private AdminAccounts accounts;
 
@@ -104,7 +107,7 @@ class FirstAdminRaceTests {
                         return passwords.matches(password, hash);
                     }
                 };
-        AdminAccounts racing = new AdminAccounts(users, sessions, heldBack);
+        AdminAccounts racing = new AdminAccounts(users, sessions, heldBack, audit);
         List<Optional<User>> results = new ArrayList<>();
 
         try (ExecutorService sessions = Executors.newFixedThreadPool(callers)) {

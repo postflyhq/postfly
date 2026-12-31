@@ -2,9 +2,12 @@ package org.postfly.connections;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.AuditLog;
 import org.postfly.common.InvalidInputException;
 import org.postfly.common.JsonFields;
 import org.postfly.common.Names;
@@ -89,16 +92,19 @@ public class ConnectionService {
     private final SourceRepository sources;
     private final DestinationRepository destinations;
     private final TransactionTemplate transaction;
+    private final AuditLog audit;
 
     ConnectionService(
             ConnectionRepository connections,
             SourceRepository sources,
             DestinationRepository destinations,
-            TransactionTemplate transaction) {
+            TransactionTemplate transaction,
+            AuditLog audit) {
         this.connections = connections;
         this.sources = sources;
         this.destinations = destinations;
         this.transaction = transaction;
+        this.audit = audit;
     }
 
     /**
@@ -132,7 +138,17 @@ public class ConnectionService {
         apply(fields, connection);
         Connection created;
         try {
-            created = connections.saveAndFlush(connection);
+            created =
+                    transaction.execute(tx -> {
+                        Connection saved = connections.saveAndFlush(connection);
+                        audit.ok(
+                                AuditAction.CONNECTION_CREATE,
+                                saved.getId(),
+                                Map.of(
+                                        SOURCE_ID, source.getId(),
+                                        DESTINATION_ID, destination.getId()));
+                        return saved;
+                    });
         } catch (DataIntegrityViolationException e) {
             // Deleted by someone else between the check above and the insert.
             throw new InvalidInputException(null, GONE_MEANWHILE_MESSAGE);
@@ -154,7 +170,12 @@ public class ConnectionService {
                                 .lockById(id)
                                 .map(connection -> {
                                     apply(fields, connection);
-                                    return connections.saveAndFlush(connection);
+                                    Connection saved = connections.saveAndFlush(connection);
+                                    audit.ok(
+                                            AuditAction.CONNECTION_UPDATE,
+                                            id,
+                                            AuditLog.changed(fields));
+                                    return saved;
                                 }));
         if (changed.isPresent() && !fields.names().isEmpty()) {
             log.info("A connection was changed (id {}): {}", id, String.join(", ", fields.names()));
@@ -168,7 +189,14 @@ public class ConnectionService {
      * @return whether there was a connection with this id
      */
     public boolean delete(UUID id) {
-        boolean deleted = connections.deleteWithId(id) > 0;
+        boolean deleted =
+                transaction.execute(tx -> {
+                    boolean gone = connections.deleteWithId(id) > 0;
+                    if (gone) {
+                        audit.ok(AuditAction.CONNECTION_DELETE, id);
+                    }
+                    return gone;
+                });
         if (deleted) {
             log.info("A connection was deleted (id {})", id);
         }
