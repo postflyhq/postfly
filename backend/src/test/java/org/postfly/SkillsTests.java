@@ -126,6 +126,22 @@ class SkillsTests {
         }
     }
 
+    /** The guide to the skills names each one and how it is installed. */
+    @Test
+    void guideNamesEverySkillAndHowToInstallIt() throws IOException {
+        Path guide = DOCS.resolve("agents/skills.md");
+        assertThat(guide).exists();
+        String text = Files.readString(guide);
+        for (Path skill : skills()) {
+            String name = nameOf(skill);
+            assertThat(text)
+                    .as("the guide to the skills names %s", name)
+                    .contains("\n| `" + name + "` | ")
+                    .contains("--skill " + name);
+        }
+        assertThat(text).contains("npx skills add postflyhq/postfly --skill postfly\n");
+    }
+
     @Test
     void linesOfASkillFitInOneHundredCharacters() throws IOException {
         List<String> tooLong = new ArrayList<>();

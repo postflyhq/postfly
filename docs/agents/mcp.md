@@ -21,6 +21,8 @@ may write, sends them again. You ask in your own words, and the agent calls the 
 
 An agent gets in with an [API key](../api.md#an-api-key), as a program does. It sees only what the
 key may do: a key that may only read, which is what a new key may, sees only the tools that read.
+The skill `postfly` teaches a coding agent how to use them: [Agent skills](skills.md) says how to
+install it.
 
 ## Connecting an agent
 
