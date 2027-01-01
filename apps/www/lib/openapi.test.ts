@@ -94,7 +94,7 @@ describe("the API reference", () => {
     ).toBeGreaterThan(0)
 
     const { bundled } = await openapi.getSchema("postfly")
-    expect(bundled.paths?.["/api/sources"]?.get?.security?.[0]).toEqual({ apiKey: [] })
+    expect(bundled.paths?.["/api/sources"]?.get?.security?.[0]).toEqual({ apiKey: ["read"] })
   })
 
   test("is a part of the docs", () => {
