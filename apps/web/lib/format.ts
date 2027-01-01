@@ -51,14 +51,26 @@ export function formatTime(iso: string, now: number, options: TimeOptions = {}):
   }).format(time)
 }
 
-/** How long something took, as people read it: `132 ms`, `1.2 s`, `60 s`. */
+/**
+ * How long something took, as people read it: `132 ms`, `1.2 s`, `60 s`, and in minutes after
+ * that, as an attempt with a long timeout can take: `5 min 12 s`.
+ */
 export function formatDuration(milliseconds: number): string {
   const whole = Math.round(milliseconds)
   if (whole < 1000) {
     return `${whole} ms`
   }
   const seconds = whole / 1000
-  return `${seconds < 9.95 ? seconds.toFixed(1) : Math.round(seconds)} s`
+  if (seconds < 9.95) {
+    return `${seconds.toFixed(1)} s`
+  }
+  const wholeSeconds = Math.round(seconds)
+  if (wholeSeconds <= 60) {
+    return `${wholeSeconds} s`
+  }
+  const minutes = Math.floor(wholeSeconds / 60)
+  const rest = wholeSeconds % 60
+  return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`
 }
 
 /** A number of whole days, as people read it: `1 day`, `90 days`. */

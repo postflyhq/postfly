@@ -85,7 +85,7 @@ class DestinationEndpointTests {
             "The destination's URL must start with http:// or https://.";
     private static final String NO_URL = "The destination's URL is not a valid URL.";
     private static final String TIMEOUT =
-            "The value of timeoutMs must be a whole number from 100 to 60000.";
+            "The value of timeoutMs must be a whole number from 100 to 600000.";
     private static final String CONCURRENCY =
             "The value of maxConcurrency must be a whole number from 1 to 1000.";
     private static final String RATE_LIMIT =
@@ -356,7 +356,7 @@ class DestinationEndpointTests {
     @ParameterizedTest
     @CsvSource({
         "timeoutMs, 100",
-        "timeoutMs, 60000",
+        "timeoutMs, 600000",
         "maxConcurrency, 1",
         "maxConcurrency, 1000",
         "rateLimitPerMinute, 1",
@@ -442,7 +442,7 @@ class DestinationEndpointTests {
                                 + " the destination's headers instead."),
                 // The time for an attempt
                 Arguments.of("{" + rest + ", \"timeoutMs\": 99}", "timeoutMs", TIMEOUT),
-                Arguments.of("{" + rest + ", \"timeoutMs\": 60001}", "timeoutMs", TIMEOUT),
+                Arguments.of("{" + rest + ", \"timeoutMs\": 600001}", "timeoutMs", TIMEOUT),
                 Arguments.of("{" + rest + ", \"timeoutMs\": 0}", "timeoutMs", TIMEOUT),
                 Arguments.of("{" + rest + ", \"timeoutMs\": -1}", "timeoutMs", TIMEOUT),
                 Arguments.of("{" + rest + ", \"timeoutMs\": 2500.5}", "timeoutMs", TIMEOUT),

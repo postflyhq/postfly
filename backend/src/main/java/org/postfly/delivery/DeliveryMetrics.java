@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
-import org.postfly.destinations.DestinationService;
+import org.postfly.destinations.TimeoutLimit;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -39,26 +39,20 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class DeliveryMetrics {
 
     /**
-     * The upper bounds of the buckets of the histogram. The last one is the longest timeout that a
-     * destination can have: only an attempt that ran into that timeout takes longer.
+     * The upper bounds of the buckets of the histogram, up to the longest timeout that a
+     * destination can have, which is the last one: only an attempt that ran into that timeout takes
+     * longer.
      */
-    static final List<Duration> BUCKETS =
-            Stream.of(
-                            5,
-                            10,
-                            25,
-                            50,
-                            100,
-                            250,
-                            500,
-                            1_000,
-                            2_500,
-                            5_000,
-                            10_000,
-                            30_000,
-                            DestinationService.TIMEOUT_MS_MAX)
-                    .map(Duration::ofMillis)
-                    .toList();
+    static List<Duration> buckets(TimeoutLimit timeoutLimit) {
+        return Stream.concat(
+                        Stream.of(
+                                        5, 10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000,
+                                        30_000, 60_000, 120_000, 300_000, 600_000, 1_800_000)
+                                .filter(ms -> ms < timeoutLimit.maxMs()),
+                        Stream.of(timeoutLimit.maxMs()))
+                .map(Duration::ofMillis)
+                .toList();
+    }
 
     /** The limits of a destination that can hold back its deliveries, by their names. */
     static final List<String> LIMITS = List.of("concurrency", "rate");
@@ -67,7 +61,8 @@ public class DeliveryMetrics {
     private final Map<String, Counter> deferrals = new HashMap<>();
     private final Timer duration;
 
-    DeliveryMetrics(MeterRegistry meters, DeliveryRepository deliveries) {
+    DeliveryMetrics(
+            MeterRegistry meters, DeliveryRepository deliveries, TimeoutLimit timeoutLimit) {
         for (DeliveryState state : DeliveryState.values()) {
             entered.put(
                     state,
@@ -91,7 +86,7 @@ public class DeliveryMetrics {
                         .description(
                                 "How long the attempts that reached out to their destination took,"
                                         + " until the answer or the error")
-                        .serviceLevelObjectives(BUCKETS.toArray(Duration[]::new))
+                        .serviceLevelObjectives(buckets(timeoutLimit).toArray(Duration[]::new))
                         .register(meters);
         // A gauge whose read fails is NaN: Micrometer catches the failure, and logs it once.
         Gauge.builder("postfly.queue.due", deliveries::countDue)

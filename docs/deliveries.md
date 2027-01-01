@@ -232,6 +232,11 @@ When the time is up before that, the attempt has failed, and the delivery is tri
 The destination may still have received the request. So a destination should answer quickly,
 and do work that takes long after it has answered.
 
+A destination that answers only when its work is done, such as an AI agent that takes a few
+minutes, can be given a long timeout instead: up to 10 minutes, or what
+[`POSTFLY_DELIVERY_MAX_TIMEOUT_MS`](configuration.md#the-delivery-worker) allows. The worker
+holds such a delivery for as long, so it is not sent twice while the destination works on it.
+
 ## When an attempt is cut off
 
 An attempt is cut off when Postfly cannot store what it came to: Postfly is stopped or crashes

@@ -319,7 +319,7 @@ request to a destination looks like.
 | `url` | none, required | Where to send: a URL that starts with `http://` or `https://`, of up to 2,000 characters. |
 | `headers` | none | Headers that every request to the destination gets, such as a token: an object with a text for each name. Up to 50. See [The headers of the destination](deliveries.md#2-the-headers-of-the-destination). |
 | `signingSecret` | none | With one, Postfly signs every request, see [Checking that a request comes from Postfly](deliveries.md#checking-that-a-request-comes-from-postfly). Up to 1,000 characters. |
-| `timeoutMs` | `10000` | How long an attempt may take, in milliseconds: `100` to `60000`. |
+| `timeoutMs` | `10000` | How long an attempt may take, in milliseconds: `100` to `600000`, unless [`POSTFLY_DELIVERY_MAX_TIMEOUT_MS`](configuration.md#the-delivery-worker) allows more or less. |
 | `maxConcurrency` | `5` | How many deliveries may be under way to the destination at once: `1` to `1000`. |
 | `rateLimitPerMinute` | none | How many deliveries the destination may get in a minute from each instance of Postfly: `1` to `60000`. See [When a delivery is sent](deliveries.md#when-a-delivery-is-sent). `null` takes the limit away. |
 | `paused` | `false` | The same as `/pause` and `/resume`. |

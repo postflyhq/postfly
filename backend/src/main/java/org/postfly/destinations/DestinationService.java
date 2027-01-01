@@ -77,10 +77,11 @@ public class DestinationService {
     /** The longest URL that can be entered, in characters. */
     public static final int URL_MAX = 2000;
 
-    /** The shortest and the longest time that an attempt may be given, in milliseconds. */
+    /**
+     * The shortest time that an attempt may be given, in milliseconds. The longest is a setting
+     * ({@link TimeoutLimit}).
+     */
     public static final int TIMEOUT_MS_MIN = 100;
-
-    public static final int TIMEOUT_MS_MAX = 60_000;
 
     /** The most deliveries that may be under way to one destination at once. */
     public static final int MAX_CONCURRENCY_MAX = 1000;
@@ -111,18 +112,21 @@ public class DestinationService {
     private final SecretCipher cipher;
     private final TransactionTemplate transaction;
     private final AuditLog audit;
+    private final TimeoutLimit timeoutLimit;
 
     DestinationService(
             DestinationRepository destinations,
             DestinationSender sender,
             SecretCipher cipher,
             TransactionTemplate transaction,
-            AuditLog audit) {
+            AuditLog audit,
+            TimeoutLimit timeoutLimit) {
         this.destinations = destinations;
         this.sender = sender;
         this.cipher = cipher;
         this.transaction = transaction;
         this.audit = audit;
+        this.timeoutLimit = timeoutLimit;
     }
 
     /**
@@ -326,7 +330,8 @@ public class DestinationService {
             destination.setUrl(checkedUrl(fields.text(URL)));
         }
         if (fields.has(TIMEOUT_MS)) {
-            destination.setTimeoutMs(number(fields, TIMEOUT_MS, TIMEOUT_MS_MIN, TIMEOUT_MS_MAX));
+            destination.setTimeoutMs(
+                    number(fields, TIMEOUT_MS, TIMEOUT_MS_MIN, timeoutLimit.maxMs()));
         }
         if (fields.has(MAX_CONCURRENCY)) {
             destination.setMaxConcurrency(number(fields, MAX_CONCURRENCY, 1, MAX_CONCURRENCY_MAX));

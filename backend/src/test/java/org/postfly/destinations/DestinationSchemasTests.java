@@ -12,7 +12,8 @@ import tools.jackson.databind.JsonNode;
  */
 class DestinationSchemasTests {
 
-    private final DeclaredSchemas schemas = new DeclaredSchemas(new DestinationSchemas());
+    private final DeclaredSchemas schemas =
+            new DeclaredSchemas(new DestinationSchemas(new TimeoutLimit(TimeoutLimit.DEFAULT_MS)));
 
     @Test
     void newDestinationAndChangeHaveTheFieldsThatTheServiceReads() {
@@ -59,7 +60,7 @@ class DestinationSchemasTests {
             assertThat(fields.get("timeoutMs").get("minimum").intValue())
                     .isEqualTo(DestinationService.TIMEOUT_MS_MIN);
             assertThat(fields.get("timeoutMs").get("maximum").intValue())
-                    .isEqualTo(DestinationService.TIMEOUT_MS_MAX);
+                    .isEqualTo(TimeoutLimit.DEFAULT_MS);
             assertThat(fields.get("maxConcurrency").get("minimum").intValue()).isEqualTo(1);
             assertThat(fields.get("maxConcurrency").get("maximum").intValue())
                     .isEqualTo(DestinationService.MAX_CONCURRENCY_MAX);
@@ -84,5 +85,21 @@ class DestinationSchemasTests {
     @Test
     void nothingElseIsDeclared() {
         assertThat(schemas.names()).containsExactly("DestinationChange", "NewDestination");
+    }
+
+    @Test
+    void longestTimeoutIsTheOneThatTheSettingAllows() {
+        DeclaredSchemas shorter =
+                new DeclaredSchemas(new DestinationSchemas(new TimeoutLimit(45_000)));
+
+        for (String name : new String[] {DestinationSchemas.NEW, DestinationSchemas.CHANGE}) {
+            assertThat(
+                            shorter.written(name)
+                                    .get("properties")
+                                    .get("timeoutMs")
+                                    .get("maximum")
+                                    .intValue())
+                    .isEqualTo(45_000);
+        }
     }
 }

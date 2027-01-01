@@ -79,6 +79,9 @@ postfly:
     concurrency: ${POSTFLY_WORKER_CONCURRENCY:64}
     # How often the worker looks at the queue when nothing tells it sooner, in milliseconds.
     poll-interval-ms: ${POSTFLY_WORKER_POLL_INTERVAL_MS:500}
+  delivery:
+    # The longest timeout that a destination can have, in milliseconds: from 10000 to 3600000.
+    max-timeout-ms: ${POSTFLY_DELIVERY_MAX_TIMEOUT_MS:600000}
   retention:
     # How many days Postfly keeps an event. Older events are deleted, with their deliveries.
     days: ${POSTFLY_RETENTION_DAYS:90}

@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.postfly.destinations.TimeoutLimit;
 import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -32,7 +33,11 @@ class WorkerConfigTests {
                     .withBean(DeliveryRepository.class, WorkerConfigTests::emptyQueue)
                     .withBean(
                             DeliveryMetrics.class,
-                            () -> new DeliveryMetrics(new SimpleMeterRegistry(), emptyQueue()))
+                            () ->
+                                    new DeliveryMetrics(
+                                            new SimpleMeterRegistry(),
+                                            emptyQueue(),
+                                            new TimeoutLimit(TimeoutLimit.DEFAULT_MS)))
                     .withBean(
                             AttemptRunner.class,
                             () -> new AttemptRunner(null, null, null, null, null, () -> 0.5));

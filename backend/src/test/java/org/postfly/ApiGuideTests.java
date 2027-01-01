@@ -559,7 +559,7 @@ class ApiGuideTests {
         Map<String, String> fields = guide.meanings("### The fields of a destination");
         JsonNode schema = document.at("/components/schemas/NewDestination/properties");
 
-        for (String field : List.of("timeoutMs", "maxConcurrency")) {
+        for (String field : List.of("timeoutMs", "maxConcurrency", "rateLimitPerMinute")) {
             assertThat(fields.get(field))
                     .contains(
                             "`%d` to `%d`"

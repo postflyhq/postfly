@@ -10,6 +10,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.distribution.CountAtBucket;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -24,7 +25,7 @@ import org.postfly.common.JsonFields;
 import org.postfly.connections.Connection;
 import org.postfly.destinations.Destination;
 import org.postfly.destinations.DestinationRepository;
-import org.postfly.destinations.DestinationService;
+import org.postfly.destinations.TimeoutLimit;
 import org.postfly.events.Event;
 import org.postfly.sources.Source;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -237,7 +238,7 @@ class DeliveryMetricsTests {
         when(broken.secondsDueTheLongest())
                 .thenThrow(new DataAccessResourceFailureException("gone"));
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
-        new DeliveryMetrics(registry, broken);
+        new DeliveryMetrics(registry, broken, new TimeoutLimit(TimeoutLimit.DEFAULT_MS));
 
         assertThat(registry.get("postfly.queue.due").gauge().value()).isNaN();
         assertThat(registry.get("postfly.queue.oldest.due").gauge().value()).isNaN();
@@ -248,11 +249,15 @@ class DeliveryMetricsTests {
     @Test
     void durationHasBucketsUpToTheLongestTimeoutOfADestination() {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
-        DeliveryMetrics own = new DeliveryMetrics(registry, mock(DeliveryRepository.class));
+        DeliveryMetrics own =
+                new DeliveryMetrics(
+                        registry,
+                        mock(DeliveryRepository.class),
+                        new TimeoutLimit(TimeoutLimit.DEFAULT_MS));
 
         own.attemptTook(new AttemptResult.Response(204, List.of(), "", 3));
         own.attemptTook(new AttemptResult.Response(204, List.of(), "", 45_000));
-        own.attemptTook(new AttemptResult.Failure("cut off", true, 60_250));
+        own.attemptTook(new AttemptResult.Failure("cut off", true, 600_250));
         own.attemptTook(new AttemptResult.Failure("not sent", false, null));
 
         Timer duration = registry.get("postfly.delivery.duration").timer();
@@ -262,13 +267,34 @@ class DeliveryMetricsTests {
                                 .mapToDouble(b -> b.bucket(TimeUnit.MILLISECONDS))
                                 .toArray())
                 .containsExactly(
-                        5, 10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000, 30_000, 60_000);
+                        5, 10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000, 30_000, 60_000,
+                        120_000, 300_000, 600_000);
         assertThat(buckets[buckets.length - 1].bucket(TimeUnit.MILLISECONDS))
-                .isEqualTo(DestinationService.TIMEOUT_MS_MAX);
+                .as("the longest timeout that a destination can have")
+                .isEqualTo(TimeoutLimit.DEFAULT_MS);
         assertThat(duration.count()).as("the attempt that was not sent is not in it").isEqualTo(3);
         assertThat(buckets[0].count()).as("up to 5 ms").isEqualTo(1);
-        assertThat(buckets[buckets.length - 2].count()).as("up to 30 s").isEqualTo(1);
-        assertThat(buckets[buckets.length - 1].count()).as("up to 60 s").isEqualTo(2);
+        assertThat(buckets[11].count()).as("up to 30 s").isEqualTo(1);
+        assertThat(buckets[12].count()).as("up to 60 s").isEqualTo(2);
+        assertThat(buckets[buckets.length - 1].count())
+                .as("up to 10 minutes, without the attempt that ran into the timeout")
+                .isEqualTo(2);
+    }
+
+    @Test
+    void lastBucketIsTheLongestTimeoutThatTheSettingAllows() {
+        assertThat(DeliveryMetrics.buckets(new TimeoutLimit(45_000)))
+                .extracting(Duration::toMillis)
+                .containsExactly(
+                        5L, 10L, 25L, 50L, 100L, 250L, 500L, 1_000L, 2_500L, 5_000L, 10_000L,
+                        30_000L, 45_000L);
+        assertThat(DeliveryMetrics.buckets(new TimeoutLimit(3_600_000)))
+                .extracting(Duration::toMillis)
+                .endsWith(300_000L, 600_000L, 1_800_000L, 3_600_000L);
+        assertThat(DeliveryMetrics.buckets(new TimeoutLimit(600_000)))
+                .extracting(Duration::toMillis)
+                .endsWith(300_000L, 600_000L)
+                .doesNotHaveDuplicates();
     }
 
     // Helpers

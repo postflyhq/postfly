@@ -117,6 +117,18 @@ class DeliveryClaimTests {
     }
 
     @Test
+    void claimOfADeliveryToADestinationWithALongTimeoutIsNotTakenBackWhileItLasts() {
+        // Six minutes, as for an agent that answers after five.
+        Delivery slow = pendingDelivery(destination(360_000, false));
+
+        assertThat(claimDue(10, Duration.ofSeconds(30)))
+                .extracting(Delivery::getId, Delivery::getLockedUntil)
+                .containsExactly(tuple(slow.getId(), databaseNow().plusSeconds(360 + 30)));
+        assertThat(deliveries.putBackAbandoned()).isZero();
+        assertThat(data.deliveryRow(slow.getId())).containsEntry("state", "IN_FLIGHT");
+    }
+
+    @Test
     void leavesADeliveryThatIsNotDueYet() {
         Delivery delivery = pendingDelivery(destination(10_000, false));
         dueIn(delivery.getId(), "1 second");

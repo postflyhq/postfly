@@ -2634,7 +2634,7 @@
           },
           "timeoutMs": {
             "type": "integer",
-            "maximum": 60000,
+            "maximum": 600000,
             "minimum": 100
           },
           "maxConcurrency": {
@@ -3163,7 +3163,7 @@
               "integer",
               "null"
             ],
-            "maximum": 60000,
+            "maximum": 600000,
             "minimum": 100
           },
           "maxConcurrency": {

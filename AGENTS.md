@@ -162,6 +162,11 @@ Whole stack, built from the checkout:
   (`rate_limit_per_minute`). The worker counts both in memory (`DeliveryWorker`), so each
   instance counts for itself. A delivery that a limit holds back is not touched: it stays due,
   with its attempts as they were. Nothing claims a delivery and puts it back.
+- The longest timeout of a destination is a setting (`TimeoutLimit`,
+  `POSTFLY_DELIVERY_MAX_TIMEOUT_MS`), which the service, the schema of the API, the tool of the
+  MCP server and the buckets of the histogram of the attempts take from the bean. A claim lasts
+  for the timeout of its destination and `LEASE_MARGIN`, so a long attempt is not taken back
+  while it is under way.
 - A value inside an entity, such as JSON or an encrypted value, is replaced and never edited in
   place. Its converter says so with `@Immutable`, which spares Hibernate a copy of the value for
   every row it reads. `PersistenceMappingTests` checks this rule and the one before it.

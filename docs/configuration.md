@@ -27,6 +27,7 @@ In a checkout of the repository that is `deploy/.env`.
 | `POSTFLY_WORKER_CONCURRENCY` | `64` | How many deliveries one instance sends at once, at most. See below. |
 | `POSTFLY_WORKER_POLL_INTERVAL_MS` | `500` | How often the delivery worker looks for deliveries that are due, in milliseconds. See below. |
 | `POSTFLY_WORKER_ENABLED` | `true` | Whether this instance sends deliveries. See below. |
+| `POSTFLY_DELIVERY_MAX_TIMEOUT_MS` | `600000` (10 minutes) | Longest timeout that a destination can have, in milliseconds. See below. |
 | `POSTFLY_RETENTION_DAYS` | `90` | How many days Postfly keeps an event. Older events are deleted. See below. |
 | `POSTFLY_RETENTION_TIME` | `03:00` | Time of day, in UTC, at which the older events are deleted, every day. See below. |
 | `POSTFLY_AUDIT_RETENTION_DAYS` | `90` | How many days Postfly keeps an entry of the audit log. Older entries are deleted. See below. |
@@ -329,6 +330,15 @@ it looks at once for a delivery that can take the free place. A shorter interval
 queries to the database while nothing is happening.
 
 Both must be whole numbers, 1 or more. Postfly does not start otherwise.
+
+`POSTFLY_DELIVERY_MAX_TIMEOUT_MS` is the longest [timeout](deliveries.md#the-timeout) that a
+destination can be given, in milliseconds: from 10000, the timeout of a new destination, to
+3600000, an hour. Postfly does not start with another value. The API refuses a longer timeout,
+and a destination that has one from before the setting was lowered keeps it until its timeout
+is changed. A long attempt holds one of the places of `POSTFLY_WORKER_CONCURRENCY` until the
+destination answers, and an attempt that is cut off is made again only when its timeout and 30
+seconds are over ([Deliveries](deliveries.md#when-an-attempt-is-cut-off)). Give every instance
+the same value.
 
 `POSTFLY_WORKER_ENABLED=false` gives an instance that receives events and sends none. Its
 events wait in the database for an instance that sends. If no instance sends, nothing is
@@ -642,8 +652,9 @@ actuator.
   itself, so add the instances up: `sum(rate(postfly_deliveries_total{state="failed"}[5m]))`.
 - **The histogram has the attempts that reached out to their destination,** from the request
   to the answer or the error. An attempt that Postfly did not send, because the address is
-  one that it does not send to, is not in it. Its buckets go from 5 milliseconds to 60
-  seconds, the longest timeout that a destination can have.
+  one that it does not send to, is not in it. Its buckets go from 5 milliseconds to 10
+  minutes, the longest timeout that a destination can have, or to the one that
+  [`POSTFLY_DELIVERY_MAX_TIMEOUT_MS`](#the-delivery-worker) sets.
 - **The queue is asked of the database at every scrape.** A delivery is due when it waits for
   an attempt, pending or retrying, and its time has come, at a destination that is not
   paused. Every instance answers for the whole queue, so take the largest of the instances

@@ -15,6 +15,7 @@ import java.sql.Timestamp;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,7 +67,7 @@ class DestinationChangeTests {
     private static final String GIVE_A_URL =
             "Give the destination a URL, such as https://example.com/webhooks.";
     private static final String TIMEOUT =
-            "The value of timeoutMs must be a whole number from 100 to 60000.";
+            "The value of timeoutMs must be a whole number from 100 to 600000.";
     private static final String CONCURRENCY =
             "The value of maxConcurrency must be a whole number from 1 to 1000.";
     private static final String RATE_LIMIT =
@@ -136,7 +137,7 @@ class DestinationChangeTests {
                         "url",
                         "http://127.0.0.1:9000/in?a=b"),
                 Arguments.of("{\"timeoutMs\": 100}", "timeout_ms", 100),
-                Arguments.of("{\"timeoutMs\": 60000}", "timeout_ms", 60_000),
+                Arguments.of("{\"timeoutMs\": 600000}", "timeout_ms", 600_000),
                 Arguments.of("{\"timeoutMs\": 30000.0}", "timeout_ms", 30_000),
                 Arguments.of("{\"maxConcurrency\": 1}", "max_concurrency", 1),
                 Arguments.of("{\"maxConcurrency\": 1000}", "max_concurrency", 1000),
@@ -245,6 +246,21 @@ class DestinationChangeTests {
 
         assertThat(api.rows()).isEqualTo(1);
         assertThat(api.row(id)).isEqualTo(before);
+    }
+
+    @Test
+    void timeoutThatIsLongerThanTheSettingAllowsNowIsKeptUntilItIsChanged() {
+        // As if the setting had been lowered after the timeout was saved.
+        String id = idOf(api.created(BILLING));
+        jdbc.sql("UPDATE destinations SET timeout_ms = 700000 WHERE id = ?")
+                .param(UUID.fromString(id))
+                .update();
+
+        JsonNode renamed = api.changed(id, "{\"name\": \"Payments\"}");
+
+        assertThat(renamed.get("timeoutMs").intValue()).isEqualTo(700_000);
+        assertThat(api.row(id)).containsEntry("timeout_ms", 700_000);
+        assertRefused(api.change(id, "{\"timeoutMs\": 700000}"), "timeoutMs", TIMEOUT);
     }
 
     // What null does
@@ -639,7 +655,7 @@ class DestinationChangeTests {
                         "url",
                         "The URL can have up to 2000 characters."),
                 Arguments.of("{\"timeoutMs\": 99}", "timeoutMs", TIMEOUT),
-                Arguments.of("{\"timeoutMs\": 60001}", "timeoutMs", TIMEOUT),
+                Arguments.of("{\"timeoutMs\": 600001}", "timeoutMs", TIMEOUT),
                 Arguments.of("{\"timeoutMs\": \"5000\"}", "timeoutMs", TIMEOUT),
                 Arguments.of("{\"maxConcurrency\": 0}", "maxConcurrency", CONCURRENCY),
                 Arguments.of("{\"maxConcurrency\": 1001}", "maxConcurrency", CONCURRENCY),

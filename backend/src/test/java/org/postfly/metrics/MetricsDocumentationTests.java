@@ -131,9 +131,9 @@ class MetricsDocumentationTests {
         List<String> bounds = scrape().valuesOf("postfly_delivery_duration_seconds", "le");
 
         assertThat(bounds.getFirst()).isEqualTo("0.005");
-        assertThat(bounds.get(bounds.size() - 2)).isEqualTo("60.0");
+        assertThat(bounds.get(bounds.size() - 2)).isEqualTo("600.0");
         assertThat(bounds.getLast()).isEqualTo("+Inf");
-        assertThat(flat).contains("Its buckets go from 5 milliseconds to 60 seconds");
+        assertThat(flat).contains("Its buckets go from 5 milliseconds to 10 minutes");
     }
 
     @Test
