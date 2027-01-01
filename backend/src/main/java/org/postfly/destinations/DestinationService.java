@@ -59,11 +59,20 @@ public class DestinationService {
     static final String SIGNING_SECRET = "signingSecret";
     static final String TIMEOUT_MS = "timeoutMs";
     static final String MAX_CONCURRENCY = "maxConcurrency";
+    static final String RATE_LIMIT_PER_MINUTE = "rateLimitPerMinute";
     static final String PAUSED = "paused";
 
     /** The fields that a request can name. */
     public static final Set<String> FIELDS =
-            Set.of(NAME, URL, HEADERS, SIGNING_SECRET, TIMEOUT_MS, MAX_CONCURRENCY, PAUSED);
+            Set.of(
+                    NAME,
+                    URL,
+                    HEADERS,
+                    SIGNING_SECRET,
+                    TIMEOUT_MS,
+                    MAX_CONCURRENCY,
+                    RATE_LIMIT_PER_MINUTE,
+                    PAUSED);
 
     /** The longest URL that can be entered, in characters. */
     public static final int URL_MAX = 2000;
@@ -75,6 +84,9 @@ public class DestinationService {
 
     /** The most deliveries that may be under way to one destination at once. */
     public static final int MAX_CONCURRENCY_MAX = 1000;
+
+    /** The most deliveries that a limit may let through to one destination in a minute. */
+    public static final int RATE_LIMIT_PER_MINUTE_MAX = 60_000;
 
     static final String NO_SUCH_DESTINATION_MESSAGE = "There is no destination with this id.";
     static final String IN_USE_MESSAGE =
@@ -116,7 +128,7 @@ public class DestinationService {
     /**
      * Creates a destination. A field that is left out, or sent as {@code null}, gets what a new
      * destination starts with: no headers, no signing secret, 10 seconds for an attempt, 5
-     * deliveries at once, not paused. The name and the URL have to be given.
+     * deliveries at once, no limit a minute, not paused. The name and the URL have to be given.
      *
      * @throws InvalidInputException if a value cannot be used. Nothing is stored then.
      */
@@ -318,6 +330,11 @@ public class DestinationService {
         }
         if (fields.has(MAX_CONCURRENCY)) {
             destination.setMaxConcurrency(number(fields, MAX_CONCURRENCY, 1, MAX_CONCURRENCY_MAX));
+        }
+        if (fields.has(RATE_LIMIT_PER_MINUTE)) {
+            // null takes the limit away.
+            destination.setRateLimitPerMinute(
+                    fields.wholeNumber(RATE_LIMIT_PER_MINUTE, 1, RATE_LIMIT_PER_MINUTE_MAX));
         }
         if (fields.has(PAUSED)) {
             Boolean paused = fields.truth(PAUSED);

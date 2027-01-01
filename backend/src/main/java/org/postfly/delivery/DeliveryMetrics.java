@@ -6,6 +6,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,6 +24,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  *       state at this instance. It is there for every state from the start, at 0.
  *   <li>{@code postfly.delivery.duration}, a histogram: how long the attempts took that reached out
  *       to their destination, until the answer or the error.
+ *   <li>{@code postfly.delivery.deferrals}, a counter by {@code reason}: how often a limit of a
+ *       destination held back deliveries that were due, at this instance: its limit of deliveries
+ *       in flight ({@code concurrency}) or its rate limit ({@code rate}). The worker counts each
+ *       limit at each destination once a poll interval at most. It is there for both from the
+ *       start, at 0.
  *   <li>{@code postfly.queue.due} and {@code postfly.queue.oldest.due}, in seconds: how many
  *       deliveries are due, and for how long the one that has waited the longest has been due. They
  *       are asked of the database when they are read and never kept, so every instance shows the
@@ -54,7 +60,11 @@ public class DeliveryMetrics {
                     .map(Duration::ofMillis)
                     .toList();
 
+    /** The limits of a destination that can hold back its deliveries, by their names. */
+    static final List<String> LIMITS = List.of("concurrency", "rate");
+
     private final Map<DeliveryState, Counter> entered = new EnumMap<>(DeliveryState.class);
+    private final Map<String, Counter> deferrals = new HashMap<>();
     private final Timer duration;
 
     DeliveryMetrics(MeterRegistry meters, DeliveryRepository deliveries) {
@@ -64,6 +74,16 @@ public class DeliveryMetrics {
                     Counter.builder("postfly.deliveries")
                             .description("Deliveries that entered a state at this instance")
                             .tag("state", state.name().toLowerCase(Locale.ROOT))
+                            .register(meters));
+        }
+        for (String limit : LIMITS) {
+            deferrals.put(
+                    limit,
+                    Counter.builder("postfly.delivery.deferrals")
+                            .description(
+                                    "How often a limit of a destination held back deliveries that"
+                                            + " were due, at this instance")
+                            .tag("reason", limit)
                             .register(meters));
         }
         duration =
@@ -102,6 +122,18 @@ public class DeliveryMetrics {
                     });
         } else {
             counter.increment(count);
+        }
+    }
+
+    /**
+     * Counts that a limit held back deliveries that were due at a destination.
+     *
+     * @param limit one of {@link #LIMITS}
+     */
+    void heldBack(String limit) {
+        Counter counter = deferrals.get(limit);
+        if (counter != null) {
+            counter.increment();
         }
     }
 

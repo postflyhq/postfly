@@ -52,6 +52,13 @@ class CreateDestinationTool implements McpTool {
                                             "How many deliveries may be under way to it at once.",
                                             1,
                                             DestinationService.MAX_CONCURRENCY_MAX),
+                                    "rateLimitPerMinute",
+                                    wholeNumber(
+                                            "How many deliveries it may get in a minute, from each"
+                                                    + " instance of Postfly. No limit if left"
+                                                    + " out.",
+                                            1,
+                                            DestinationService.RATE_LIMIT_PER_MINUTE_MAX),
                                     "paused",
                                     truth("Whether it starts paused. false if left out.")),
                             "name",

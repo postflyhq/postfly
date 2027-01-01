@@ -14,6 +14,7 @@ export interface DestinationView {
   signingSecretHint: string | null
   timeoutMs: number
   maxConcurrency: number
+  rateLimitPerMinute: number | null
   paused: boolean
 }
 
@@ -102,6 +103,7 @@ export function destinationPages(page: Page) {
     keepSigning: main.getByRole("button", { name: "Keep signing" }),
     timeout: main.getByLabel("Timeout in milliseconds"),
     concurrency: main.getByLabel("Deliveries at once"),
+    rateLimit: main.getByLabel("Deliveries a minute"),
     startPaused: main.getByRole("switch", { name: "Start paused" }),
     /** One field with its label, what the page says about it and what the API said. */
     field,

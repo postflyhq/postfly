@@ -3,9 +3,11 @@ package org.postfly.delivery;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -382,9 +384,11 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
      * database's clock. Deliveries to a paused destination stay where they are.
      *
      * <p>A destination gets no more than it has room for: the number of deliveries that may be in
-     * flight to it at once, less those that the caller says it has in flight there already. What
-     * does not fit stays in the queue, due as before, and does not keep the deliveries to other
-     * destinations waiting.
+     * flight to it at once, less those that the caller says it has in flight there already. One
+     * with a rate limit also gets no more than is left of it: the number of deliveries that it may
+     * get in a minute, less those that the caller says it has claimed for it in the last minute.
+     * What does not fit stays in the queue, due as before, with its attempts as they were, and does
+     * not keep the deliveries to other destinations waiting.
      *
      * <p>No delivery is handed out twice: callers that claim at the same moment, in this instance
      * or in another one, get different deliveries. A claim does not last for ever. It ends at
@@ -398,25 +402,29 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
      * @param leaseMargin the time a caller has on top of the destination's timeout
      * @param inFlight how many deliveries the caller has in flight right now, by the id of their
      *     destination. A destination that is left out has none.
+     * @param claimedInTheLastMinute how many deliveries the caller has claimed in the last minute,
+     *     by the id of their destination. A destination that is left out has had none.
      * @return the claimed deliveries, the longest due first
      */
-    default List<Delivery> claimDue(int limit, Duration leaseMargin, Map<UUID, Integer> inFlight) {
+    default List<Delivery> claimDue(
+            int limit,
+            Duration leaseMargin,
+            Map<UUID, Integer> inFlight,
+            Map<UUID, Integer> claimedInTheLastMinute) {
         if (limit <= 0) {
             return List.of();
         }
-        // Copied first: the worker's attempts change the map while this reads it.
-        List<Map.Entry<UUID, Integer>> entries = List.copyOf(inFlight.entrySet());
-        UUID[] destinationIds = new UUID[entries.size()];
-        Integer[] counts = new Integer[entries.size()];
-        for (int i = 0; i < entries.size(); i++) {
-            destinationIds[i] = entries.get(i).getKey();
-            counts[i] = entries.get(i).getValue();
-        }
-        return claimDue(limit, leaseMargin.toMillis(), destinationIds, counts);
+        Busy busy = Busy.of(inFlight, claimedInTheLastMinute);
+        return claimDue(limit, leaseMargin.toMillis(), busy.ids(), busy.inFlight(), busy.claimed());
+    }
+
+    /** As {@link #claimDue(int, Duration, Map, Map)}, for a caller that has claimed none lately. */
+    default List<Delivery> claimDue(int limit, Duration leaseMargin, Map<UUID, Integer> inFlight) {
+        return claimDue(limit, leaseMargin, inFlight, Map.of());
     }
 
     /**
-     * The statement behind {@link #claimDue(int, Duration, Map)}, which is the one to call.
+     * The statement behind {@link #claimDue(int, Duration, Map, Map)}, which is the one to call.
      *
      * <p>It goes through the destinations and takes from each one the deliveries it has room for,
      * the longest due first. With the index on the destination and the due time, that reads only
@@ -429,8 +437,10 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
      * <p>A caller without a transaction gets one for this statement, so that the claim is committed
      * whatever the connection pool does with statements outside a transaction.
      *
-     * @param destinationIds the destinations that the caller has deliveries in flight to
-     * @param inFlight how many, in the same order
+     * @param destinationIds the destinations that the caller has deliveries in flight to, or has
+     *     claimed deliveries for in the last minute
+     * @param inFlight how many are in flight, in the same order
+     * @param claimed how many were claimed in the last minute, in the same order
      */
     @Transactional
     @Query(
@@ -439,8 +449,10 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
                     WITH due AS (
                       SELECT next.id, next.due_at, dst.timeout_ms
                       FROM destinations dst
-                      LEFT JOIN unnest(CAST(:destinationIds AS uuid[]), CAST(:inFlight AS int[]))
-                        AS busy (destination_id, in_flight) ON busy.destination_id = dst.id
+                      LEFT JOIN unnest(CAST(:destinationIds AS uuid[]), CAST(:inFlight AS int[]),
+                                       CAST(:claimed AS int[]))
+                        AS busy (destination_id, in_flight, claimed)
+                        ON busy.destination_id = dst.id
                       CROSS JOIN LATERAL (
                         SELECT d.id, d.next_attempt_at AS due_at
                         FROM deliveries d
@@ -449,7 +461,11 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
                           AND d.next_attempt_at <= now()
                         ORDER BY d.next_attempt_at
                         LIMIT LEAST(
-                          GREATEST(dst.max_concurrency - COALESCE(busy.in_flight, 0), 0), :limit)
+                          GREATEST(dst.max_concurrency - COALESCE(busy.in_flight, 0), 0),
+                          GREATEST(
+                            COALESCE(dst.rate_limit_per_minute - COALESCE(busy.claimed, 0), :limit),
+                            0),
+                          :limit)
                         FOR UPDATE SKIP LOCKED
                       ) next
                       WHERE NOT dst.paused
@@ -471,7 +487,75 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
                     SELECT * FROM claimed ORDER BY due_at, id
                     """,
             nativeQuery = true)
-    List<Delivery> claimDue(int limit, long marginMs, UUID[] destinationIds, Integer[] inFlight);
+    List<Delivery> claimDue(
+            int limit, long marginMs, UUID[] destinationIds, Integer[] inFlight, Integer[] claimed);
+
+    /**
+     * The limits that hold back deliveries that are due, at the destinations that the caller has
+     * deliveries in flight to or has claimed deliveries for in the last minute: each time that such
+     * a destination is at its limit of deliveries in flight ({@code concurrency}), or at its rate
+     * limit ({@code rate}), and has a delivery that is due. A paused destination is left out.
+     *
+     * @param inFlight as for {@link #claimDue(int, Duration, Map, Map)}
+     * @param claimedInTheLastMinute as for {@link #claimDue(int, Duration, Map, Map)}
+     * @return the name of each limit that holds a destination back, once for each destination
+     */
+    default List<String> heldBack(
+            Map<UUID, Integer> inFlight, Map<UUID, Integer> claimedInTheLastMinute) {
+        Busy busy = Busy.of(inFlight, claimedInTheLastMinute);
+        if (busy.ids().length == 0) {
+            return List.of();
+        }
+        return heldBack(busy.ids(), busy.inFlight(), busy.claimed());
+    }
+
+    /** The statement behind {@link #heldBack(Map, Map)}, which is the one to call. */
+    @Query(
+            value =
+                    """
+                    SELECT held.name
+                    FROM unnest(CAST(:destinationIds AS uuid[]), CAST(:inFlight AS int[]),
+                                CAST(:claimed AS int[]))
+                      AS busy (destination_id, in_flight, claimed)
+                    JOIN destinations dst ON dst.id = busy.destination_id
+                    CROSS JOIN LATERAL (VALUES
+                      ('concurrency', busy.in_flight >= dst.max_concurrency),
+                      ('rate', busy.claimed >= dst.rate_limit_per_minute)
+                    ) AS held (name, holds)
+                    WHERE held.holds
+                      AND NOT dst.paused
+                      AND EXISTS (
+                        SELECT 1
+                        FROM deliveries d
+                        WHERE d.destination_id = dst.id
+                          AND d.state IN ('PENDING', 'RETRYING')
+                          AND d.next_attempt_at <= now())
+                    """,
+            nativeQuery = true)
+    List<String> heldBack(UUID[] destinationIds, Integer[] inFlight, Integer[] claimed);
+
+    /**
+     * What a caller has under way at its destinations, as the statements of the queue take it: one
+     * id for each destination that has either, with 0 for what it lacks.
+     */
+    record Busy(UUID[] ids, Integer[] inFlight, Integer[] claimed) {
+
+        static Busy of(Map<UUID, Integer> inFlight, Map<UUID, Integer> claimed) {
+            // Copied first: the worker's attempts change the map of what is in flight while this
+            // reads it.
+            Map<UUID, Integer> flying = Map.copyOf(inFlight);
+            Set<UUID> ids = new LinkedHashSet<>(flying.keySet());
+            ids.addAll(claimed.keySet());
+            UUID[] all = ids.toArray(UUID[]::new);
+            Integer[] inFlightCounts = new Integer[all.length];
+            Integer[] claimedCounts = new Integer[all.length];
+            for (int i = 0; i < all.length; i++) {
+                inFlightCounts[i] = flying.getOrDefault(all[i], 0);
+                claimedCounts[i] = claimed.getOrDefault(all[i], 0);
+            }
+            return new Busy(all, inFlightCounts, claimedCounts);
+        }
+    }
 
     /**
      * The claimed delivery with its event, its connection and its destination, all loaded in one

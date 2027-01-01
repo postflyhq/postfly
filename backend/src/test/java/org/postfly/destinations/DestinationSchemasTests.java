@@ -37,13 +37,18 @@ class DestinationSchemasTests {
     void newDestinationTakesNullForWhatCanBeLeftOut() {
         assertThat(schemas.takingNull(DestinationSchemas.NEW))
                 .containsExactly(
-                        "headers", "maxConcurrency", "paused", "signingSecret", "timeoutMs");
+                        "headers",
+                        "maxConcurrency",
+                        "paused",
+                        "rateLimitPerMinute",
+                        "signingSecret",
+                        "timeoutMs");
     }
 
     @Test
     void changeTakesNullOnlyForWhatADestinationCanBeWithout() {
         assertThat(schemas.takingNull(DestinationSchemas.CHANGE))
-                .containsExactly("headers", "signingSecret");
+                .containsExactly("headers", "rateLimitPerMinute", "signingSecret");
     }
 
     @Test
@@ -58,6 +63,10 @@ class DestinationSchemasTests {
             assertThat(fields.get("maxConcurrency").get("minimum").intValue()).isEqualTo(1);
             assertThat(fields.get("maxConcurrency").get("maximum").intValue())
                     .isEqualTo(DestinationService.MAX_CONCURRENCY_MAX);
+            JsonNode rateLimit = fields.get("rateLimitPerMinute");
+            assertThat(rateLimit.get("minimum").intValue()).isEqualTo(1);
+            assertThat(rateLimit.get("maximum").intValue())
+                    .isEqualTo(DestinationService.RATE_LIMIT_PER_MINUTE_MAX);
         }
     }
 

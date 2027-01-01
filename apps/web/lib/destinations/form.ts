@@ -37,6 +37,8 @@ export interface DestinationForm {
   timeout: string
   /** The `maxConcurrency`. Nothing means, for a new destination: what Postfly gives it. */
   concurrency: string
+  /** The `rateLimitPerMinute`. Nothing means: no limit. */
+  rateLimit: string
   /** A new signing secret. Nothing means: none for a new destination, the one it has otherwise. */
   signingSecret: string
   /** Whether the signing secret that the destination has is taken away. */
@@ -60,6 +62,7 @@ export const DESTINATION_FIELDS = [
   "signingSecret",
   "timeoutMs",
   "maxConcurrency",
+  "rateLimitPerMinute",
   "paused",
 ] as const satisfies readonly (keyof NewDestination)[]
 
@@ -82,6 +85,7 @@ export const NEW_DESTINATION: DestinationForm = {
   url: "",
   timeout: "",
   concurrency: "",
+  rateLimit: "",
   signingSecret: "",
   unsigned: false,
   known: [],
@@ -97,6 +101,8 @@ export function formOf(destination: Destination): DestinationForm {
     url: destination.url,
     timeout: String(destination.timeoutMs),
     concurrency: String(destination.maxConcurrency),
+    rateLimit:
+      destination.rateLimitPerMinute === null ? "" : String(destination.rateLimitPerMinute),
     signingSecret: "",
     unsigned: false,
     known: (destination.headerNames ?? []).map((name) => ({ name, value: "", removed: false })),
@@ -212,6 +218,7 @@ export function newDestination(form: DestinationForm): NewDestination {
     ...(form.signingSecret === "" ? {} : { signingSecret: form.signingSecret }),
     ...(form.timeout === "" ? {} : { timeoutMs: typedNumber(form.timeout) }),
     ...(form.concurrency === "" ? {} : { maxConcurrency: typedNumber(form.concurrency) }),
+    ...(form.rateLimit === "" ? {} : { rateLimitPerMinute: typedNumber(form.rateLimit) }),
     paused: form.paused,
   }
 }
@@ -236,6 +243,10 @@ export function destinationChange(form: DestinationForm, before: Destination): D
   }
   if (form.concurrency !== was.concurrency) {
     change.maxConcurrency = typedNumber(form.concurrency)
+  }
+  if (form.rateLimit !== was.rateLimit) {
+    // A limit that was emptied is taken away: a destination can be without one.
+    change.rateLimitPerMinute = form.rateLimit === "" ? null : typedNumber(form.rateLimit)
   }
   if (form.signingSecret !== "") {
     change.signingSecret = form.signingSecret

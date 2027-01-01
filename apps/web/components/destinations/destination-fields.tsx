@@ -24,7 +24,7 @@ import {
   MAX_CONCURRENCY,
   TIMEOUT_MS,
 } from "@/lib/destinations/form"
-import { SIGNING_GUIDE } from "@/lib/navigation"
+import { SENDING_GUIDE, SIGNING_GUIDE } from "@/lib/navigation"
 
 type Destination = components["schemas"]["DestinationView"]
 
@@ -186,6 +186,24 @@ export function DestinationFields({
           wait for their turn.{destination ? "" : ` ${MAX_CONCURRENCY} if this is empty.`}
         </FieldDescription>
         <FieldError>{about("maxConcurrency")}</FieldError>
+      </Field>
+
+      <Field data-invalid={refused === "rateLimitPerMinute" || undefined}>
+        <FieldLabel htmlFor={`${id}-rateLimitPerMinute`}>Deliveries a minute</FieldLabel>
+        <Input
+          {...input("rateLimitPerMinute")}
+          inputMode="numeric"
+          className="sm:w-64"
+          placeholder="No limit"
+          value={form.rateLimit}
+          onChange={(e) => set({ rateLimit: e.target.value })}
+        />
+        <FieldDescription>
+          How many deliveries the destination may get in a minute, from each instance of Postfly.
+          The others wait for their turn. No limit if this is empty. See{" "}
+          <GuideLink href={SENDING_GUIDE}>when a delivery is sent</GuideLink>.
+        </FieldDescription>
+        <FieldError>{about("rateLimitPerMinute")}</FieldError>
       </Field>
 
       {destination ? null : (

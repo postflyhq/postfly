@@ -26,6 +26,13 @@ same time.
   is over the limit waits in the queue. It does not hold up the deliveries to other
   destinations. Each instance of Postfly counts for itself: with two instances, a destination
   can get twice as many requests at once.
+- **Not more in a minute than the destination may get.** A destination can have a limit on the
+  deliveries that it gets in a minute: in no 60 seconds does it get more from an instance of
+  Postfly. It has none unless you set one. What is over the limit waits in the queue, as it
+  does for the limit on the requests at once. Each instance counts for itself here too: with
+  three instances and a limit of 60, a destination can get up to 180 deliveries in a minute.
+- **Waiting uses up no attempt.** A delivery that waits for one of these limits has not been
+  tried. Its attempts and the wait of [its retry policy](retries.md) start when it is sent.
 - **Nothing to a paused destination.** Its deliveries wait until it is resumed.
 - **At least once.** A destination can get the same delivery more than once: when its answer
   does not come in time, or when [an attempt is cut off](#when-an-attempt-is-cut-off) before
@@ -455,8 +462,9 @@ User-Agent: Postfly
   signature.
 - **It says that it is a test.** It has the header `Postfly-Test: true`, which no source and
   no destination can set, and none of the headers that name an event or a delivery.
-- **Nothing of it is kept.** It is not a delivery: it is not tried again, and it does not
-  count for the limit on the requests that are under way to the destination.
+- **Nothing of it is kept.** It is not a delivery: it is not tried again, and it counts for
+  neither limit of the destination, the requests under way at once and the deliveries in a
+  minute.
 - **A paused destination gets it too.** That is how to try a destination before it is
   resumed.
 

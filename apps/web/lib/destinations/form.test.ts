@@ -35,6 +35,7 @@ const destination = (more: Partial<Destination> = {}): Destination => ({
   signingSecretHint: null,
   timeoutMs: 10_000,
   maxConcurrency: 5,
+  rateLimitPerMinute: null,
   paused: false,
   createdAt: "2026-12-17T10:00:00Z",
   updatedAt: "2026-12-17T10:00:00Z",
@@ -68,6 +69,7 @@ describe("the fields that the form has a place for", () => {
       "signingSecret",
       "timeoutMs",
       "maxConcurrency",
+      "rateLimitPerMinute",
     ])
   })
 
@@ -92,6 +94,8 @@ describe("a new destination", () => {
 
     expect(number("timeoutMs")).toBe(TIMEOUT_MS)
     expect(number("maxConcurrency")).toBe(MAX_CONCURRENCY)
+    // No limit a minute: the field is a number that can be null, and starts as null.
+    expect(java).toMatch(/private Integer rateLimitPerMinute;/)
   })
 
   test("starts with nothing but a destination that is not paused", () => {
@@ -100,6 +104,7 @@ describe("a new destination", () => {
       url: "",
       timeout: "",
       concurrency: "",
+      rateLimit: "",
       signingSecret: "",
       unsigned: false,
       known: [],
@@ -126,6 +131,7 @@ describe("a new destination", () => {
         signingSecret: "s3cret",
         timeout: "2500",
         concurrency: "20",
+        rateLimit: "60",
         paused: true,
       })
     ).toEqual({
@@ -135,14 +141,18 @@ describe("a new destination", () => {
       signingSecret: "s3cret",
       timeoutMs: 2500,
       maxConcurrency: 20,
+      rateLimitPerMinute: 60,
       paused: true,
     })
   })
 
   test("sends a number that is none as it was typed, for the API to refuse", () => {
-    expect(newDestination(typed({ timeout: "soon", concurrency: "1.5" }))).toMatchObject({
+    expect(
+      newDestination(typed({ timeout: "soon", concurrency: "1.5", rateLimit: "often" }))
+    ).toMatchObject({
       timeoutMs: "soon",
       maxConcurrency: "1.5",
+      rateLimitPerMinute: "often",
     })
   })
 })
@@ -156,6 +166,7 @@ describe("the form of a destination that there is", () => {
         signingSecretHint: "cret",
         timeoutMs: 2500,
         maxConcurrency: 20,
+        rateLimitPerMinute: 60,
         paused: true,
       })
     )
@@ -165,6 +176,7 @@ describe("the form of a destination that there is", () => {
       url: "https://billing.example.test/hooks",
       timeout: "2500",
       concurrency: "20",
+      rateLimit: "60",
       signingSecret: "",
       unsigned: false,
       known: [
@@ -175,6 +187,10 @@ describe("the form of a destination that there is", () => {
       noHeaders: false,
       paused: true,
     })
+  })
+
+  test("has nothing for a limit a minute that the destination does not have", () => {
+    expect(formOf(destination()).rateLimit).toBe("")
   })
 
   test("has no headers when the API cannot read them", () => {
@@ -306,6 +322,9 @@ describe("a change of a destination", () => {
     expect(destinationChange({ ...form, concurrency: "20" }, before)).toEqual({
       maxConcurrency: 20,
     })
+    expect(destinationChange({ ...form, rateLimit: "60" }, before)).toEqual({
+      rateLimitPerMinute: 60,
+    })
     expect(changesNothing(destinationChange({ ...form, name: "Payments" }, before))).toBe(false)
   })
 
@@ -313,6 +332,17 @@ describe("a change of a destination", () => {
     expect(destinationChange({ ...form, timeout: "" }, before)).toEqual({ timeoutMs: "" })
     expect(destinationChange({ ...form, concurrency: "many" }, before)).toEqual({
       maxConcurrency: "many",
+    })
+    expect(destinationChange({ ...form, rateLimit: "often" }, before)).toEqual({
+      rateLimitPerMinute: "often",
+    })
+  })
+
+  test("takes the limit a minute away when it was emptied", () => {
+    const limited = destination({ rateLimitPerMinute: 60 })
+
+    expect(destinationChange({ ...formOf(limited), rateLimit: "" }, limited)).toEqual({
+      rateLimitPerMinute: null,
     })
   })
 

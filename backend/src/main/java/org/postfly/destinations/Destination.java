@@ -38,6 +38,9 @@ public class Destination {
     /** How many deliveries may be in flight to this destination at once. */
     private int maxConcurrency = 5;
 
+    /** How many deliveries this destination may get in a minute, or {@code null} for no limit. */
+    private Integer rateLimitPerMinute;
+
     /** Whether deliveries to this destination are held back. */
     private boolean paused;
 
@@ -108,6 +111,14 @@ public class Destination {
 
     public void setMaxConcurrency(int maxConcurrency) {
         this.maxConcurrency = maxConcurrency;
+    }
+
+    public Integer getRateLimitPerMinute() {
+        return rateLimitPerMinute;
+    }
+
+    public void setRateLimitPerMinute(Integer rateLimitPerMinute) {
+        this.rateLimitPerMinute = rateLimitPerMinute;
     }
 
     public boolean isPaused() {

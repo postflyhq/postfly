@@ -317,7 +317,8 @@ Every instance of Postfly has a worker that sends the deliveries that are due.
 
 `POSTFLY_WORKER_CONCURRENCY` is the number of deliveries that an instance sends at the same
 time, to all destinations together. Each destination has a limit of its own on top of that,
-which is 5 unless you change it. A request that waits for a slow destination takes one of the
+which is 5 unless you change it, and can have one on the deliveries that it gets in a minute.
+A request that waits for a slow destination takes one of the
 places until the destination answers or its timeout is over. Raise the number if deliveries
 wait although the destinations could take more.
 
@@ -622,6 +623,7 @@ actuator.
 | `postfly_delivery_duration_seconds` | none | How long the attempts took, a histogram. |
 | `postfly_queue_due` | none | How many deliveries are due now. |
 | `postfly_queue_oldest_due_seconds` | none | For how long the delivery that waited the longest has been due. |
+| `postfly_delivery_deferrals_total` | `reason` | The looks at the queue at which a limit of a destination held its due deliveries back. |
 | `postfly_mcp_tool_calls_total` | `tool`, `result` | Calls of the tools of [the MCP server](#the-mcp-server), by what came of them. |
 
 - **`source` is the id of the source,** as the API and the log name it. It is never the slug:
@@ -647,6 +649,12 @@ actuator.
   paused. Every instance answers for the whole queue, so take the largest of the instances
   and do not add them up: `max(postfly_queue_oldest_due_seconds)`. With nothing due, both are
   `0`. When the database does not answer, they are `NaN`.
+- **`reason` is `concurrency` or `rate`:** the limit on the requests under way to a destination
+  at once, or the one on the deliveries that it gets in a minute. An instance looks at the
+  queue at most once in [its poll interval](#the-delivery-worker) for what the limits hold
+  back, and counts one for each destination that has deliveries due and is at a limit, and two
+  when it is at both. A count that keeps growing names a destination that gets more than its
+  limits let through.
 - **`tool` is the name of a tool,** and every tool is counted from `0`. The `result` of a call
   of a tool is `ok`, `invalid`, `denied`, `limited` or `error`: the tool did what it was asked;
   it refused what it was given, such as an id that names nothing; the key lacks the scope that
@@ -656,7 +664,8 @@ actuator.
 
 A queue that grows, or a delivery that is due for long, means that the workers do not keep up
 or that a destination takes them no faster: a destination has a limit on the requests under
-way to it at the same time ([Deliveries](deliveries.md#when-a-delivery-is-sent)).
+way to it at the same time, and can have one on the deliveries that it gets in a minute
+([Deliveries](deliveries.md#when-a-delivery-is-sent)).
 
 Spring Boot adds metrics of its own: of the JVM, of the process, of the connections to the
 database (`hikaricp_`), of the log (`logback_events_total`) and of the requests that Postfly

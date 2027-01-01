@@ -2642,6 +2642,14 @@
             "maximum": 1000,
             "minimum": 1
           },
+          "rateLimitPerMinute": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "maximum": 60000,
+            "minimum": 1
+          },
           "paused": {
             "type": "boolean"
           }
@@ -2700,6 +2708,13 @@
             "type": "integer",
             "format": "int32"
           },
+          "rateLimitPerMinute": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "paused": {
             "type": "boolean"
           },
@@ -2719,6 +2734,7 @@
           "maxConcurrency",
           "name",
           "paused",
+          "rateLimitPerMinute",
           "signingSecretHint",
           "signingSecretSet",
           "timeoutMs",
@@ -3156,6 +3172,14 @@
               "null"
             ],
             "maximum": 1000,
+            "minimum": 1
+          },
+          "rateLimitPerMinute": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "maximum": 60000,
             "minimum": 1
           },
           "paused": {

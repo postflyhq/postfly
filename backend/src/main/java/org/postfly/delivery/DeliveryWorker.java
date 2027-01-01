@@ -1,6 +1,8 @@
 package org.postfly.delivery;
 
 import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -12,7 +14,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import org.postfly.common.Faults;
+import org.postfly.destinations.DestinationService;
 import org.postfly.logging.LogContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,8 +30,10 @@ import org.springframework.context.SmartLifecycle;
  * instance as a whole and at each destination, and starts a virtual thread for each of them. Then
  * it waits until an attempt has ended, which makes room, or until the poll interval is over.
  *
- * <p>How many deliveries are in flight to a destination is counted here, in memory. So the limit of
- * a destination holds for each instance of Postfly on its own.
+ * <p>How many deliveries are in flight to a destination is counted here, in memory, and so is how
+ * many it got in the last minute, for its rate limit. So the limits of a destination hold for each
+ * instance of Postfly on its own. A delivery that a limit holds back is not claimed: it waits in
+ * the queue as it was, and uses up no attempt.
  *
  * <p>A stopping worker claims nothing more and waits for the attempts that are under way. What is
  * not done in time is left alone: its claim runs out, and the delivery is put back in the queue.
@@ -46,6 +52,9 @@ public class DeliveryWorker implements SmartLifecycle {
     /** How often the worker looks for deliveries whose claim has run out. */
     static final Duration PUT_BACK_INTERVAL = Duration.ofSeconds(30);
 
+    /** The time that the rate limit of a destination counts back over. */
+    static final Duration RATE_WINDOW = Duration.ofMinutes(1);
+
     private static final Logger log = LoggerFactory.getLogger(DeliveryWorker.class);
 
     private final DeliveryRepository deliveries;
@@ -54,10 +63,22 @@ public class DeliveryWorker implements SmartLifecycle {
     private final WorkerSettings settings;
     private final Duration putBackInterval;
 
+    /** The time in nanoseconds, as {@link System#nanoTime()} gives it, for the rate limits. */
+    private final LongSupplier ticker;
+
     /** How many deliveries are in flight to each destination that has any. */
     private final Map<UUID, Integer> inFlight = new ConcurrentHashMap<>();
 
     private final AtomicInteger inFlightInAll = new AtomicInteger();
+
+    /**
+     * When the deliveries to each destination were claimed in the last minute, by the ticker, the
+     * oldest first. Only the thread that claims reads and changes it.
+     */
+    private final Map<UUID, ArrayDeque<Long>> claimedAt = new HashMap<>();
+
+    /** When the limits that hold deliveries back are to be counted again, by the ticker. */
+    private long heldBackCountDue;
 
     private volatile boolean running;
     private volatile boolean gaveUpWaiting;
@@ -85,11 +106,27 @@ public class DeliveryWorker implements SmartLifecycle {
             Consumer<Delivery> attempt,
             WorkerSettings settings,
             Duration putBackInterval) {
+        this(deliveries, metrics, attempt, settings, putBackInterval, System::nanoTime);
+    }
+
+    /**
+     * @param ticker the time in nanoseconds, as {@link System#nanoTime()} gives it, by which the
+     *     worker counts the deliveries of the last minute for the rate limits
+     */
+    DeliveryWorker(
+            DeliveryRepository deliveries,
+            DeliveryMetrics metrics,
+            Consumer<Delivery> attempt,
+            WorkerSettings settings,
+            Duration putBackInterval,
+            LongSupplier ticker) {
         this.deliveries = deliveries;
         this.metrics = metrics;
         this.attempt = attempt;
         this.settings = settings;
         this.putBackInterval = putBackInterval;
+        this.ticker = ticker;
+        this.heldBackCountDue = ticker.getAsLong();
     }
 
     @Override
@@ -214,10 +251,57 @@ public class DeliveryWorker implements SmartLifecycle {
         if (room <= 0) {
             return;
         }
-        List<Delivery> claimed = deliveries.claimDue(room, LEASE_MARGIN, inFlight);
+        long now = ticker.getAsLong();
+        List<Delivery> claimed =
+                deliveries.claimDue(room, LEASE_MARGIN, inFlight, claimedInTheLastMinute(now));
         metrics.entered(DeliveryState.IN_FLIGHT, claimed.size());
         for (Delivery delivery : claimed) {
+            claimedAt
+                    .computeIfAbsent(delivery.getDestination().getId(), id -> new ArrayDeque<>())
+                    .addLast(now);
             start(delivery);
+        }
+        countWhatIsHeldBack(now);
+    }
+
+    /**
+     * How many deliveries this worker claimed for each destination in the last minute. A claim
+     * counts until it is more than a minute old, so that a destination with a limit of N gets no
+     * more than N in any minute.
+     */
+    private Map<UUID, Integer> claimedInTheLastMinute(long now) {
+        long window = RATE_WINDOW.toNanos();
+        Map<UUID, Integer> counts = new HashMap<>();
+        for (var entries = claimedAt.entrySet().iterator(); entries.hasNext(); ) {
+            var entry = entries.next();
+            ArrayDeque<Long> times = entry.getValue();
+            while (!times.isEmpty() && now - times.peekFirst() > window) {
+                times.removeFirst();
+            }
+            // No limit is larger than this, so older claims change nothing it decides.
+            while (times.size() > DestinationService.RATE_LIMIT_PER_MINUTE_MAX) {
+                times.removeFirst();
+            }
+            if (times.isEmpty()) {
+                entries.remove();
+            } else {
+                counts.put(entry.getKey(), times.size());
+            }
+        }
+        return counts;
+    }
+
+    /**
+     * Counts each limit that holds back deliveries that are due, at each destination, once a poll
+     * interval at most: the database is asked about it, and the queue is looked at more often.
+     */
+    private void countWhatIsHeldBack(long now) {
+        if (now - heldBackCountDue < 0) {
+            return;
+        }
+        heldBackCountDue = now + settings.pollInterval().toNanos();
+        for (String limit : deliveries.heldBack(inFlight, claimedInTheLastMinute(now))) {
+            metrics.heldBack(limit);
         }
     }
 

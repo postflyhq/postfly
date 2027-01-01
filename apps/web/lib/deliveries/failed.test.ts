@@ -21,6 +21,7 @@ const destination: Destination = {
   url: "http://127.0.0.1:9000/hook",
   timeoutMs: 10_000,
   maxConcurrency: 10,
+  rateLimitPerMinute: null,
   paused: false,
   headerNames: [],
   signingSecretSet: false,

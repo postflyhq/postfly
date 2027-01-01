@@ -321,6 +321,7 @@ request to a destination looks like.
 | `signingSecret` | none | With one, Postfly signs every request, see [Checking that a request comes from Postfly](deliveries.md#checking-that-a-request-comes-from-postfly). Up to 1,000 characters. |
 | `timeoutMs` | `10000` | How long an attempt may take, in milliseconds: `100` to `60000`. |
 | `maxConcurrency` | `5` | How many deliveries may be under way to the destination at once: `1` to `1000`. |
+| `rateLimitPerMinute` | none | How many deliveries the destination may get in a minute from each instance of Postfly: `1` to `60000`. See [When a delivery is sent](deliveries.md#when-a-delivery-is-sent). `null` takes the limit away. |
 | `paused` | `false` | The same as `/pause` and `/resume`. |
 
 - **The headers are secrets as a whole.** An answer has their names (`headerNames`) and no

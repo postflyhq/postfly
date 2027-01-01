@@ -69,6 +69,8 @@ class DestinationChangeTests {
             "The value of timeoutMs must be a whole number from 100 to 60000.";
     private static final String CONCURRENCY =
             "The value of maxConcurrency must be a whole number from 1 to 1000.";
+    private static final String RATE_LIMIT =
+            "The value of rateLimitPerMinute must be a whole number from 1 to 60000.";
     private static final String HEADERS_UNREADABLE =
             "The headers of this destination cannot be read, so they cannot be changed one by one."
                     + " They were stored with another encryption key, or they were changed"
@@ -138,6 +140,8 @@ class DestinationChangeTests {
                 Arguments.of("{\"timeoutMs\": 30000.0}", "timeout_ms", 30_000),
                 Arguments.of("{\"maxConcurrency\": 1}", "max_concurrency", 1),
                 Arguments.of("{\"maxConcurrency\": 1000}", "max_concurrency", 1000),
+                Arguments.of("{\"rateLimitPerMinute\": 6}", "rate_limit_per_minute", 6),
+                Arguments.of("{\"rateLimitPerMinute\": 60000}", "rate_limit_per_minute", 60_000),
                 Arguments.of("{\"paused\": false}", "paused", false));
     }
 
@@ -258,6 +262,22 @@ class DestinationChangeTests {
         assertThat(after).containsEntry("signing_secret_enc", null);
         assertThat(without(after, "signing_secret_enc", "updated_at"))
                 .isEqualTo(without(before, "signing_secret_enc", "updated_at"));
+    }
+
+    @Test
+    void rateLimitThatIsSentAsNullIsTakenAway() {
+        String id = idOf(api.created(BILLING));
+        api.changed(id, "{\"rateLimitPerMinute\": 6}");
+        Map<String, Object> before = api.row(id);
+
+        JsonNode changed = api.changed(id, "{\"rateLimitPerMinute\": null}");
+
+        assertThat(changed.get("rateLimitPerMinute").isNull()).isTrue();
+        Map<String, Object> after = api.row(id);
+        assertThat(before).containsEntry("rate_limit_per_minute", 6);
+        assertThat(after).containsEntry("rate_limit_per_minute", null);
+        assertThat(without(after, "rate_limit_per_minute", "updated_at"))
+                .isEqualTo(without(before, "rate_limit_per_minute", "updated_at"));
     }
 
     @Test
@@ -623,6 +643,9 @@ class DestinationChangeTests {
                 Arguments.of("{\"timeoutMs\": \"5000\"}", "timeoutMs", TIMEOUT),
                 Arguments.of("{\"maxConcurrency\": 0}", "maxConcurrency", CONCURRENCY),
                 Arguments.of("{\"maxConcurrency\": 1001}", "maxConcurrency", CONCURRENCY),
+                Arguments.of("{\"rateLimitPerMinute\": 0}", "rateLimitPerMinute", RATE_LIMIT),
+                Arguments.of("{\"rateLimitPerMinute\": 60001}", "rateLimitPerMinute", RATE_LIMIT),
+                Arguments.of("{\"rateLimitPerMinute\": true}", "rateLimitPerMinute", RATE_LIMIT),
                 Arguments.of(
                         "{\"paused\": \"false\"}",
                         "paused",

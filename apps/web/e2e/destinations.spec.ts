@@ -57,6 +57,7 @@ test.beforeAll(async ({ playwright, baseURL }) => {
       signingSecret: SIGNING_SECRET,
       timeoutMs: 2500,
       maxConcurrency: 2,
+      rateLimitPerMinute: 30,
     }),
     paused: await createDestination(request, `${NOWHERE}/paused`, { paused: true }),
   }
@@ -212,6 +213,9 @@ test.describe("the form of a new destination", () => {
     await expect(form.concurrency).toHaveValue("")
     await expect(form.concurrency).toHaveAttribute("placeholder", "5")
     await expect(form.field("Deliveries at once")).toContainText("5 if this is empty.")
+    await expect(form.rateLimit).toHaveValue("")
+    await expect(form.rateLimit).toHaveAttribute("placeholder", "No limit")
+    await expect(form.field("Deliveries a minute")).toContainText("No limit if this is empty.")
     await expect(form.startPaused).not.toBeChecked()
     // Nothing has been sent there yet.
     await expect(form.field("URL")).not.toContainText("from now on")
@@ -245,6 +249,7 @@ test.describe("the form of a new destination", () => {
       signingSecretSet: false,
       timeoutMs: 10_000,
       maxConcurrency: 5,
+      rateLimitPerMinute: null,
       paused: false,
     })
     await expect(form.address).toHaveText(url)
@@ -273,6 +278,7 @@ test.describe("the form of a new destination", () => {
     await form.secret.fill(SIGNING_SECRET)
     await form.timeout.fill("2500")
     await form.concurrency.fill("2")
+    await form.rateLimit.fill("30")
     await form.startPaused.click()
     await form.create.click()
 
@@ -285,6 +291,7 @@ test.describe("the form of a new destination", () => {
         signingSecret: SIGNING_SECRET,
         timeoutMs: 2500,
         maxConcurrency: 2,
+        rateLimitPerMinute: 30,
         paused: true,
       },
     ])
@@ -296,6 +303,7 @@ test.describe("the form of a new destination", () => {
       signingSecretHint: SIGNING_SECRET.slice(-4),
       timeoutMs: 2500,
       maxConcurrency: 2,
+      rateLimitPerMinute: 30,
       paused: true,
     })
     expect([...(made.headerNames ?? [])].sort()).toEqual(["X-Api-Key", "X-Team"])
@@ -1203,6 +1211,7 @@ test.describe("the settings of a destination", () => {
     )
     await expect(form.timeout).toHaveValue("2500")
     await expect(form.concurrency).toHaveValue("2")
+    await expect(form.rateLimit).toHaveValue("30")
     // What Postfly gives a new destination is not said of one that has its own.
     await expect(form.field("Timeout in milliseconds")).not.toContainText("if this is empty")
     const content = await page.content()
@@ -1275,13 +1284,35 @@ test.describe("the settings of a destination", () => {
     await form.url.fill(`${NOWHERE}/elsewhere`)
     await form.timeout.fill("3000")
     await form.concurrency.fill("7")
+    await form.rateLimit.fill("120")
     await form.save.click()
 
     await expect(form.toast).toContainText("The changes are saved.")
-    expect(sent()).toEqual([{ url: `${NOWHERE}/elsewhere`, timeoutMs: 3000, maxConcurrency: 7 }])
+    expect(sent()).toEqual([
+      { url: `${NOWHERE}/elsewhere`, timeoutMs: 3000, maxConcurrency: 7, rateLimitPerMinute: 120 },
+    ])
     await expect(form.address).toHaveText(`${NOWHERE}/elsewhere`)
     await expect(form.timeout).toHaveValue("3000")
     await expect(form.concurrency).toHaveValue("7")
+    await expect(form.rateLimit).toHaveValue("120")
+  })
+
+  test("take the limit a minute away when it is emptied", async ({ page }) => {
+    const destination = await createDestination(page.request, `${NOWHERE}/limited`, {
+      rateLimitPerMinute: 60,
+    })
+    await page.goto(pathOf(destination.id))
+    const form = destinationPages(page)
+    const sent = bodiesTo(page, `/api/destinations/${destination.id}`, "PATCH")
+    await expect(form.rateLimit).toHaveValue("60")
+
+    await form.rateLimit.fill("")
+    await form.save.click()
+
+    await expect(form.toast).toContainText("The changes are saved.")
+    expect(sent()).toEqual([{ rateLimitPerMinute: null }])
+    expect((await destinationOf(page.request, destination.id)).rateLimitPerMinute).toBeNull()
+    await expect(form.rateLimit).toHaveValue("")
   })
 
   test("change headers one by one, and leave the others", async ({ page }) => {

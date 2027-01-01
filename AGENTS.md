@@ -156,6 +156,12 @@ Whole stack, built from the checkout:
   `McpConfirmation`. A delivery changes only through the statements in `DeliveryRepository`, a
   session only through those in `SessionRepository`, an API key only through those in
   `ApiKeyRepository`.
+- The limits of a destination hold in the claim (`DeliveryRepository.claimDue`), which takes no
+  more of its deliveries than they leave room for: the deliveries under way at the instance
+  (`max_concurrency`), and the ones that the instance claimed for it in the last 60 seconds
+  (`rate_limit_per_minute`). The worker counts both in memory (`DeliveryWorker`), so each
+  instance counts for itself. A delivery that a limit holds back is not touched: it stays due,
+  with its attempts as they were. Nothing claims a delivery and puts it back.
 - A value inside an entity, such as JSON or an encrypted value, is replaced and never edited in
   place. Its converter says so with `@Immutable`, which spares Hibernate a copy of the value for
   every row it reads. `PersistenceMappingTests` checks this rule and the one before it.
@@ -263,6 +269,9 @@ Whole stack, built from the checkout:
 - A delivery is counted in the state that it enters (`DeliveryMetrics.entered`), by what puts
   it there, when the transaction that stores it commits. What stores deliveries or changes
   their state, as a new statement of `DeliveryRepository` can, counts them.
+- What the limits of the destinations hold back (`postfly_delivery_deferrals_total`, by
+  `reason`) is counted by the worker, once in a poll interval at most, for each destination that
+  has deliveries due and is at a limit (`DeliveryRepository.heldBack`).
 - The queue (`postfly_queue_due`, `postfly_queue_oldest_due_seconds`) is asked of the database
   at every scrape and never kept, as the stats are, so every instance answers for the whole
   queue.
@@ -1123,7 +1132,7 @@ Whole stack, built from the checkout:
 - Multi-tenancy, teams, roles beyond admin, SSO
 - Sending webhooks to third parties (an outbound webhook platform)
 - Payload transformations (JavaScript, JSONata)
-- Rate limiting per destination beyond the concurrency cap, circuit breakers
+- Rate limits across instances (each instance counts for itself), circuit breakers
 - Alerting (email, Slack)
 - A local CLI tunnel (`postfly listen`)
 - Object storage for large payloads, full-text body search

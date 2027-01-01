@@ -88,6 +88,8 @@ class DestinationEndpointTests {
             "The value of timeoutMs must be a whole number from 100 to 60000.";
     private static final String CONCURRENCY =
             "The value of maxConcurrency must be a whole number from 1 to 1000.";
+    private static final String RATE_LIMIT =
+            "The value of rateLimitPerMinute must be a whole number from 1 to 60000.";
     private static final String PAUSED = "The value of paused must be true or false.";
     private static final String SECRET_EMPTY =
             "The signing secret cannot be empty. For a destination whose requests are not signed,"
@@ -159,6 +161,7 @@ class DestinationEndpointTests {
                         "signingSecretHint",
                         "timeoutMs",
                         "maxConcurrency",
+                        "rateLimitPerMinute",
                         "paused",
                         "createdAt",
                         "updatedAt");
@@ -170,6 +173,7 @@ class DestinationEndpointTests {
         assertThat(created.get("signingSecretHint").isNull()).isTrue();
         assertThat(created.get("timeoutMs").intValue()).isEqualTo(10_000);
         assertThat(created.get("maxConcurrency").intValue()).isEqualTo(5);
+        assertThat(created.get("rateLimitPerMinute").isNull()).as("no limit").isTrue();
         assertThat(created.get("paused").booleanValue()).isFalse();
         Instant createdAt = Instant.parse(created.get("createdAt").asString());
         assertThat(createdAt).isBetween(before.minusSeconds(5), Instant.now().plusSeconds(5));
@@ -350,7 +354,14 @@ class DestinationEndpointTests {
     }
 
     @ParameterizedTest
-    @CsvSource({"timeoutMs, 100", "timeoutMs, 60000", "maxConcurrency, 1", "maxConcurrency, 1000"})
+    @CsvSource({
+        "timeoutMs, 100",
+        "timeoutMs, 60000",
+        "maxConcurrency, 1",
+        "maxConcurrency, 1000",
+        "rateLimitPerMinute, 1",
+        "rateLimitPerMinute, 60000"
+    })
     void smallestAndLargestNumbersAreTaken(String field, int number) {
         JsonNode created =
                 api.created(
@@ -449,6 +460,23 @@ class DestinationEndpointTests {
                         "{" + rest + ", \"maxConcurrency\": 1.5}", "maxConcurrency", CONCURRENCY),
                 Arguments.of(
                         "{" + rest + ", \"maxConcurrency\": \"5\"}", "maxConcurrency", CONCURRENCY),
+                // How many a minute
+                Arguments.of(
+                        "{" + rest + ", \"rateLimitPerMinute\": 0}",
+                        "rateLimitPerMinute",
+                        RATE_LIMIT),
+                Arguments.of(
+                        "{" + rest + ", \"rateLimitPerMinute\": 60001}",
+                        "rateLimitPerMinute",
+                        RATE_LIMIT),
+                Arguments.of(
+                        "{" + rest + ", \"rateLimitPerMinute\": 6.5}",
+                        "rateLimitPerMinute",
+                        RATE_LIMIT),
+                Arguments.of(
+                        "{" + rest + ", \"rateLimitPerMinute\": \"6\"}",
+                        "rateLimitPerMinute",
+                        RATE_LIMIT),
                 // Paused or not
                 Arguments.of("{" + rest + ", \"paused\": \"true\"}", "paused", PAUSED),
                 Arguments.of("{" + rest + ", \"paused\": 1}", "paused", PAUSED),

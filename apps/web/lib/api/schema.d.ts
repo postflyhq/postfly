@@ -652,6 +652,7 @@ export interface components {
       signingSecret?: string | null
       timeoutMs?: number
       maxConcurrency?: number
+      rateLimitPerMinute?: number | null
       paused?: boolean
     }
     DestinationList: {
@@ -669,6 +670,8 @@ export interface components {
       timeoutMs: number
       /** Format: int32 */
       maxConcurrency: number
+      /** Format: int32 */
+      rateLimitPerMinute: number | null
       paused: boolean
       /** Format: date-time */
       createdAt: string
@@ -778,6 +781,7 @@ export interface components {
       signingSecret?: string | null
       timeoutMs?: number | null
       maxConcurrency?: number | null
+      rateLimitPerMinute?: number | null
       paused?: boolean | null
     }
     NewKey: {

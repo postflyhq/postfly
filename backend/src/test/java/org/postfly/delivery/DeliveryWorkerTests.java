@@ -22,6 +22,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -310,6 +311,90 @@ class DeliveryWorkerTests {
         }
         await(() -> count("state = 'SUCCEEDED'") == 2, "both are delivered");
         assertThat(count("attempt_count = 1")).as("each with its first attempt").isEqualTo(2);
+    }
+
+    // The rate limit
+
+    /**
+     * A destination with a limit of 6 a minute gets no more than 6 in any minute, by the clock of
+     * the worker, which the test moves. What waits for the limit is not claimed meanwhile, so it
+     * uses up no attempt.
+     */
+    @Test
+    void destinationWithARateLimitGetsNoMoreInAnyMinute() {
+        deliveriesTo(destination(20, 6), 14);
+        AtomicLong clock = new AtomicLong();
+        List<Long> sentAt = new CopyOnWriteArrayList<>();
+        startedWithClock(
+                clock,
+                claimed -> {
+                    sentAt.add(clock.get());
+                    succeed(claimed);
+                });
+
+        await(() -> count("state = 'SUCCEEDED'") == 6, "six are delivered");
+        clock.set(seconds(30));
+        pause(150);
+        clock.set(seconds(60));
+        pause(150);
+        assertThat(count("state = 'SUCCEEDED'"))
+                .as("a minute after the first six, they still count")
+                .isEqualTo(6);
+        assertThat(count("state = 'PENDING' AND attempt_count = 0")).isEqualTo(8);
+
+        clock.set(seconds(60) + 1);
+        await(() -> count("state = 'SUCCEEDED'") == 12, "six more are delivered");
+        pause(150);
+        assertThat(count("state = 'SUCCEEDED'")).isEqualTo(12);
+        clock.set(seconds(120) + 2);
+        await(() -> count("state = 'SUCCEEDED'") == 14, "the last two are delivered");
+
+        List<Long> sorted = sentAt.stream().sorted().toList();
+        for (int i = 0; i + 6 < sorted.size(); i++) {
+            assertThat(sorted.get(i + 6) - sorted.get(i))
+                    .as("the 7th delivery after one is more than a minute after it")
+                    .isGreaterThan(seconds(60));
+        }
+        assertThat(count("attempt_count = 1")).as("each with its first attempt").isEqualTo(14);
+    }
+
+    @Test
+    void rateLimitOfOneDestinationDoesNotKeepAnotherWaiting() {
+        deliveriesTo(destination(20, 1), 3);
+        List<UUID> toOther = deliveriesTo(destination(20), 4);
+        AtomicLong clock = new AtomicLong();
+
+        startedWithClock(clock, this::succeed);
+
+        await(
+                () -> toOther.stream().allMatch(id -> state(id).equals("SUCCEEDED")),
+                "the deliveries to the other destination are delivered");
+        assertThat(count("state = 'SUCCEEDED'")).as("and one to the limited one").isEqualTo(5);
+    }
+
+    @Test
+    void limitsThatHoldBackDeliveriesAreCounted() {
+        double rate = deferrals("rate");
+        double concurrency = deferrals("concurrency");
+        Destination narrow = destination(1);
+        deliveriesTo(destination(20, 1), 3);
+        deliveriesTo(narrow, 3);
+
+        // By the real clock, which has to move for the counting: the limit of one a minute holds
+        // two back for longer than the test takes.
+        started(
+                20,
+                OFTEN,
+                claimed -> {
+                    if (claimed.getDestination().getId().equals(narrow.getId())) {
+                        waitUntilTheTestIsOver();
+                    }
+                    succeed(claimed);
+                });
+
+        await(
+                () -> deferrals("rate") - rate >= 2 && deferrals("concurrency") - concurrency >= 2,
+                "each limit is counted, at more than one look at the queue");
     }
 
     @Test
@@ -1006,6 +1091,30 @@ class DeliveryWorkerTests {
         return destinations.saveAndFlush(destination);
     }
 
+    /** A destination that may have this many in flight, and get this many a minute. */
+    private Destination destination(int maxConcurrency, int perMinute) {
+        Destination destination = new Destination("Billing", "https://billing.test/hooks");
+        destination.setMaxConcurrency(maxConcurrency);
+        destination.setRateLimitPerMinute(perMinute);
+        return destinations.saveAndFlush(destination);
+    }
+
+    /** A worker whose clock for the rate limits is the one that the test moves, in nanoseconds. */
+    private DeliveryWorker startedWithClock(AtomicLong clock, Consumer<Delivery> attempt) {
+        return started(
+                new DeliveryWorker(
+                        deliveries,
+                        metrics,
+                        attempt,
+                        new WorkerSettings(20, OFTEN, SOON),
+                        DeliveryWorker.PUT_BACK_INTERVAL,
+                        clock::get));
+    }
+
+    private static long seconds(long seconds) {
+        return Duration.ofSeconds(seconds).toNanos();
+    }
+
     /** Pending deliveries to the destination, due now, each of an event of its own. */
     private List<UUID> deliveriesTo(Destination destination, int count) {
         Source source = data.source("s-" + UUID.randomUUID());
@@ -1068,6 +1177,11 @@ class DeliveryWorkerTests {
                 .param(deliveryId)
                 .query(Long.class)
                 .single();
+    }
+
+    /** How often the limit held deliveries back at this instance, as the metrics count it. */
+    private double deferrals(String limit) {
+        return meters.get("postfly.delivery.deferrals").tag("reason", limit).counter().count();
     }
 
     /** How many deliveries entered the state at this instance, as the metrics count them. */
@@ -1145,7 +1259,7 @@ class DeliveryWorkerTests {
     private DeliveryRepository intercepted(ClaimListener handler) {
         return intercepted(
                 "claimDue",
-                3,
+                4,
                 (call, arguments) -> {
                     @SuppressWarnings("unchecked")
                     Map<UUID, Integer> inFlight = (Map<UUID, Integer>) arguments[2];

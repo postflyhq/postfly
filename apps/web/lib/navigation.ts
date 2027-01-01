@@ -77,6 +77,9 @@ export const SIGNING_GUIDE = `${DOCS_URL}/deliveries#checking-that-a-request-com
 /** Where the guides say which headers a destination can have, and how they are sent. */
 export const HEADERS_GUIDE = `${DOCS_URL}/deliveries#2-the-headers-of-the-destination`
 
+/** Where the guides say when a delivery is sent, and what the limits of a destination hold. */
+export const SENDING_GUIDE = `${DOCS_URL}/deliveries#when-a-delivery-is-sent`
+
 /** Where the guides say what a test request to a destination is. */
 export const TEST_REQUEST_GUIDE = `${DOCS_URL}/deliveries#a-test-request`
 
@@ -103,6 +106,7 @@ export const GUIDES = [
   PUBLIC_URL_GUIDE,
   SIGNING_GUIDE,
   HEADERS_GUIDE,
+  SENDING_GUIDE,
   TEST_REQUEST_GUIDE,
   FILTERS_GUIDE,
   RETRY_POLICY_GUIDE,
