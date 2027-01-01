@@ -72,11 +72,12 @@ Whole stack, built from the checkout:
 - **Tests are first-class.** Every behavior that a change promises has a test. Use
   Testcontainers for anything that touches the database. Don't mock the database in
   integration tests.
-- **Tests stay on this machine.** A test that sends a request sends it to `StubDestination`.
-  A URL in a test has `127.0.0.1` or a name that ends in `.test` as its host, never a real
-  domain, so that a check that fails cannot send anything out. The delivery worker is off in
-  the application that the tests share (`@IntegrationTest`). A test of the worker starts one
-  of its own and stops it again.
+- **Tests stay on this machine.** A test that sends a request sends it to `StubDestination`,
+  or to a program that it started itself (`ReceiverExamplesTests`). A URL in a test has
+  `127.0.0.1` or a name that ends in `.test` as its host, never a real domain, so that a check
+  that fails cannot send anything out. The delivery worker is off in the application that the
+  tests share (`@IntegrationTest`). A test of the worker starts one of its own and stops it
+  again.
 - **The ingest path stays minimal.** No outbound calls, no parsing beyond what verification and
   deduplication need, one transaction.
 - **Never lose the raw body.** Store and forward the exact bytes. Never re-serialize JSON before
@@ -551,6 +552,17 @@ Whole stack, built from the checkout:
   at `POSTFLY_MCP_MAX_BODY_BYTES`, before a character and never inside one, and is in Base64
   where it is no UTF-8 (`ShownBody`). The calls are counted in `postfly_mcp_tool_calls_total`,
   by tool and result (`ToolCallMetrics`).
+
+### Skills
+
+- `skills/` has the skills for coding agents, in the format of Agent Skills: a folder for each,
+  with its `SKILL.md`.
+- `skills/postfly/examples` has a receiver of deliveries in TypeScript, Python, Java and Go, each
+  one file with nothing but its standard library. `ReceiverExamplesTests` runs each as a program
+  and sends it requests that Postfly's own code builds and signs (`OutboundHeaders`,
+  `DeliverySignature`): it must take them, refuse every changed one, and do the work of a
+  delivery once. The Backend job of CI sets up the languages, and there a missing one fails the
+  test.
 
 ### OpenAPI
 

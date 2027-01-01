@@ -65,6 +65,19 @@ jobs:
           java-version: 25
           cache: maven
           cache-dependency-path: backend/pom.xml
+      # The tests run the receivers of the skill in skills/postfly/examples, each in its language
+      # (ReceiverExamplesTests). On CI, a language that is missing fails them.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+          # The receiver has no go.sum to cache by.
+          cache: false
       # Compiles, runs the tests against a PostgreSQL container, and checks the formatting.
       - name: Build and test
         run: ./mvnw --batch-mode --no-transfer-progress verify
