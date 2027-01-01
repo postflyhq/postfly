@@ -505,7 +505,7 @@ A page has up to `limit` events: 50 by itself, 200 at most.
 {
   "enabled": true,
   "provider": "openai",
-  "model": "gpt-5-mini",
+  "model": "gpt-6-luna",
   "baseUrlHost": "api.openai.com",
   "requestsToday": 12,
   "dailyLimit": 500,
@@ -537,7 +537,7 @@ answers what came back:
 
 ```json
 {
-  "model": "gpt-5-mini-2025-08-07",
+  "model": "gpt-6-luna",
   "durationMs": 812,
   "requests": 1,
   "inputTokens": 61,

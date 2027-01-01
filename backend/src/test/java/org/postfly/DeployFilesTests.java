@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.net.InetAddress;
+import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,6 +46,7 @@ class DeployFilesTests {
     private static final Path QUICKSTART = ROOT.resolve("docs/quickstart.md");
     private static final Path SECURITY = ROOT.resolve("docs/security.md");
     private static final Path BACKUP = ROOT.resolve("docs/backup-and-upgrade.md");
+    private static final Path AI = ROOT.resolve("docs/ai.md");
     private static final Path README = ROOT.resolve("README.md");
     private static final Path CONTRIBUTING = ROOT.resolve("CONTRIBUTING.md");
     private static final Pattern SHELL_WORD = Pattern.compile("'([^']*)'|(\\S+)");
@@ -551,6 +553,49 @@ class DeployFilesTests {
         assertThat(blockAfter(SECURITY, "### The webhooks for everyone", "text"))
                 .startsWith(site + " {\n")
                 .contains("\t\tnot path /in/*\n");
+    }
+
+    /**
+     * The guide to the AI features runs Ollama in the project of the Compose file, reached by the
+     * name of its service alone, and Postfly asks it for the model that the guide downloads.
+     */
+    @Test
+    void aiGuideRunsOllamaNextToThePostflyOfTheComposeFile() throws IOException {
+        Map<String, Object> merged =
+                yaml(blockAfter(AI, "named `compose.override.yml` next to `compose.yml`", "yaml"));
+        Map<String, Object> services = map(merged.get("services"));
+        Map<String, Object> ollama = map(services.get("ollama"));
+        Map<String, String> settings = new LinkedHashMap<>();
+        for (String line : blockAfter(AI, "Then point Postfly at it in `.env`", "").split("\n")) {
+            settings.put(
+                    line.substring(0, line.indexOf('=')), line.substring(line.indexOf('=') + 1));
+        }
+        URI baseUrl = URI.create(settings.get("POSTFLY_AI_BASE_URL"));
+
+        assertThat(COMPOSE.getFileName()).hasToString("compose.yml");
+        assertThat(services).containsOnlyKeys("ollama");
+        assertThat(map(compose.get("services"))).doesNotContainKey("ollama");
+        assertThat(ollama)
+                .containsEntry("image", "ollama/ollama")
+                .containsEntry("restart", postfly.get("restart"))
+                .as("reached inside the project alone")
+                .doesNotContainKey("ports");
+        assertThat(list(ollama.get("volumes"))).containsExactly("ollama:/root/.ollama");
+        assertThat(map(merged.get("volumes")))
+                .containsOnlyKeys("ollama")
+                .doesNotContainKeys(map(compose.get("volumes")).keySet().toArray(String[]::new));
+        assertThat(baseUrl.getHost()).isEqualTo("ollama");
+        assertThat(baseUrl.getPort()).as("the port of Ollama").isEqualTo(11434);
+        assertThat(settings)
+                .containsEntry("POSTFLY_AI_ENABLED", "true")
+                .containsEntry("POSTFLY_AI_PROVIDER", "openai");
+        assertThat(blockAfter(AI, "Start both, and download the model", "sh"))
+                .isEqualTo(
+                        "docker compose up -d\ndocker compose exec ollama ollama pull %s\n"
+                                .formatted(settings.get("POSTFLY_AI_MODEL")));
+        assertThat(list(postfly.get("env_file")))
+                .as("the settings in .env reach Postfly")
+                .containsExactly(Map.of("path", ".env", "required", false));
     }
 
     /** The commands of the guide to backups go by the names that the Compose file gives. */

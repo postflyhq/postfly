@@ -625,7 +625,7 @@ provider and a model:
 ```
 POSTFLY_AI_ENABLED=true
 POSTFLY_AI_PROVIDER=openai
-POSTFLY_AI_MODEL=gpt-5-mini
+POSTFLY_AI_MODEL=gpt-6-luna
 POSTFLY_AI_API_KEY='sk-...'
 ```
 
@@ -670,6 +670,9 @@ that request counts for the daily limit too. Every question to the model is note
 [the audit log](api.md#the-audit-log), with the feature, the model, how long it took and how many
 tokens it had, and never with what was sent or answered. The metrics count them too
 ([Metrics](#metrics)).
+
+[AI features](ai.md) has an example for each provider, runs Ollama next to Postfly, and shows
+what goes to the model of a webhook.
 
 ## Metrics
 

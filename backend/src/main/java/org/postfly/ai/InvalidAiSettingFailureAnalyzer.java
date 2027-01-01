@@ -17,7 +17,7 @@ class InvalidAiSettingFailureAnalyzer extends AbstractFailureAnalyzer<InvalidAiS
 
                     %s=true
                     %s=openai
-                    %s=gpt-5-mini
+                    %s=gpt-6-luna
                     %s=sk-...
 
                 For a local model, set %s to its server, such as http://ollama:11434/v1. \
