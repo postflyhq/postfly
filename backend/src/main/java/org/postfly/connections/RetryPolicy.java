@@ -56,10 +56,10 @@ public record RetryPolicy(
                     0.2,
                     false);
 
-    static final String MAX_ATTEMPTS = "maxAttempts";
-    static final String SCHEDULE = "schedule";
-    static final String JITTER = "jitter";
-    static final String RETRY_ON_4XX = "retryOn4xx";
+    public static final String MAX_ATTEMPTS = "maxAttempts";
+    public static final String SCHEDULE = "schedule";
+    public static final String JITTER = "jitter";
+    public static final String RETRY_ON_4XX = "retryOn4xx";
 
     static final Set<String> FIELDS = Set.of(MAX_ATTEMPTS, SCHEDULE, JITTER, RETRY_ON_4XX);
 

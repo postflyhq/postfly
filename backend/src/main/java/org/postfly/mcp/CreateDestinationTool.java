@@ -1,0 +1,81 @@
+package org.postfly.mcp;
+
+import static org.postfly.mcp.ToolSchemas.fields;
+import static org.postfly.mcp.ToolSchemas.object;
+import static org.postfly.mcp.ToolSchemas.text;
+import static org.postfly.mcp.ToolSchemas.truth;
+import static org.postfly.mcp.ToolSchemas.wholeNumber;
+
+import org.postfly.auth.ApiKeyScope;
+import org.postfly.common.JsonFields;
+import org.postfly.common.Names;
+import org.postfly.destinations.DestinationService;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * {@code create_destination}: creates a destination, as {@code POST /api/destinations} does,
+ * without its headers and its signing secret. Those are secrets, and are set in the web UI.
+ */
+@Component
+class CreateDestinationTool implements McpTool {
+
+    static final String NAME = "create_destination";
+
+    private static final Spec SPEC =
+            new Spec(
+                    NAME,
+                    "Create a destination",
+                    """
+                    Creates a destination: a URL that Postfly sends webhooks to, with retries. \
+                    Its headers, such as one with a token, and the secret that Postfly signs \
+                    what it sends with are set in the web UI of Postfly: no tool takes or gives \
+                    a secret. Connect a source to it with create_connection.\
+                    """,
+                    ApiKeyScope.WRITE,
+                    new Hints(false, false, false),
+                    object(
+                            fields(
+                                    "name",
+                                    text("What the destination is called.", Names.MAX),
+                                    "url",
+                                    text(
+                                            "The http or https URL that the webhooks are sent to.",
+                                            DestinationService.URL_MAX),
+                                    "timeoutMs",
+                                    wholeNumber(
+                                            "How long an attempt may take, in milliseconds.",
+                                            DestinationService.TIMEOUT_MS_MIN,
+                                            DestinationService.TIMEOUT_MS_MAX),
+                                    "maxConcurrency",
+                                    wholeNumber(
+                                            "How many deliveries may be under way to it at once.",
+                                            1,
+                                            DestinationService.MAX_CONCURRENCY_MAX),
+                                    "paused",
+                                    truth("Whether it starts paused. false if left out.")),
+                            "name",
+                            "url"));
+
+    private final DestinationService destinations;
+
+    CreateDestinationTool(DestinationService destinations) {
+        this.destinations = destinations;
+    }
+
+    @Override
+    public Spec spec() {
+        return SPEC;
+    }
+
+    @Override
+    public Answer call(JsonNode given) {
+        DestinationRows.DestinationResult destination =
+                DestinationRows.resultOf(
+                        destinations.create(
+                                JsonFields.of(
+                                        given, ToolSchemas.propertiesOf(SPEC.inputSchema()))));
+        return new Answer(
+                "The destination %s was created.".formatted(destination.name()), destination);
+    }
+}

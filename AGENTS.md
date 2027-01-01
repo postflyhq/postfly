@@ -518,6 +518,12 @@ Whole stack, built from the checkout:
   and the SDK holds the arguments to it before the tool runs: a call that does not fit is
   neither noted nor counted, as a request that the API cannot use, and the log of the SDK that
   would repeat it is off (`ToolInputValidator` in `application.yml`).
+- A tool that changes something has the scope `write`, says what it does with the hints of the
+  protocol (`Hints`: destructive, idempotent, open world), and answers the thing as it is now.
+  An argument that names a thing by its id is called by the thing (`eventId`,
+  `destinationId`), as the bodies of the API name it. A tool that creates a thing takes the
+  fields of the API but its secrets, under their names (`WriteToolsTests`): no tool takes or
+  answers a secret, and the web UI sets them.
 - The limit of calls (`ToolCallLimit`, 120 a minute for a key) is kept in memory, at each
   instance: it keeps an agent in a loop from keeping the database busy, and guards nothing. A
   call that it refuses is not noted.

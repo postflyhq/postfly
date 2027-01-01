@@ -114,7 +114,7 @@ class OverviewTool implements McpTool {
                         .collect(Collectors.toMap(Destination::getId, Destination::getName));
         Overview overview =
                 new Overview(
-                        allSources.stream().map(this::rowOf).toList(),
+                        allSources.stream().map(source -> rowOf(publicUrl, source)).toList(),
                         allDestinations.stream()
                                 .map(destination ->
                                         new DestinationRow(
@@ -147,7 +147,7 @@ class OverviewTool implements McpTool {
         return new Answer(summaryOf(overview), overview);
     }
 
-    private SourceRow rowOf(Source source) {
+    static SourceRow rowOf(PublicUrl publicUrl, Source source) {
         return new SourceRow(
                 source.getId(),
                 source.getName(),

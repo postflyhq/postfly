@@ -3,6 +3,8 @@ package org.postfly.mcp;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The parts of the JSON Schemas of the arguments of the tools. An object takes no field that its
@@ -32,6 +34,15 @@ final class ToolSchemas {
         }
         schema.put("additionalProperties", false);
         return schema;
+    }
+
+    /** The names of the fields that an object takes. */
+    static Set<String> propertiesOf(Map<String, Object> schema) {
+        return schema.get("properties") instanceof Map<?, ?> properties
+                ? properties.keySet().stream()
+                        .map(String::valueOf)
+                        .collect(Collectors.toUnmodifiableSet())
+                : Set.of();
     }
 
     /** The fields of an object, in their order. */
@@ -66,6 +77,31 @@ final class ToolSchemas {
                 "maximum", max,
                 "default", fallback,
                 "description", description);
+    }
+
+    /** A whole number that has no default: the service decides what a call without it gets. */
+    static Map<String, Object> wholeNumber(String description, int min, int max) {
+        return Map.of(
+                "type", "integer", "minimum", min, "maximum", max, "description", description);
+    }
+
+    static Map<String, Object> number(String description, double min, double max) {
+        return Map.of("type", "number", "minimum", min, "maximum", max, "description", description);
+    }
+
+    /**
+     * A list.
+     *
+     * @param items the schema of each entry
+     */
+    static Map<String, Object> list(String description, int maxItems, Map<String, Object> items) {
+        return Map.of(
+                "type", "array", "maxItems", maxItems, "items", items, "description", description);
+    }
+
+    /** A JSON object whose fields the service checks, as it checks those of the API. */
+    static Map<String, Object> anyObject(String description) {
+        return Map.of("type", "object", "description", description);
     }
 
     static Map<String, Object> oneOf(String description, List<String> values) {

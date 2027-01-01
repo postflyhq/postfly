@@ -5,9 +5,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.postfly.common.InvalidInputException;
 import org.postfly.common.JsonFields;
@@ -34,13 +32,7 @@ final class Arguments {
      * @throws InvalidInputException if the call has an argument that the tool does not take
      */
     static Arguments of(JsonNode arguments, Map<String, Object> schema) {
-        Set<String> taken =
-                schema.get("properties") instanceof Map<?, ?> properties
-                        ? properties.keySet().stream()
-                                .map(String::valueOf)
-                                .collect(Collectors.toUnmodifiableSet())
-                        : Set.of();
-        return new Arguments(JsonFields.of(arguments, taken));
+        return new Arguments(JsonFields.of(arguments, ToolSchemas.propertiesOf(schema)));
     }
 
     /**
