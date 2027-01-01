@@ -115,6 +115,7 @@ not change payloads, send alerts or bring webhooks to a laptop through a tunnel.
 | [Backup and upgrade](docs/backup-and-upgrade.md) | What to back up, and how to move to a new version. |
 | [The API](docs/api.md) | Everything that a program can ask and tell Postfly. |
 | [AI agents (MCP)](docs/agents/mcp.md) | Connect an AI agent, and what its tools do. |
+| [Agent skills](docs/agents/skills.md) | The skills that teach a coding agent Postfly, and how to install them. |
 | [Adding a verifier](docs/adding-a-verifier.md) | Signature verification for another provider. |
 
 ## Contributing

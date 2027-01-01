@@ -72,11 +72,12 @@ Whole stack, built from the checkout:
 - **Tests are first-class.** Every behavior that a change promises has a test. Use
   Testcontainers for anything that touches the database. Don't mock the database in
   integration tests.
-- **Tests stay on this machine.** A test that sends a request sends it to `StubDestination`.
-  A URL in a test has `127.0.0.1` or a name that ends in `.test` as its host, never a real
-  domain, so that a check that fails cannot send anything out. The delivery worker is off in
-  the application that the tests share (`@IntegrationTest`). A test of the worker starts one
-  of its own and stops it again.
+- **Tests stay on this machine.** A test that sends a request sends it to `StubDestination`,
+  or to a program that it started itself (`ReceiverExamplesTests`). A URL in a test has
+  `127.0.0.1` or a name that ends in `.test` as its host, never a real domain, so that a check
+  that fails cannot send anything out. The delivery worker is off in the application that the
+  tests share (`@IntegrationTest`). A test of the worker starts one of its own and stops it
+  again.
 - **The ingest path stays minimal.** No outbound calls, no parsing beyond what verification and
   deduplication need, one transaction.
 - **Never lose the raw body.** Store and forward the exact bytes. Never re-serialize JSON before
@@ -121,7 +122,9 @@ Whole stack, built from the checkout:
 - When unsure about a provider's signature format, a library version or an API, check the
   current official documentation instead of guessing. Use the latest stable versions.
 - A new provider verifier follows `docs/adding-a-verifier.md`. Keep that guide accurate when
-  the verifier interface or its test helpers change.
+  the verifier interface or its test helpers change. An agent that adds one follows the skill
+  `skills/add-postfly-provider`, which goes by that guide: keep the two in step. The contributor
+  reads and checks everything that the agent writes before it is sent.
 
 ### Persistence
 
@@ -552,6 +555,26 @@ Whole stack, built from the checkout:
   where it is no UTF-8 (`ShownBody`). The calls are counted in `postfly_mcp_tool_calls_total`,
   by tool and result (`ToolCallMetrics`).
 
+### Skills
+
+- `skills/` has the skills for coding agents, in the format of Agent Skills: a folder for each,
+  with its `SKILL.md`, which starts with the name of the folder and a description that says when
+  to use it (`SkillsTests`). A skill is installed alone, away from the repository: it links its
+  own files by their paths, and a guide by its page on postfly.org, which `SkillsTests` follows
+  to the file and the heading of the guide.
+- `skills/add-postfly-provider` is for contributors: it adds a verifier for a provider, from
+  the name of the provider and the URL of its documentation, by `docs/adding-a-verifier.md`,
+  and writes the description of the pull request from its template (`assets/pull-request.md`).
+- `skills/postfly` is for those who use Postfly: connecting to it, setting up a provider,
+  writing a receiver, and finding out why webhooks fail. Its table of tools is held to the MCP
+  server (`McpSkillTests`) and its headers to what Postfly sends (`ReceiverExamplesTests`).
+- `skills/postfly/examples` has a receiver of deliveries in TypeScript, Python, Java and Go, each
+  one file with nothing but its standard library. `ReceiverExamplesTests` runs each as a program
+  and sends it requests that Postfly's own code builds and signs (`OutboundHeaders`,
+  `DeliverySignature`): it must take them, refuse every changed one, and do the work of a
+  delivery once. The Backend job of CI sets up the languages, and there a missing one fails the
+  test. Elsewhere a language that is missing, or older than its receiver needs, is left out.
+
 ### OpenAPI
 
 - The API describes itself at `/api/openapi.json` (springdoc, and as YAML at
@@ -977,12 +1000,16 @@ Whole stack, built from the checkout:
 - fumadocs-openapi writes the methods in Tailwind's 600 steps and the star of a required field
   in red-400, too light for text on the light docs. There they are the 700 steps, and in the
   sidebar, with the tint of the open page, the 800 steps (`app/global.css`).
+- A guide is Markdown for agents too (`markdownOf`, on `guideText`): its own Markdown without
+  the front matter, the address of its page below its title, and a link to another guide goes
+  to its page. The build writes it for every guide at `/llms.mdx/docs/<guide>.md`
+  (`app/llms.mdx`), where Fumadocs has it in a static export: the addresses below `/docs/` are
+  those of the pages. The page of a guide copies it (`MarkdownCopyButton`) and links it (`View
+  as Markdown`). Fumadocs writes no Markdown of an operation.
 - `/llms.txt` lists the pages for agents, as llmstxt.org lays it out: a section for each group
-  of the sidebar, and a link to each page with its description, or for an operation its method
-  and path (`listsOf`, on `llms()` of Fumadocs). `/llms-full.txt` has every guide, its own
-  Markdown without the front matter, and a link to another guide goes to its page
-  (`guideText`). Fumadocs writes no Markdown of an operation, and no page has a `.md` file of
-  its own: the addresses below `/docs/` are those of the pages (`llms.test.ts`).
+  of the sidebar, and a link to the Markdown of each guide with its description, or to the page
+  of an operation with its method and path (`listsOf`, on `llms()` of Fumadocs).
+  `/llms-full.txt` has the Markdown of every guide (`llms.test.ts`).
 - `/compose.yml` is `deploy/compose.yml` byte for byte, which a route handler returns
   (`app/compose.yml/route.ts`). There is one Compose file, and nothing copies it. CI holds the
   file of the export to it (`cmp`), and fails on a warning of the build of the site, as it does

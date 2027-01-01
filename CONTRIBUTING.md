@@ -100,7 +100,10 @@ pnpm format:check
 pnpm exec turbo run lint typecheck test build
 ```
 
-The backend tests start PostgreSQL in a container, so Docker must be running.
+The backend tests start PostgreSQL in a container, so Docker must be running. They also run
+the receivers of the skill in `skills/postfly/examples` with Node.js 24 or later, Python 3.10 or
+later and Go. Locally, a receiver whose language is not installed, or older, is skipped: the
+`python3` of macOS is 3.9. CI sets up all of them, and there a missing one fails.
 
 CI also drives a browser through the web app, as the backend serves it:
 
@@ -173,7 +176,11 @@ the result, and has the numbers of the last measured run.
   affect on every pull request, as above.
 
 To add signature verification for another provider, follow
-[docs/adding-a-verifier.md](docs/adding-a-verifier.md).
+[docs/adding-a-verifier.md](docs/adding-a-verifier.md). A coding agent can do the work with the
+skill in [skills/add-postfly-provider](skills/add-postfly-provider/SKILL.md): give it the name of
+the provider and the URL of its webhook documentation. You stay the author of the pull request:
+read and check everything that the agent wrote before you send it, above all the facts that it
+took from the documentation and where the signature of its fixture comes from.
 
 ## Making a release
 
