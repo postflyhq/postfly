@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+  "/api/ai/status": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations["getAiStatus"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/api-keys": {
     parameters: {
       query?: never
@@ -430,6 +446,18 @@ export interface components {
       period: string
       timeZone: string
       parts: components["schemas"]["Part"][]
+    }
+    /** @enum {string} */
+    AiProvider: "openai" | "anthropic"
+    AiStatusView: {
+      enabled: boolean
+      provider: components["schemas"]["AiProvider"] | null
+      model: string | null
+      baseUrlHost: string | null
+      /** Format: int32 */
+      requestsToday: number
+      /** Format: int32 */
+      dailyLimit: number | null
     }
     ApiError: {
       error: {
@@ -945,6 +973,35 @@ export interface components {
 }
 export type $defs = Record<string, never>
 export interface operations {
+  getAiStatus: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AiStatusView"]
+        }
+      }
+      /** @description An error. Every error of the API has this form, whatever its status. */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ApiError"]
+        }
+      }
+    }
+  }
   listApiKeys: {
     parameters: {
       query?: never

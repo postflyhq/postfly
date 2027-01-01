@@ -102,6 +102,21 @@ postfly:
     enabled: ${POSTFLY_MCP_ENABLED:true}
     # How many bytes of the body of a webhook a tool shows, at most. 0 shows none of it.
     max-body-bytes: ${POSTFLY_MCP_MAX_BODY_BYTES:8192}
+  ai:
+    # Whether the AI features are on. They are off unless this is true, and then need a provider
+    # and a model. With them off, Postfly reads none of the settings below. The key of the
+    # provider, POSTFLY_AI_API_KEY, is not in this file: Postfly reads it as it is (RawSettings).
+    enabled: ${POSTFLY_AI_ENABLED:false}
+    # openai, for the API of OpenAI or a server that answers as it does, or anthropic.
+    provider: ${POSTFLY_AI_PROVIDER:}
+    # Where the requests go. Empty: the address of the provider's API.
+    base-url: ${POSTFLY_AI_BASE_URL:}
+    # The name of the model, as the provider names it.
+    model: ${POSTFLY_AI_MODEL:}
+    # How long a request to the model may take, in milliseconds: from 1000 to 600000.
+    timeout-ms: ${POSTFLY_AI_TIMEOUT_MS:60000}
+    # How many requests may go to the model on a day, in UTC, at all instances together.
+    daily-request-limit: ${POSTFLY_AI_DAILY_REQUEST_LIMIT:500}
   log:
     # text, or json for a JSON object on each line (Spring Boot's ECS format), with the ids that
     # a line is about as fields of their own. LogFormatPostProcessor turns it on.

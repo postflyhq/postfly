@@ -75,6 +75,7 @@ class PersistenceMappingTests {
                         "ApiKey",
                         "AuditEntry",
                         "InstanceSetting",
-                        "McpConfirmation");
+                        "McpConfirmation",
+                        "AiUsage");
     }
 }

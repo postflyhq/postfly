@@ -35,6 +35,12 @@ In a checkout of the repository that is `deploy/.env`.
 | `POSTFLY_DESTINATIONS_ALLOWLIST` | empty | If set, the only hosts and addresses that Postfly sends to. See below. |
 | `POSTFLY_MCP_ENABLED` | `true` | Whether Postfly serves its MCP server at `/mcp`, for AI agents. See below. |
 | `POSTFLY_MCP_MAX_BODY_BYTES` | `8192` | How many bytes of the body of a webhook a tool of the MCP server shows, at most. See below. |
+| `POSTFLY_AI_ENABLED` | `false` | Whether the AI features are on. See below. |
+| `POSTFLY_AI_PROVIDER` | none | Whom the AI features ask: `openai` or `anthropic`. See below. |
+| `POSTFLY_AI_BASE_URL` | the API of the provider | Address that the requests to the model go to. See below. |
+| `POSTFLY_AI_MODEL` | none | Name of the model. See below. |
+| `POSTFLY_AI_TIMEOUT_MS` | `60000` (1 minute) | How long a request to the model may take, in milliseconds. See below. |
+| `POSTFLY_AI_DAILY_REQUEST_LIMIT` | `500` | How many requests may go to the model on a day. See below. |
 | `POSTFLY_METRICS_TOKEN` | empty | Token with which Prometheus reads the metrics. Without it, they are closed. See below. |
 | `POSTFLY_LOG_FORMAT` | `text` | Form of the log: `text`, or `json` for a JSON object on each line. See below. |
 
@@ -603,6 +609,41 @@ who knows the URL of a source can send one.
 
 With `POSTFLY_MCP_ENABLED=false`, Postfly has no MCP server, and the API takes its keys as
 before.
+
+## The AI features
+
+> [!NOTE]
+> Coming in the next release: the AI features.
+
+The AI features are off unless `POSTFLY_AI_ENABLED` is `true`. While they are off, Postfly
+reads none of the other settings of this section, and asks no model. To turn them on, name a
+provider and a model:
+
+```
+POSTFLY_AI_ENABLED=true
+POSTFLY_AI_PROVIDER=openai
+POSTFLY_AI_MODEL=gpt-5-mini
+```
+
+- `POSTFLY_AI_PROVIDER` is `openai`, for the API of OpenAI or a server that answers as it does,
+  or `anthropic`, for the API of Anthropic.
+- `POSTFLY_AI_BASE_URL` is where the requests go. Left out, it is the API of the provider:
+  `https://api.openai.com/v1` or `https://api.anthropic.com`. For a model on a server of your
+  own, it is the address of that server, such as `http://ollama:11434/v1`.
+- `POSTFLY_AI_MODEL` is the name of the model, as the provider names it, without spaces.
+- `POSTFLY_AI_TIMEOUT_MS` is how long a request to the model may take, in milliseconds, from
+  `1000` to `600000`.
+- `POSTFLY_AI_DAILY_REQUEST_LIMIT` is how many requests may go to the model on a day, from `1`
+  to `1000000`. The day is the one of UTC, and the count is that of all instances together, in
+  the database, so a restart does not start it again.
+
+The base URL starts with `http://` or `https://`. It can have a port and a path, and a slash at
+its end is left out. It has no user name, no password, no query string and no fragment. With a
+setting that cannot be used, Postfly does not start and says why.
+
+The web UI and the API show the host of the base URL and nothing else of it. Postfly sends to it
+whatever address it is: it is a setting of the admin, and not of the API, so
+[Where Postfly may send](#where-postfly-may-send) does not hold for it.
 
 ## Metrics
 

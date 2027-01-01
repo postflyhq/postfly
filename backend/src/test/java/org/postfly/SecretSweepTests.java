@@ -501,6 +501,7 @@ class SecretSweepTests {
         admin(mvc.get().uri("/api/stats"));
         admin(mvc.get().uri("/api/stats/activity?period=7d&timeZone=Europe/Berlin"));
         admin(mvc.get().uri("/api/instance"));
+        admin(mvc.get().uri("/api/ai/status"));
         admin(mvc.get().uri("/api/audit-log"));
         admin(mvc.get().uri("/api/audit-log?event=" + eventId));
         withKey(mvc.get().uri("/api/audit-log?result=denied&limit=1"), key);

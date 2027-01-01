@@ -2,6 +2,7 @@ org.springframework.boot.EnvironmentPostProcessor=\
 org.postfly.logging.LogFormatPostProcessor
 
 org.springframework.boot.diagnostics.FailureAnalyzer=\
+org.postfly.ai.InvalidAiSettingFailureAnalyzer,\
 org.postfly.auth.InvalidAdminSettingFailureAnalyzer,\
 org.postfly.auth.InvalidTrustedProxiesFailureAnalyzer,\
 org.postfly.common.InvalidRedactedHeadersFailureAnalyzer,\

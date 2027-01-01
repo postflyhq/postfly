@@ -480,6 +480,38 @@ A page has up to `limit` events: 50 by itself, 200 at most.
 - `mcpEnabled` is whether Postfly serves its MCP server, for AI agents, at `/mcp`. It is what
   `POSTFLY_MCP_ENABLED` says, see [The MCP server](configuration.md#the-mcp-server).
 
+## AI
+
+> [!NOTE]
+> Coming in the next release: the AI features.
+
+| Request | What it does |
+|---|---|
+| `GET /api/ai/status` | Says whether the AI features are on, and with what. |
+
+```json
+{
+  "enabled": true,
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "baseUrlHost": "api.openai.com",
+  "requestsToday": 12,
+  "dailyLimit": 500
+}
+```
+
+- `enabled` is whether the AI features are on, as `POSTFLY_AI_ENABLED` says, see
+  [The AI features](configuration.md#the-ai-features). While they are off, `provider`, `model`,
+  `baseUrlHost` and `dailyLimit` are `null`.
+- `provider` is whom they ask: `openai`, for the API of OpenAI or a server that answers as it
+  does, or `anthropic`.
+- `model` is the name of the model, as `POSTFLY_AI_MODEL` says.
+- `baseUrlHost` is the host of the address that the requests go to, with its port if the
+  address names one. The rest of the address is not shown, and neither is the key of the
+  provider.
+- `requestsToday` is how many requests went to the model today, in UTC, from all instances.
+- `dailyLimit` is how many may go on a day, as `POSTFLY_AI_DAILY_REQUEST_LIMIT` says.
+
 ## The audit log
 
 > [!NOTE]

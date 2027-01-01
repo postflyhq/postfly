@@ -152,10 +152,10 @@ Whole stack, built from the checkout:
   of a period) and the two changes of an API key (written back as an entity, the note of its
   use could undo its revocation). Don't turn one into changes of an entity.
 - An entity that Hibernate never updates is `@Immutable`: `Event`, `Delivery`,
-  `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry`, `InstanceSetting` and
-  `McpConfirmation`. A delivery changes only through the statements in `DeliveryRepository`, a
-  session only through those in `SessionRepository`, an API key only through those in
-  `ApiKeyRepository`, and an attempt only by the note of its acknowledgement.
+  `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry`, `InstanceSetting`,
+  `McpConfirmation` and `AiUsage`. A delivery changes only through the statements in
+  `DeliveryRepository`, a session only through those in `SessionRepository`, an API key only
+  through those in `ApiKeyRepository`, and an attempt only by the note of its acknowledgement.
 - The limits of a destination hold in the claim (`DeliveryRepository.claimDue`), which takes no
   more of its deliveries than they leave room for: the deliveries under way at the instance
   (`max_concurrency`), and the ones that the instance claimed for it in the last 60 seconds
@@ -591,6 +591,21 @@ Whole stack, built from the checkout:
   at `POSTFLY_MCP_MAX_BODY_BYTES`, before a character and never inside one, and is in Base64
   where it is no UTF-8 (`ShownBody`). The calls are counted in `postfly_mcp_tool_calls_total`,
   by tool and result (`ToolCallMetrics`).
+
+### AI
+
+- `org.postfly.ai` has the AI features. They are off unless `POSTFLY_AI_ENABLED` is `true`
+  (`AiSettings`), and while they are off, Postfly reads none of the other settings `POSTFLY_AI_*`
+  and nothing of the features starts: no bean can ask a model (`AiDisabledTests`). With them on,
+  a setting that cannot be used stops the start (`InvalidAiSettingException`), with words that
+  never repeat the base URL.
+- Spring AI's modules of OpenAI and Anthropic are on the classpath without their Boot starters,
+  so no auto-configuration can start a model from stray properties. `AiDisabledTests` fails when
+  one of Spring AI is there.
+- `POSTFLY_AI_DAILY_REQUEST_LIMIT` is held against a count in the database (`ai_usage`, a row for
+  each day of UTC), for all instances together and across restarts.
+- `GET /api/ai/status` answers while the features are off too, and asks no model. It shows the
+  host of the base URL alone (`baseUrlHost`): a gateway can have a token in the path.
 
 ### Skills
 

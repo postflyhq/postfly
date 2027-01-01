@@ -14,6 +14,46 @@
     }
   ],
   "paths": {
+    "/api/ai/status": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "getAiStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiStatusView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error. Every error of the API has this form, whatever its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
+          }
+        ]
+      }
+    },
     "/api/api-keys": {
       "get": {
         "tags": [
@@ -1903,6 +1943,62 @@
           "parts",
           "period",
           "timeZone"
+        ]
+      },
+      "AiProvider": {
+        "type": "string",
+        "enum": [
+          "openai",
+          "anthropic"
+        ]
+      },
+      "AiStatusView": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AiProvider"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "baseUrlHost": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestsToday": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dailyLimit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        },
+        "required": [
+          "baseUrlHost",
+          "dailyLimit",
+          "enabled",
+          "model",
+          "provider",
+          "requestsToday"
         ]
       },
       "ApiError": {

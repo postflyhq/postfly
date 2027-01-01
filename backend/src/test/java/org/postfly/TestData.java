@@ -261,7 +261,7 @@ public class TestData {
     public void deleteEverything() {
         jdbc.sql(
                         "TRUNCATE sources, destinations, users, api_keys, sign_in_attempts,"
-                                + " audit_log CASCADE")
+                                + " audit_log, ai_usage CASCADE")
                 .update();
     }
 

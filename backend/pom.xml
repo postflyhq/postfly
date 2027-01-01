@@ -102,6 +102,18 @@
             <version>${mcp-sdk.version}</version>
         </dependency>
         <dependency>
+            <!-- The chat models of the AI features, which org.postfly.ai builds only while they
+                 are on: without their Boot starters, nothing else configures them. -->
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-openai</artifactId>
+            <version>${spring-ai.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-anthropic</artifactId>
+            <version>${spring-ai.version}</version>
+        </dependency>
+        <dependency>
             <!-- Answers the metrics at /actuator/prometheus. -->
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
