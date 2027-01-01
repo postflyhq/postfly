@@ -11,6 +11,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -185,6 +186,34 @@ class McpServerTests {
         assertThat(structured.at("/sources/0/slug").asString()).isEqualTo("billing");
     }
 
+    /**
+     * No tool asks a client for more before it answers, so the server of the latest revision hands
+     * out no state of a request, and refuses one that a client sends before any tool runs.
+     */
+    @Test
+    void stateOfARequestThatAClientSendsIsRefused() throws Exception {
+        HttpResponse<String> answer =
+                post(
+                        """
+                        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+                          "name": "get_overview", "arguments": {}, "requestState": "made-up",
+                          "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                            "io.modelcontextprotocol/clientCapabilities": {}}}}\
+                        """,
+                        Map.of(
+                                "Authorization",
+                                "Bearer " + key,
+                                "Mcp-Method",
+                                "tools/call",
+                                "Mcp-Name",
+                                OverviewTool.NAME));
+
+        JsonNode error = JsonMapper.shared().readTree(answer.body()).get("error");
+        assertThat(error.get("code").asInt()).as(answer.body()).isEqualTo(-32602);
+        assertThat(error.get("message").asString()).isEqualTo("Invalid or expired requestState");
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_log").query(Long.class).single()).isZero();
+    }
+
     @Test
     void toolsThatOnlyReadSayso() {
         try (var client = McpClients.handshake(port, key)) {
@@ -330,13 +359,20 @@ class McpServerTests {
 
     private HttpResponse<String> post(Map<String, String> headers)
             throws IOException, InterruptedException {
+        Map<String, String> listing = new LinkedHashMap<>(headers);
+        listing.putIfAbsent("Mcp-Method", "tools/list");
+        return post(LIST_TOOLS, listing);
+    }
+
+    /** Sends the request of a client of the latest revision, with these headers too. */
+    private HttpResponse<String> post(String body, Map<String, String> headers)
+            throws IOException, InterruptedException {
         HttpRequest.Builder request =
                 HttpRequest.newBuilder(uri())
-                        .POST(HttpRequest.BodyPublishers.ofString(LIST_TOOLS))
+                        .POST(HttpRequest.BodyPublishers.ofString(body))
                         .header("Content-Type", "application/json")
                         .header("Accept", "application/json, text/event-stream")
-                        .header("MCP-Protocol-Version", "2026-07-28")
-                        .header("Mcp-Method", "tools/list");
+                        .header("MCP-Protocol-Version", "2026-07-28");
         headers.forEach(request::header);
         return HttpClient.newHttpClient()
                 .send(request.build(), HttpResponse.BodyHandlers.ofString());

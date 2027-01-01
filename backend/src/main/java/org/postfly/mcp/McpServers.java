@@ -134,6 +134,7 @@ class McpServers {
                                 McpJsonDefaults.getSchemaValidator(),
                                 0,
                                 io.modelcontextprotocol.modern.McpSchema.CacheScope.PRIVATE))
+                .requestStateCodec(new NoRequestState())
                 .build();
     }
 

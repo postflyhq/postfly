@@ -507,7 +507,9 @@ Whole stack, built from the checkout:
   after those with a handshake goes to the server of the latest revision, every other `POST` to
   the stateless server of the handshake, and any other method is `405`. Spring AI's starter
   serves one era, so both servers are built from its transports, and nothing of its
-  auto-configuration is used.
+  auto-configuration is used. The server of the latest revision hands out no state of a request
+  and refuses one that a client sends (`NoRequestState`): no tool asks a client for more, and
+  the codec of the SDK would sign with a key of each process, which other instances lack.
 - It lets in an API key alone (`mcpSecurity` in `SecurityConfig`): a sign-in counts for
   nothing, and a request needs no CSRF token. A request that has an `Origin` must come from
   the public URL (`McpOriginFilter`), so that no page elsewhere reaches it through a browser on
