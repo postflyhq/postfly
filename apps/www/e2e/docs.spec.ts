@@ -95,3 +95,53 @@ test.describe("the search of the docs", () => {
     await expect(page.getByRole("main")).toContainText(/retention/i)
   })
 })
+
+test.describe("the Markdown of a guide", () => {
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] })
+
+  test("is what Copy Markdown copies", async ({ page }) => {
+    await page.goto("/docs/agents/mcp")
+    const markdown = await (await page.request.get("/llms.mdx/docs/agents/mcp.md")).text()
+    await page.evaluate(() => navigator.clipboard.writeText("something else"))
+
+    await page.getByRole("button", { name: "Copy Markdown" }).click()
+
+    await expect(page.getByRole("button", { name: "Copied Markdown" })).toBeVisible()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(markdown)
+    expect(markdown).toMatch(
+      /^# AI agents \(MCP\)\n\nURL: https:\/\/postfly\.org\/docs\/agents\/mcp\n/
+    )
+  })
+
+  test("is where View as Markdown leads, as Markdown", async ({ page }) => {
+    await page.goto("/docs/retries")
+    const link = page.getByRole("link", { name: "View as Markdown" })
+
+    await expect(link).toHaveAttribute("href", "/llms.mdx/docs/retries.md")
+    const response = await page.request.get((await link.getAttribute("href"))!)
+    expect(response.status()).toBe(200)
+    expect(response.headers()["content-type"]).toBe("text/markdown; charset=utf-8")
+    expect(await response.text()).toMatch(
+      /^# Retries\n\nURL: https:\/\/postfly\.org\/docs\/retries\n/
+    )
+  })
+
+  test("is what llms.txt links for each guide, and an operation is linked at its page", async ({
+    page,
+  }) => {
+    const index = await (await page.request.get("/llms.txt")).text()
+    const links = [...index.matchAll(/\]\((https:\/\/postfly\.org[^)]*)\)/g)].map(([, url]) => url!)
+    const guides = links.filter((url) => url.endsWith(".md"))
+
+    expect(guides).toContain("https://postfly.org/llms.mdx/docs/agents/mcp.md")
+    expect(guides.length).toBeGreaterThan(10)
+    expect(links.some((url) => url.includes("/docs/reference/"))).toBe(true)
+    for (const url of links) {
+      const response = await page.request.get(new URL(url).pathname, { maxRedirects: 0 })
+      expect(response.status(), url).toBe(200)
+      expect(response.headers()["content-type"], url).toMatch(
+        url.endsWith(".md") ? /^text\/markdown/ : /^text\/(html|plain)/
+      )
+    }
+  })
+})

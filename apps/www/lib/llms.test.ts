@@ -3,8 +3,17 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { loader } from "fumadocs-core/source"
 import { describe, expect, test } from "vitest"
 
-import { guideText, listsOf, llmsIndex, siteUrl } from "./llms"
+import {
+  guideOfMarkdown,
+  guideText,
+  listsOf,
+  llmsIndex,
+  markdownParams,
+  markdownUrl,
+  siteUrl,
+} from "./llms"
 import { referenceSource } from "./openapi"
+import { GROUPS } from "./sidebar"
 import { DESCRIPTION } from "./site"
 
 const DOCS = new URL("../../../docs/", import.meta.url)
@@ -103,7 +112,7 @@ describe("llms.txt", () => {
     )
   })
 
-  test("links each page at its address, with what it is about or its method and path", async () => {
+  test("links the Markdown of a guide and the page of an operation, with what it is about or its method and path", async () => {
     const pages = loader(
       {
         guide: {
@@ -126,7 +135,7 @@ describe("llms.txt", () => {
       .find((node) => node.name === "Events")
 
     expect(lists.indexNode(tree.children.find((node) => node.type === "page")!)).toBe(
-      "- [Quickstart](https://postfly.org/docs/quickstart): Start Postfly."
+      "- [Quickstart](https://postfly.org/llms.mdx/docs/quickstart.md): Start Postfly."
     )
     expect(lists.indexNode(events!).split("\n").slice(0, 3)).toEqual([
       "- Events",
@@ -138,10 +147,46 @@ describe("llms.txt", () => {
   test("and llms-full.txt are files that the build writes from the sidebar and the guides", () => {
     const index = readFileSync(new URL("llms.txt/route.ts", APP), "utf8")
     const full = readFileSync(new URL("llms-full.txt/route.ts", APP), "utf8")
+    const guide = readFileSync(new URL("../lib/guide-markdown.ts", APP), "utf8")
 
     expect(index).toContain("llmsIndex(sidebarOf(source.getPageTree()), (node) =>")
     expect(index).toContain("listsOf(source)")
     expect(full).toContain("GROUPS.flatMap((group) => group.guides)")
-    expect(full).toContain("guideText(markdown, page.url,")
+    expect(full).toContain("guides.map(markdownOf)")
+    expect(guide).toContain("guideText(markdown, page.url,")
+  })
+})
+
+describe("the Markdown of a guide", () => {
+  test("is a file below /llms.mdx, as Fumadocs has it in a static export", () => {
+    expect(markdownUrl("/docs/retries")).toBe("/llms.mdx/docs/retries.md")
+    expect(markdownUrl("/docs/agents/mcp")).toBe("/llms.mdx/docs/agents/mcp.md")
+  })
+
+  test("is written by the build for every guide of the sidebar, also one in a folder", () => {
+    const guides = GROUPS.flatMap((group) => group.guides)
+    const params = markdownParams(guides)
+
+    expect(params).toContainEqual({ slug: ["agents", "mcp.md"] })
+    expect(params).toContainEqual({ slug: ["retries.md"] })
+    expect(params.map(({ slug }) => guideOfMarkdown(slug))).toEqual(guides)
+    expect(params.map(({ slug }) => `/llms.mdx/docs/${slug.join("/")}`)).toEqual(
+      guides.map((guide) => markdownUrl(`/docs/${guide}`))
+    )
+  })
+
+  test("is no other file", () => {
+    expect(() => guideOfMarkdown(["retries"])).toThrow("retries is not the Markdown of a guide.")
+  })
+
+  test("is the text of the guide for agents, which its page copies and links", () => {
+    const route = readFileSync(new URL("llms.mdx/docs/[...slug]/route.ts", APP), "utf8")
+    const page = readFileSync(new URL("docs/[...slug]/page.tsx", APP), "utf8")
+
+    expect(route).toContain("markdownParams(GROUPS.flatMap((group) => group.guides))")
+    expect(route).toContain("markdownOf(guideOfMarkdown(slug))")
+    expect(route).toContain('"Content-Type": "text/markdown; charset=utf-8"')
+    expect(page).toContain("<MarkdownCopyButton markdownUrl={markdownUrl(page.url)} />")
+    expect(page).toContain("href={markdownUrl(page.url)}")
   })
 })

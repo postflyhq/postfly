@@ -977,12 +977,16 @@ Whole stack, built from the checkout:
 - fumadocs-openapi writes the methods in Tailwind's 600 steps and the star of a required field
   in red-400, too light for text on the light docs. There they are the 700 steps, and in the
   sidebar, with the tint of the open page, the 800 steps (`app/global.css`).
+- A guide is Markdown for agents too (`markdownOf`, on `guideText`): its own Markdown without
+  the front matter, the address of its page below its title, and a link to another guide goes
+  to its page. The build writes it for every guide at `/llms.mdx/docs/<guide>.md`
+  (`app/llms.mdx`), where Fumadocs has it in a static export: the addresses below `/docs/` are
+  those of the pages. The page of a guide copies it (`MarkdownCopyButton`) and links it (`View
+  as Markdown`). Fumadocs writes no Markdown of an operation.
 - `/llms.txt` lists the pages for agents, as llmstxt.org lays it out: a section for each group
-  of the sidebar, and a link to each page with its description, or for an operation its method
-  and path (`listsOf`, on `llms()` of Fumadocs). `/llms-full.txt` has every guide, its own
-  Markdown without the front matter, and a link to another guide goes to its page
-  (`guideText`). Fumadocs writes no Markdown of an operation, and no page has a `.md` file of
-  its own: the addresses below `/docs/` are those of the pages (`llms.test.ts`).
+  of the sidebar, and a link to the Markdown of each guide with its description, or to the page
+  of an operation with its method and path (`listsOf`, on `llms()` of Fumadocs).
+  `/llms-full.txt` has the Markdown of every guide (`llms.test.ts`).
 - `/compose.yml` is `deploy/compose.yml` byte for byte, which a route handler returns
   (`app/compose.yml/route.ts`). There is one Compose file, and nothing copies it. CI holds the
   file of the export to it (`cmp`), and fails on a warning of the build of the site, as it does
