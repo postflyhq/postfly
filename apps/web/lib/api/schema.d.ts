@@ -741,6 +741,7 @@ export interface components {
       publicUrl: string
       /** Format: int32 */
       retentionDays: number
+      mcpEnabled: boolean
     }
     KeyList: {
       items: components["schemas"]["KeyView"][]

@@ -420,10 +420,11 @@ Whole stack, built from the checkout:
   transaction around them, so that it holds one database connection at a time. What it shows
   can be a moment apart. An event that is deleted between two questions is left out.
 - `GET /api/instance` says what the web app has to know of the instance: its version, its
-  public URL (`POSTFLY_PUBLIC_URL`, `PublicUrl`) and how many days it keeps an event
-  (`POSTFLY_RETENTION_DAYS`, `RetentionSettings`). Postfly only shows that address, as the
-  start of the URL of a source. Nothing sends to it, redirects to it or holds a request
-  against it, and no message repeats the setting: an address can have a password in it.
+  public URL (`POSTFLY_PUBLIC_URL`, `PublicUrl`), how many days it keeps an event
+  (`POSTFLY_RETENTION_DAYS`, `RetentionSettings`) and whether it serves its MCP server
+  (`POSTFLY_MCP_ENABLED`). Postfly only shows that address, as the start of the URL of a
+  source. Nothing sends to it, redirects to it or holds a request against it, and no message
+  repeats the setting: an address can have a password in it.
 - The stats (`/api/stats`) are counted when they are asked for and never kept, so that they
   are right at every instance. Each number reads the deliveries that are in one or two states,
   through the partial index of those states (`deliveries_due`, `deliveries_inflight`,

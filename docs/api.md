@@ -450,7 +450,8 @@ A page has up to `limit` events: 50 by itself, 200 at most.
 {
   "version": "0.1.0",
   "publicUrl": "https://postfly.example.com",
-  "retentionDays": 90
+  "retentionDays": 90,
+  "mcpEnabled": true
 }
 ```
 
@@ -462,6 +463,8 @@ A page has up to `limit` events: 50 by itself, 200 at most.
 - `retentionDays` is how many days Postfly keeps an event. After that it deletes the event with
   its deliveries. It is what `POSTFLY_RETENTION_DAYS` says, see
   [Old events](configuration.md#old-events).
+- `mcpEnabled` is whether Postfly serves its MCP server, for AI agents, at `/mcp`. It is what
+  `POSTFLY_MCP_ENABLED` says, see [The MCP server](configuration.md#the-mcp-server).
 
 ## The audit log
 

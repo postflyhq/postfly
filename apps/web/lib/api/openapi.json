@@ -2990,9 +2990,13 @@
           "retentionDays": {
             "type": "integer",
             "format": "int32"
+          },
+          "mcpEnabled": {
+            "type": "boolean"
           }
         },
         "required": [
+          "mcpEnabled",
           "publicUrl",
           "retentionDays",
           "version"
