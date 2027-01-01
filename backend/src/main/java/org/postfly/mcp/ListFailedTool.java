@@ -158,7 +158,7 @@ class ListFailedTool implements McpTool {
                         .toList());
     }
 
-    private static FailedRow rowOf(Delivery delivery) {
+    static FailedRow rowOf(Delivery delivery) {
         return new FailedRow(
                 delivery.getId(),
                 // The id is there without loading the event.

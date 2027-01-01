@@ -64,7 +64,8 @@ class SchemaTests {
                         "events",
                         "deliveries",
                         "delivery_attempts",
-                        "audit_log");
+                        "audit_log",
+                        "mcp_confirmations");
     }
 
     @Test
@@ -286,6 +287,49 @@ class SchemaTests {
         jdbc.sql("DELETE FROM users WHERE id = ?").param(user).update();
 
         assertThat(row("api_keys", id)).containsEntry("created_by", null);
+    }
+
+    @Test
+    void roundTripsMcpConfirmations() {
+        UUID key = insertApiKey();
+        UUID destination = insertDestination();
+        UUID delivery = UUID.randomUUID();
+        Instant from = Instant.parse("2027-01-01T10:00:00.123456Z");
+        UUID id = insertConfirmation(key, destination, from, delivery);
+
+        Map<String, Object> row = row("mcp_confirmations", id);
+        assertThat(id.version()).isEqualTo(7);
+        assertThat(row)
+                .containsEntry("token_hash", "hashed")
+                .containsEntry("api_key_id", key)
+                .containsEntry("destination_id", destination)
+                .containsEntry("failed_to", null);
+        assertThat(timestamp(row, "failed_from")).isEqualTo(from);
+        assertThat(timestamp(row, "created_at")).isCloseTo(Instant.now(), within(1, MINUTES));
+        assertThat(
+                        jdbc.sql("SELECT delivery_ids[1] FROM mcp_confirmations WHERE id = ?")
+                                .param(id)
+                                .query(UUID.class)
+                                .single())
+                .isEqualTo(delivery);
+        assertThatThrownBy(() -> insertConfirmation(key, destination, null, UUID.randomUUID()))
+                .isInstanceOf(DuplicateKeyException.class);
+    }
+
+    /** A dry run confirms nothing once its key or its destination is gone. */
+    @Test
+    void mcpConfirmationsGoWithTheirKeyAndTheirDestination() {
+        UUID key = insertApiKey();
+        UUID destination = insertDestination();
+        UUID ofTheKey = insertConfirmation(key, destination, null, UUID.randomUUID());
+
+        jdbc.sql("DELETE FROM api_keys WHERE id = ?").param(key).update();
+        assertThat(exists("mcp_confirmations", ofTheKey)).isFalse();
+
+        UUID ofTheDestination =
+                insertConfirmation(insertApiKey(), destination, null, UUID.randomUUID());
+        jdbc.sql("DELETE FROM destinations WHERE id = ?").param(destination).update();
+        assertThat(exists("mcp_confirmations", ofTheDestination)).isFalse();
     }
 
     /** An entry needs only who, what and what came of it. The rest has what fits nothing. */
@@ -768,6 +812,31 @@ class SchemaTests {
     private UUID insertDestination() {
         return jdbc.sql("INSERT INTO destinations (name, url) VALUES (?, ?) RETURNING id")
                 .params("Billing", "https://billing.test/hooks")
+                .query(UUID.class)
+                .single();
+    }
+
+    private UUID insertApiKey() {
+        return jdbc.sql(
+                        """
+                        INSERT INTO api_keys (name, prefix, key_hash)
+                        VALUES ('agent', 'pf_ab12cd34', ?) RETURNING id
+                        """)
+                .param(UUID.randomUUID().toString())
+                .query(UUID.class)
+                .single();
+    }
+
+    private UUID insertConfirmation(UUID key, UUID destination, Instant from, UUID delivery) {
+        return jdbc.sql(
+                        """
+                        INSERT INTO mcp_confirmations
+                          (token_hash, api_key_id, destination_id, failed_from, delivery_ids,
+                           expires_at)
+                        VALUES ('hashed', ?, ?, ?, ARRAY[?]::uuid[], now() + interval '5 minutes')
+                        RETURNING id
+                        """)
+                .params(key, destination, from == null ? null : Timestamp.from(from), delivery)
                 .query(UUID.class)
                 .single();
     }

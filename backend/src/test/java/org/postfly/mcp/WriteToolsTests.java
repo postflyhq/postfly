@@ -46,6 +46,7 @@ class WriteToolsTests {
     private static final Set<String> WRITE_TOOLS =
             Set.of(
                     RetryDeliveryTool.NAME,
+                    BulkRetryTool.NAME,
                     ReplayEventTool.NAME,
                     PauseDestinationTool.Pause.NAME,
                     PauseDestinationTool.Resume.NAME,

@@ -137,7 +137,8 @@ Whole stack, built from the checkout:
   `ON CONFLICT DO NOTHING`), the pages of the list of events and of the audit log (they look
   into JSON and compare a pair of values), the delivery queue (`FOR UPDATE SKIP LOCKED`, guarded
   updates, the database's clock), the retries of failed deliveries (`INSERT ... SELECT` with
-  `ON CONFLICT DO NOTHING`), the lock reads (`FOR KEY SHARE`, `FOR NO KEY UPDATE` before a
+  `ON CONFLICT DO NOTHING`, and what a dry run of `bulk_retry` finds, by their condition), the
+  lock reads (`FOR KEY SHARE`, `FOR NO KEY UPDATE` before a
   source, a destination or a connection is changed, and `FOR UPDATE SKIP LOCKED` before old
   events are deleted), the oldest events (`LIMIT`), the deletion of the oldest entries of the
   audit log (`LIMIT`, `FOR UPDATE SKIP LOCKED`), the lock for creating the first user
@@ -147,9 +148,10 @@ Whole stack, built from the checkout:
   back as an entity, the note of its use could undo its revocation). Don't turn one into
   changes of an entity.
 - An entity that Hibernate never updates is `@Immutable`: `Event`, `Delivery`,
-  `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry` and `InstanceSetting`. A
-  delivery changes only through the statements in `DeliveryRepository`, a session only through
-  those in `SessionRepository`, an API key only through those in `ApiKeyRepository`.
+  `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry`, `InstanceSetting` and
+  `McpConfirmation`. A delivery changes only through the statements in `DeliveryRepository`, a
+  session only through those in `SessionRepository`, an API key only through those in
+  `ApiKeyRepository`.
 - A value inside an entity, such as JSON or an encrypted value, is replaced and never edited in
   place. Its converter says so with `@Immutable`, which spares Hibernate a copy of the value for
   every row it reads. `PersistenceMappingTests` checks this rule and the one before it.
@@ -427,7 +429,8 @@ Whole stack, built from the checkout:
   `deliveries_failed`), and costs by what waits or failed. A number that takes reading every
   delivery, such as how many succeeded, does not go there: the web UI asks again and again.
   What counts as failed is what a bulk retry retries, a failed delivery that nothing repeats
-  (`countFailedByDestination`, `findLatestFailed`, `retryFailed` and `lockEventsOfFailed` of
+  (`countFailedByDestination`, `findLatestFailed`, `retryFailed`, `lockEventsOfFailed`,
+  `countFailed`, `findFailedIds`, `retryFailedAmong` and `lockEventsOfFailedAmong` of
   `DeliveryRepository` go by one condition).
 - The activity (`/api/stats/activity`) counts the webhooks and the attempts of a period, in
   parts that begin at the hours and the days of the time zone that the request names
@@ -445,14 +448,15 @@ Whole stack, built from the checkout:
   `enabled` count for it.
 - A failed delivery is retried once: while no delivery repeats it. The unique index
   `deliveries_retry_of` holds that against two requests at the same moment, and it is what
-  makes a bulk retry safe to ask for twice. A retry goes through `DeliveryRepository.retry`
-  or `retryFailed` and nothing else.
+  makes a bulk retry safe to ask for twice. A retry goes through `DeliveryRepository.retry`,
+  `retryFailed` or `retryFailedAmong` and nothing else.
 - What stores deliveries for an event that arrived earlier first keeps what they belong to
   from being deleted, in the order in which a deletion takes it: the source
   (`lockAgainstDeletion`), then the event, then the connections. Deleting a source takes its
   events and its connections with it. A transaction that held one of those and waited for
   another would wait for a deletion that waits for it. Old events are deleted without their
-  source, so a retry keeps its events too (`lockIfPresent`, `lockEventsOfFailed`).
+  source, so a retry keeps its events too (`lockIfPresent`, `lockEventsOfFailed`,
+  `lockEventsOfFailedAmong`).
 - Old events are deleted by `Retention`, 1,000 at a time, each batch in a transaction of its
   own. A batch locks in the same order: the sources, the events (`lockForDeletion`, which
   skips what something holds: a replay or a retry is not waited for, and the event waits for
@@ -524,6 +528,13 @@ Whole stack, built from the checkout:
   `destinationId`), as the bodies of the API name it. A tool that creates a thing takes the
   fields of the API but its secrets, under their names (`WriteToolsTests`): no tool takes or
   answers a secret, and the web UI sets them.
+- `bulk_retry` takes two calls. The first is a dry run: it changes nothing, and keeps what it
+  found (`McpConfirmation`) with a random token, of which the table has the SHA-256 alone. The
+  second gives the token back, and retries exactly the deliveries of the dry run that nothing
+  repeats yet (`retryFailedAmong`): for the key that made the dry run, with its arguments, once
+  and within 5 minutes. A token that does not fit is refused with the same words whatever is
+  wrong with it (`confirmation_invalid`), and is used up. A dry run deletes those that expired.
+  `BulkRetryToolTests` tries every way in which a token can be wrong.
 - The limit of calls (`ToolCallLimit`, 120 a minute for a key) is kept in memory, at each
   instance: it keeps an agent in a loop from keeping the database busy, and guards nothing. A
   call that it refuses is not noted.

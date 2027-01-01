@@ -2,6 +2,7 @@ package org.postfly.delivery;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -224,6 +225,45 @@ public class RedeliveryService {
                     return stored;
                 });
         log.info("{} failed deliveries to destination {} were retried", retried, destinationId);
+        return retried;
+    }
+
+    /**
+     * Retries the failed deliveries to a destination that nothing repeats yet, among those that a
+     * dry run found: a bulk retry that an agent confirmed. A delivery of them that was retried
+     * since the dry run, or that is gone, is left out, and one that failed since then is not among
+     * them.
+     *
+     * @param ids the deliveries that the dry run found
+     * @return how many deliveries were retried
+     * @throws InvalidInputException if there is no destination with the id. Nothing is stored then.
+     */
+    public int retryFailedAmong(UUID destinationId, Collection<UUID> ids) {
+        LogContext.destination(destinationId);
+        int retried =
+                transaction.execute(tx -> {
+                    if (!destinations.existsById(destinationId)) {
+                        throw new InvalidInputException(
+                                DESTINATION_ID, NO_SUCH_DESTINATION_MESSAGE);
+                    }
+                    keepWhatDeliveriesBelongTo(
+                            destinationId,
+                            () -> {
+                                deliveries.lockEventsOfFailedAmong(destinationId, ids);
+                                return true;
+                            });
+                    int stored = deliveries.retryFailedAmong(destinationId, ids);
+                    metrics.entered(DeliveryState.PENDING, stored);
+                    audit.ok(
+                            AuditAction.DELIVERY_BULK_RETRY,
+                            destinationId,
+                            Map.of(AuditLog.COUNT, stored));
+                    return stored;
+                });
+        log.info(
+                "{} failed deliveries to destination {} were retried, as a dry run found them",
+                retried,
+                destinationId);
         return retried;
     }
 
