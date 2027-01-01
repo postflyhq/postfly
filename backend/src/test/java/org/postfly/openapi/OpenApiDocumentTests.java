@@ -510,6 +510,7 @@ class OpenApiDocumentTests {
         }
         expected.put("AuditEntryView.actorType", "AuditActorType");
         expected.put("AttemptView.ackStatus", "AckStatus");
+        expected.put("AiStatusView.provider", "AiProvider");
         expected.put("AuditEntryView.action", "AuditAction");
         expected.put("AuditEntryView.targetType", "AuditTargetType");
         expected.put("AuditEntryView.result", "AuditResult");
