@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.postfly.ai.redact.RedactPath;
+import org.postfly.ai.redact.Redaction;
 import org.springframework.boot.diagnostics.FailureAnalysis;
 
 class AiSettingsTests {
@@ -38,6 +40,8 @@ class AiSettingsTests {
         set.put(AiSettings.MODEL, "a model with spaces");
         set.put(AiSettings.TIMEOUT_MS, "soon");
         set.put(AiSettings.DAILY_REQUEST_LIMIT, "-1");
+        set.put(AiSettings.INCLUDE_VALUES, "maybe");
+        set.put(AiSettings.REDACT_PATHS, "customer.email");
 
         assertThat(AiSettings.parse(set)).isEqualTo(AiSettings.off());
     }
@@ -54,6 +58,7 @@ class AiSettingsTests {
         assertThat(openAi.model()).isEqualTo("a-model");
         assertThat(openAi.timeout()).isEqualTo(Duration.ofMinutes(1));
         assertThat(openAi.dailyLimit()).isEqualTo(500);
+        assertThat(openAi.redaction()).isEqualTo(Redaction.shapeOnly());
         assertThat(anthropic.provider()).isEqualTo(AiProvider.ANTHROPIC);
         assertThat(anthropic.baseUrl()).isEqualTo(URI.create("https://api.anthropic.com"));
     }
@@ -106,6 +111,12 @@ class AiSettingsTests {
                         + " whole number from 1 to 1000000.",
                 "POSTFLY_AI_DAILY_REQUEST_LIMIT | 99999999999999999999 |"
                     + " POSTFLY_AI_DAILY_REQUEST_LIMIT must be a whole number from 1 to 1000000.",
+                "POSTFLY_AI_INCLUDE_VALUES | yes | POSTFLY_AI_INCLUDE_VALUES must be true or"
+                        + " false.",
+                "POSTFLY_AI_REDACT_PATHS | '$.a, customer.email' | POSTFLY_AI_REDACT_PATHS"
+                        + " cannot be used. Path 2 of the list cannot be read. A path is $ and then"
+                        + " names and positions, such as $.customer.email or $.items[*].address,"
+                        + " with commas between the paths.",
             })
     void settingThatCannotBeUsedStopsTheStartWithWhatIsWrong(
             String variable, String value, String message) {
@@ -118,6 +129,21 @@ class AiSettingsTests {
         assertThatThrownBy(() -> AiSettings.parse(set))
                 .isInstanceOf(InvalidAiSettingException.class)
                 .hasMessage(message);
+    }
+
+    @Test
+    void valuesGoOnlyWhenTheSettingSaysSo() {
+        AiSettings values =
+                on(
+                        Map.of(
+                                AiSettings.INCLUDE_VALUES, "TRUE",
+                                AiSettings.REDACT_PATHS, " $.customer.email ,$.items[*].address "));
+
+        assertThat(values.redaction().includeValues()).isTrue();
+        assertThat(values.redaction().paths())
+                .extracting(RedactPath::text)
+                .containsExactly("$.customer.email", "$.items[*].address");
+        assertThat(values.toString()).contains("includeValues=true").contains("redactPaths=2");
     }
 
     /** The message about a base URL never repeats it: it can have a password in it. */

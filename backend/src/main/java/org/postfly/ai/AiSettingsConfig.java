@@ -22,7 +22,9 @@ class AiSettingsConfig {
                     AiSettings.BASE_URL, "postfly.ai.base-url",
                     AiSettings.MODEL, "postfly.ai.model",
                     AiSettings.TIMEOUT_MS, "postfly.ai.timeout-ms",
-                    AiSettings.DAILY_REQUEST_LIMIT, "postfly.ai.daily-request-limit");
+                    AiSettings.DAILY_REQUEST_LIMIT, "postfly.ai.daily-request-limit",
+                    AiSettings.INCLUDE_VALUES, "postfly.ai.include-values",
+                    AiSettings.REDACT_PATHS, "postfly.ai.redact-paths");
 
     @Bean
     AiSettings aiSettings(Environment environment) {

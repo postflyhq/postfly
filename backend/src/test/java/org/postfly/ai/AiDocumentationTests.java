@@ -16,6 +16,8 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.postfly.ai.redact.RedactPath;
+import org.postfly.ai.redact.Redactor;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.env.MockEnvironment;
@@ -55,14 +57,18 @@ class AiDocumentationTests {
                 .containsEntry(AiSettings.BASE_URL, "")
                 .containsEntry(AiSettings.MODEL, "")
                 .containsEntry(AiSettings.TIMEOUT_MS, "" + AiSettings.DEFAULT_TIMEOUT_MS)
-                .containsEntry(AiSettings.DAILY_REQUEST_LIMIT, "" + AiSettings.DEFAULT_DAILY_LIMIT);
+                .containsEntry(AiSettings.DAILY_REQUEST_LIMIT, "" + AiSettings.DEFAULT_DAILY_LIMIT)
+                .containsEntry(AiSettings.INCLUDE_VALUES, "false")
+                .containsEntry(AiSettings.REDACT_PATHS, "");
         assertThat(settings)
                 .contains(row(AiSettings.ENABLED, "`false`"))
                 .contains(row(AiSettings.PROVIDER, "none"))
                 .contains(row(AiSettings.BASE_URL, "the API of the provider"))
                 .contains(row(AiSettings.MODEL, "none"))
                 .contains(row(AiSettings.TIMEOUT_MS, "`60000` (1 minute)"))
-                .contains(row(AiSettings.DAILY_REQUEST_LIMIT, "`500`"));
+                .contains(row(AiSettings.DAILY_REQUEST_LIMIT, "`500`"))
+                .contains(row(AiSettings.INCLUDE_VALUES, "`false`"))
+                .contains(row(AiSettings.REDACT_PATHS, "none"));
         assertThat(AiSettings.DEFAULT_TIMEOUT_MS).isEqualTo(60_000);
     }
 
@@ -90,7 +96,12 @@ class AiDocumentationTests {
                 .contains("It can have a port and a path, and a slash at its end is left out.")
                 .contains("no user name, no password, no query string and no fragment")
                 .contains("Postfly does not start and says why")
-                .contains("without spaces");
+                .contains("without spaces")
+                .contains("a text is cut at %d characters".formatted(Redactor.TEXT_MAX));
+        // The example of the guide is a list of paths that Postfly takes.
+        Matcher example = Pattern.compile("such as `(\\$[^`]*)`").matcher(section);
+        assertThat(example.find()).isTrue();
+        assertThat(RedactPath.parseAll(example.group(1))).hasSize(2);
         assertThat(AiProvider.values()).hasSize(2);
     }
 

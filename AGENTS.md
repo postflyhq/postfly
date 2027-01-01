@@ -606,6 +606,17 @@ Whole stack, built from the checkout:
   each day of UTC), for all instances together and across restarts.
 - `GET /api/ai/status` answers while the features are off too, and asks no model. It shows the
   host of the base URL alone (`baseUrlHost`): a gateway can have a token in the path.
+- What goes to a model of a webhook or of the answer of a destination goes through `Redactor`
+  (`org.postfly.ai.redact`) and nothing else. No header that carries a secret goes: those of
+  `POSTFLY_REDACTED_HEADERS`, those in which the source checks its signature, and every one whose
+  name has a word of `SECRET_WORDS`, also when the list is set to nothing. Neither does the path
+  of a webhook, which is the address of its source, nor its query string. Nothing gives it a
+  secret of a source or of a destination, or the headers that a destination is sent with.
+- A body goes as its shape (`JsonShape`: the paths of its JSON with the types of their values),
+  unless `POSTFLY_AI_INCLUDE_VALUES` is `true`. Then its values go masked (`Masks`), with the
+  places of `POSTFLY_AI_REDACT_PATHS` replaced as a whole (`JsonValues`). What a destination
+  answered is always masked, and cut at 1 KB. A text is masked before it is cut, never after: a
+  key that is cut can be too short to be found, and its start would go.
 
 ### Skills
 

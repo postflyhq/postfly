@@ -3,9 +3,12 @@ package org.postfly.ai;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
+import org.postfly.ai.redact.RedactPath;
+import org.postfly.ai.redact.Redaction;
 
 /**
  * The settings of the AI features, as the variables {@code POSTFLY_AI_*} give them. The features
@@ -19,6 +22,7 @@ import org.jspecify.annotations.Nullable;
  * @param model the name of the model, or {@code null} while they are off
  * @param timeout how long a request to the model may take
  * @param dailyLimit how many requests may go to the model on a day, in UTC, at all instances
+ * @param redaction what goes to the model of the bodies of webhooks
  */
 public record AiSettings(
         boolean enabled,
@@ -26,7 +30,8 @@ public record AiSettings(
         @Nullable URI baseUrl,
         @Nullable String model,
         Duration timeout,
-        int dailyLimit) {
+        int dailyLimit,
+        Redaction redaction) {
 
     static final String ENABLED = "POSTFLY_AI_ENABLED";
     static final String PROVIDER = "POSTFLY_AI_PROVIDER";
@@ -35,6 +40,8 @@ public record AiSettings(
     static final String MODEL = "POSTFLY_AI_MODEL";
     static final String TIMEOUT_MS = "POSTFLY_AI_TIMEOUT_MS";
     static final String DAILY_REQUEST_LIMIT = "POSTFLY_AI_DAILY_REQUEST_LIMIT";
+    static final String INCLUDE_VALUES = "POSTFLY_AI_INCLUDE_VALUES";
+    static final String REDACT_PATHS = "POSTFLY_AI_REDACT_PATHS";
 
     /** A minute, unless the setting says otherwise. */
     static final int DEFAULT_TIMEOUT_MS = 60_000;
@@ -59,7 +66,8 @@ public record AiSettings(
                 null,
                 null,
                 Duration.ofMillis(DEFAULT_TIMEOUT_MS),
-                DEFAULT_DAILY_LIMIT);
+                DEFAULT_DAILY_LIMIT,
+                Redaction.shapeOnly());
     }
 
     /**
@@ -109,8 +117,22 @@ public record AiSettings(
                         DEFAULT_DAILY_LIMIT,
                         1,
                         MOST_DAILY_LIMIT);
+        boolean includeValues = bool(INCLUDE_VALUES, byVariable.get(INCLUDE_VALUES), false);
+        List<RedactPath> redactPaths;
+        try {
+            redactPaths = RedactPath.parseAll(text(byVariable.get(REDACT_PATHS)));
+        } catch (IllegalArgumentException e) {
+            throw new InvalidAiSettingException(
+                    "%s cannot be used. %s".formatted(REDACT_PATHS, e.getMessage()));
+        }
         return new AiSettings(
-                true, provider, baseUrl, model, Duration.ofMillis(timeoutMs), dailyLimit);
+                true,
+                provider,
+                baseUrl,
+                model,
+                Duration.ofMillis(timeoutMs),
+                dailyLimit,
+                new Redaction(includeValues, redactPaths));
     }
 
     /** The host of the base URL, with its port if it names one, or {@code null} while off. */
@@ -126,8 +148,17 @@ public record AiSettings(
     /** Without the path of the base URL, which a gateway can have a token in. */
     @Override
     public String toString() {
-        return "AiSettings[enabled=%s, provider=%s, host=%s, model=%s, timeout=%s, dailyLimit=%d]"
-                .formatted(enabled, provider, baseUrlHost(), model, timeout, dailyLimit);
+        return ("AiSettings[enabled=%s, provider=%s, host=%s, model=%s, timeout=%s,"
+                        + " dailyLimit=%d, includeValues=%s, redactPaths=%d]")
+                .formatted(
+                        enabled,
+                        provider,
+                        baseUrlHost(),
+                        model,
+                        timeout,
+                        dailyLimit,
+                        redaction.includeValues(),
+                        redaction.paths().size());
     }
 
     private static URI baseUrl(String text) {

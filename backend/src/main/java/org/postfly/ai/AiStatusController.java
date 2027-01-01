@@ -3,6 +3,7 @@ package org.postfly.ai;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import org.postfly.ai.redact.RedactPath;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,7 +32,7 @@ class AiStatusController {
     AiStatusView getAiStatus() {
         int today = usage.requestsOn(LocalDate.now(clock.withZone(ZoneOffset.UTC)));
         if (!settings.enabled()) {
-            return new AiStatusView(false, null, null, null, today, null);
+            return new AiStatusView(false, null, null, null, today, null, null, null);
         }
         return new AiStatusView(
                 true,
@@ -39,6 +40,8 @@ class AiStatusController {
                 settings.model(),
                 settings.baseUrlHost(),
                 today,
-                settings.dailyLimit());
+                settings.dailyLimit(),
+                settings.redaction().includeValues(),
+                settings.redaction().paths().stream().map(RedactPath::text).toList());
     }
 }

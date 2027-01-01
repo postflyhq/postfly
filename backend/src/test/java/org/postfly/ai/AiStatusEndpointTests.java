@@ -68,13 +68,17 @@ class AiStatusEndpointTests {
                         "model",
                         "baseUrlHost",
                         "requestsToday",
-                        "dailyLimit");
+                        "dailyLimit",
+                        "includeValues",
+                        "redactPaths");
         assertThat(status.get("enabled").booleanValue()).isFalse();
         assertThat(status.get("provider").isNull()).isTrue();
         assertThat(status.get("model").isNull()).isTrue();
         assertThat(status.get("baseUrlHost").isNull()).isTrue();
         assertThat(status.get("requestsToday").intValue()).isEqualTo(7);
         assertThat(status.get("dailyLimit").isNull()).isTrue();
+        assertThat(status.get("includeValues").isNull()).isTrue();
+        assertThat(status.get("redactPaths").isNull()).isTrue();
     }
 
     @Test
@@ -86,12 +90,22 @@ class AiStatusEndpointTests {
                                 AiSettings.PROVIDER, "anthropic",
                                 AiSettings.BASE_URL, "https://models.test:8443/account-4Kp8",
                                 AiSettings.MODEL, "claude-a",
-                                AiSettings.DAILY_REQUEST_LIMIT, "40"));
+                                AiSettings.DAILY_REQUEST_LIMIT, "40",
+                                AiSettings.INCLUDE_VALUES, "true",
+                                AiSettings.REDACT_PATHS, "$.customer.email, $.items[*].address"));
         AiStatusController controller = new AiStatusController(settings, usage, clock);
 
         assertThat(controller.getAiStatus())
                 .isEqualTo(
-                        new AiStatusView(true, "anthropic", "claude-a", "models.test:8443", 0, 40));
+                        new AiStatusView(
+                                true,
+                                "anthropic",
+                                "claude-a",
+                                "models.test:8443",
+                                0,
+                                40,
+                                true,
+                                List.of("$.customer.email", "$.items[*].address")));
     }
 
     /** Today is the day of UTC, whatever the time zone of the clock of the instance is. */

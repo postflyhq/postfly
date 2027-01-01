@@ -496,13 +496,15 @@ A page has up to `limit` events: 50 by itself, 200 at most.
   "model": "gpt-5-mini",
   "baseUrlHost": "api.openai.com",
   "requestsToday": 12,
-  "dailyLimit": 500
+  "dailyLimit": 500,
+  "includeValues": false,
+  "redactPaths": ["$.customer.email"]
 }
 ```
 
 - `enabled` is whether the AI features are on, as `POSTFLY_AI_ENABLED` says, see
   [The AI features](configuration.md#the-ai-features). While they are off, `provider`, `model`,
-  `baseUrlHost` and `dailyLimit` are `null`.
+  `baseUrlHost`, `dailyLimit`, `includeValues` and `redactPaths` are `null`.
 - `provider` is whom they ask: `openai`, for the API of OpenAI or a server that answers as it
   does, or `anthropic`.
 - `model` is the name of the model, as `POSTFLY_AI_MODEL` says.
@@ -511,6 +513,10 @@ A page has up to `limit` events: 50 by itself, 200 at most.
   provider.
 - `requestsToday` is how many requests went to the model today, in UTC, from all instances.
 - `dailyLimit` is how many may go on a day, as `POSTFLY_AI_DAILY_REQUEST_LIMIT` says.
+- `includeValues` is whether the values of webhooks go to the model, masked, as
+  `POSTFLY_AI_INCLUDE_VALUES` says. While it is `false`, their shape goes alone.
+- `redactPaths` are the places in the JSON of a body whose values never go, as
+  `POSTFLY_AI_REDACT_PATHS` names them.
 
 ## The audit log
 

@@ -1,6 +1,7 @@
 package org.postfly.ai;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -14,6 +15,10 @@ import org.jspecify.annotations.Nullable;
  *     names one, or {@code null} while they are off. The rest of the address is not shown.
  * @param requestsToday how many requests went to the model today, in UTC, from all instances
  * @param dailyLimit how many may go on a day, or {@code null} while they are off
+ * @param includeValues whether the values of webhooks go to the model, masked, and not their shape
+ *     alone, or {@code null} while they are off
+ * @param redactPaths the places in the JSON of a body whose values never go, as {@code
+ *     POSTFLY_AI_REDACT_PATHS} names them, or {@code null} while they are off
  */
 record AiStatusView(
         boolean enabled,
@@ -21,4 +26,6 @@ record AiStatusView(
         @Nullable String model,
         @Nullable String baseUrlHost,
         int requestsToday,
-        @Nullable Integer dailyLimit) {}
+        @Nullable Integer dailyLimit,
+        @Nullable Boolean includeValues,
+        @Nullable List<String> redactPaths) {}

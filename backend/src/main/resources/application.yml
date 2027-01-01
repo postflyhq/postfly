@@ -117,6 +117,12 @@ postfly:
     timeout-ms: ${POSTFLY_AI_TIMEOUT_MS:60000}
     # How many requests may go to the model on a day, in UTC, at all instances together.
     daily-request-limit: ${POSTFLY_AI_DAILY_REQUEST_LIMIT:500}
+    # Whether the values of a webhook go to the model, masked. false: its shape alone, the paths
+    # of its JSON with the types of their values.
+    include-values: ${POSTFLY_AI_INCLUDE_VALUES:false}
+    # The places in the JSON of a body whose values never go, such as $.customer.email, with
+    # commas between them.
+    redact-paths: ${POSTFLY_AI_REDACT_PATHS:}
   log:
     # text, or json for a JSON object on each line (Spring Boot's ECS format), with the ids that
     # a line is about as fields of their own. LogFormatPostProcessor turns it on.

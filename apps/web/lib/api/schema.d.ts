@@ -458,6 +458,8 @@ export interface components {
       requestsToday: number
       /** Format: int32 */
       dailyLimit: number | null
+      includeValues: boolean | null
+      redactPaths: string[] | null
     }
     ApiError: {
       error: {

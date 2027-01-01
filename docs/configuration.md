@@ -41,6 +41,8 @@ In a checkout of the repository that is `deploy/.env`.
 | `POSTFLY_AI_MODEL` | none | Name of the model. See below. |
 | `POSTFLY_AI_TIMEOUT_MS` | `60000` (1 minute) | How long a request to the model may take, in milliseconds. See below. |
 | `POSTFLY_AI_DAILY_REQUEST_LIMIT` | `500` | How many requests may go to the model on a day. See below. |
+| `POSTFLY_AI_INCLUDE_VALUES` | `false` | Whether the values of webhooks go to the model, masked, and not their shape alone. See below. |
+| `POSTFLY_AI_REDACT_PATHS` | none | Places in the JSON of a body whose values never go to the model. See below. |
 | `POSTFLY_METRICS_TOKEN` | empty | Token with which Prometheus reads the metrics. Without it, they are closed. See below. |
 | `POSTFLY_LOG_FORMAT` | `text` | Form of the log: `text`, or `json` for a JSON object on each line. See below. |
 
@@ -636,6 +638,15 @@ POSTFLY_AI_MODEL=gpt-5-mini
 - `POSTFLY_AI_DAILY_REQUEST_LIMIT` is how many requests may go to the model on a day, from `1`
   to `1000000`. The day is the one of UTC, and the count is that of all instances together, in
   the database, so a restart does not start it again.
+- `POSTFLY_AI_INCLUDE_VALUES` is whether the values of webhooks go to the model: `true` or
+  `false`. While it is `false`, a body goes as its shape: the paths of its JSON, each with the
+  type of its values, and how many entries each list has, in a range such as `2-10`. With `true`,
+  the values go too, masked: addresses of email, phone numbers, numbers of cards, IBANs, JWTs and
+  keys are replaced with a word such as `[email]`, and a text is cut at 200 characters.
+- `POSTFLY_AI_REDACT_PATHS` names places in the JSON of a body whose values never go, with commas
+  between them, such as `$.customer.email, $.items[*].address`. A path is `$` and then `.name`,
+  `['name']`, `[0]` or `[*]`, which is every entry of a list. The value at such a place is
+  replaced as a whole, with what is inside it.
 
 The base URL starts with `http://` or `https://`. It can have a port and a path, and a slash at
 its end is left out. It has no user name, no password, no query string and no fragment. With a
