@@ -743,6 +743,9 @@ Whole stack, built from the checkout:
   (`storyOf`), and a delivery that repeats another one says which. `Retry` is there for a
   failed delivery that nothing repeats (`canRetry`), which is when the API takes a retry. The
   page asks, and the API decides: its words are shown when it refuses.
+- An attempt that its destination acknowledged later shows the acknowledgement on a line of its
+  own (`ackOf`): when, the words of its result (`ACK_WORDS`, whose test fails when the API has a
+  result that they lack), and the message of the destination, as text and as nothing else.
 - The failed deliveries are a row for each destination, as `/api/stats` counts them and in
   its order. The sidebar asks for the stats every 5 seconds, and the page shows what it gets,
   so that nothing asks twice. A destination is asked for by the question of its page

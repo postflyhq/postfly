@@ -12,6 +12,7 @@ import { useEventRefresh } from "@/hooks/use-event-refresh"
 import { messageOf } from "@/lib/api/errors"
 import { $api } from "@/lib/api/query"
 import type { components } from "@/lib/api/schema"
+import { ackOf } from "@/lib/deliveries/acks"
 import {
   canRetry,
   type Delivery,
@@ -72,7 +73,10 @@ function RetryButton({
   )
 }
 
-/** One attempt of a delivery: when, what the destination answered, and how long it took. */
+/**
+ * One attempt of a delivery: when, what the destination answered, how long it took, and its
+ * acknowledgement at a destination that acknowledges later.
+ */
 function AttemptItem({
   attempt,
   delivery,
@@ -87,6 +91,7 @@ function AttemptItem({
   const answer = `the answer to attempt ${attempt.attemptNumber} of delivery ${delivery}`
   const headers = attempt.responseHeaders ?? []
   const answered = attempt.responseSnippet || headers.length > 0
+  const ack = ackOf(attempt)
   return (
     <li className="grid gap-1.5 px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -110,6 +115,20 @@ function AttemptItem({
         )}
       </div>
       {attempt.error ? <p className={WRONG}>{attempt.error}</p> : null}
+      {ack ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span className="text-muted-foreground">Acknowledgement</span>
+          <Moment at={ack.at} now={now} />
+          <span>{ack.words}</span>
+        </div>
+      ) : null}
+      {ack?.message ? (
+        // What the destination said is text, whatever is in it.
+        <p className="wrap-anywhere whitespace-pre-wrap">
+          <span className="text-muted-foreground">Its message: </span>
+          {ack.message}
+        </p>
+      ) : null}
       {answered ? (
         <details className="group">
           <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">

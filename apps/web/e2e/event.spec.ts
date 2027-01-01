@@ -836,6 +836,44 @@ test.describe("the deliveries of an event", () => {
     }
   })
 
+  test("show the acknowledgement of an attempt, and what the destination said as text", async ({
+    page,
+  }) => {
+    const request = page.request
+    const own = await startDestination()
+    try {
+      const source = await createSource(request)
+      const destination = await createDestination(request, own.url("/accept"), {
+        asyncAck: true,
+      })
+      await createConnection(request, source, destination)
+      const id = await sendWebhook(request, source)
+      await expect.poll(() => deliveryStates(request, id)).toEqual(["AWAITING_ACK"])
+      const [sent] = own.received("/accept")
+      const message =
+        '<img src="/brand/postfly-mark.svg" alt="from the destination"><b>No repo.</b>'
+      // As the destination acknowledges it: at the address and with the token that it was sent.
+      const acked = await request.post(String(sent?.headers["postfly-ack-url"]), {
+        headers: { Authorization: `Bearer ${String(sent?.headers["postfly-ack-token"])}` },
+        data: { status: "failed", message },
+      })
+      expect(acked.status()).toBe(200)
+
+      await page.goto(pathOf(id))
+
+      const event = eventPage(page)
+      await expect(event.state(1)).toHaveText("Failed")
+      await expect(event.attempts(1)).toContainText("Status 202")
+      await expect(event.attempts(1)).toContainText("Acknowledgement")
+      await expect(event.attempts(1)).toContainText("The work failed")
+      await expect(event.attempts(1)).toContainText(`Its message: ${message}`)
+      await expect(event.attempts(1).locator("img, b")).toHaveCount(0)
+      await expect(event.attempts(1).locator("time")).toHaveCount(2)
+    } finally {
+      await own.close()
+    }
+  })
+
   test("are not asked for again and again when all are at an end", async ({ page }) => {
     await page.clock.install()
     const asked = eventRequests(page, stage.bareEvent)
