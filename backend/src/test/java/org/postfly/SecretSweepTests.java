@@ -787,6 +787,9 @@ class SecretSweepTests {
 
         // A request that only reads is noted when it is refused, and never as done.
         inTheGuide.remove(AuditAction.READ.value());
+        // A question to the model is asked only while the AI features are on, which they are not
+        // here: AiRequestsTests holds its details to the guide.
+        inTheGuide.remove(AuditAction.AI_REQUEST.value());
         assertThat(seen).as("the details of each change").isEqualTo(inTheGuide);
     }
 

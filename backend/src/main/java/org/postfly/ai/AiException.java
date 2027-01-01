@@ -1,6 +1,7 @@
 package org.postfly.ai;
 
 import java.time.Duration;
+import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,6 +30,11 @@ public final class AiException extends RuntimeException {
 
         Reason(String message) {
             this.message = message;
+        }
+
+        /** The name in the metrics and in the audit log, such as {@code invalid_answer}. */
+        public String value() {
+            return name().toLowerCase(Locale.ROOT);
         }
     }
 

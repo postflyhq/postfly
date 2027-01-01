@@ -62,6 +62,14 @@ class AuditSchemas implements ApiSchemas {
                 .optional(AuditLog.ARGUMENTS, listOf(text()))
                 .optional(AuditLog.DURATION_MS, wholeNumber(0, Integer.MAX_VALUE))
                 .optional(AuditLog.TOOL_ERROR, text())
+                .optional(AuditLog.FEATURE, text())
+                .optional(AuditLog.PROVIDER, text())
+                .optional(AuditLog.MODEL, text())
+                .optional(AuditLog.PROMPT, text())
+                .optional(AuditLog.REQUESTS, wholeNumber(1, Integer.MAX_VALUE))
+                .optional(AuditLog.INPUT_TOKENS, wholeNumber(0, Integer.MAX_VALUE))
+                .optional(AuditLog.OUTPUT_TOKENS, wholeNumber(0, Integer.MAX_VALUE))
+                .optional(AuditLog.AI_ERROR, text())
                 .schema();
     }
 }

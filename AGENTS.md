@@ -149,8 +149,10 @@ Whole stack, built from the checkout:
   (`LOCK TABLE`), the note that a session was used (it must not fail when the session is gone),
   the note of an acknowledgement on its attempt (`noteAck`), the count of failed sign-ins for
   an email address (a sum over groups), the counts of the activity (`width_bucket`, the parts
-  of a period) and the two changes of an API key (written back as an entity, the note of its
-  use could undo its revocation). Don't turn one into changes of an entity.
+  of a period), the two changes of an API key (written back as an entity, the note of its
+  use could undo its revocation) and the count of the requests to a model on a day
+  (`AiUsageRepository.reserve`, `ON CONFLICT DO UPDATE ... WHERE`). Don't turn one into changes
+  of an entity.
 - An entity that Hibernate never updates is `@Immutable`: `Event`, `Delivery`,
   `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry`, `InstanceSetting`,
   `McpConfirmation` and `AiUsage`. A delivery changes only through the statements in
@@ -619,6 +621,17 @@ Whole stack, built from the checkout:
   `warn`: their lines of debug have prompts in them.
 - `POSTFLY_AI_DAILY_REQUEST_LIMIT` is held against a count in the database (`ai_usage`, a row for
   each day of UTC), for all instances together and across restarts.
+- A question of a feature goes through its guards (`AiGuards`, `AiRequests`): 20 a minute for
+  each feature at an instance (`AiFeatureLimit`, in memory), then a place of the daily limit for
+  each request, the one asked again too, taken by one statement before it goes (`reserve`). A
+  feature asks outside any transaction, so that no connection is held while the model thinks.
+- A question that went is noted as `ai.request` when it is over, whatever came of it, by whoever
+  asked it: the feature, the provider and the model of the settings, the version of the prompt,
+  the requests, the time and the tokens, and never what was sent or answered. It changes nothing
+  of Postfly, so its entry has a transaction of its own. One that a limit held back asked no
+  model, and is counted in the metrics alone (`AiMetrics`). These are there only while the
+  features are on: `MetricsDocumentationTests` reads them from a registry of their own
+  (`AiMeters`).
 - `GET /api/ai/status` answers while the features are off too, and asks no model. It shows the
   host of the base URL alone (`baseUrlHost`): a gateway can have a token in the path.
 - What goes to a model of a webhook or of the answer of a destination goes through `Redactor`

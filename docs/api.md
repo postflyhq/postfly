@@ -585,10 +585,13 @@ A page has up to `limit` entries: 50 by itself, 200 at most. The pages go on as 
   was done to: a new thing, or the thing in the URL. `targetId` is `null` where there is no such
   thing, such as a refused request whose URL has no id.
 - **`result`** is `ok` for what was done, `denied` for what the caller may not do and for a
-  sign-in that failed, and `error` for what Postfly failed at, by a fault of its own.
+  sign-in that failed, and `error` for what Postfly failed at, by a fault of its own, and for a
+  question to the model that got no answer that could be used.
 - **`details`** has ids, counts and the names of fields, never a value that was sent: no
-  secret, no body and nothing that a webhook brought. A refusal and a fault have the
-  `operation` of the request, and a refusal of a key that lacks a scope has the `scope`.
+  secret, no body and nothing that a webhook brought. For a question to the model, it has the
+  names of the feature and of the model, and never what went to the model or came back. A
+  refusal and a fault have the `operation` of the request, and a refusal of a key that lacks a
+  scope has the `scope`.
 
 ### Actions
 
@@ -616,7 +619,14 @@ A page has up to `limit` entries: 50 by itself, 200 at most. The pages go on as 
 | `delivery.retry` | A failed delivery was sent again. | `eventId`, and the `retryId` of the new delivery |
 | `delivery.bulk_retry` | The failed deliveries to a destination were sent again. Its target is the destination. | `count` |
 | `mcp.tool_call` | An agent called a tool of the MCP server. It has no target. | `tool`, its name; `arguments`, the names of the arguments that the tool takes and was given; `durationMs`; `toolError`, the code of the error if the tool refused what it was given; and for a key that lacks the scope, `scope` |
+| `ai.request` | An AI feature asked the model. It has no target. | `feature`, the feature that asked; `provider` and `model`, as the settings name them; `prompt`, the name and the version of the instructions that went with it; `requests`, how many went, two when the first answer could not be used; `durationMs`; `inputTokens` and `outputTokens`, if the provider said; and without an answer, `aiError`, why, and the `statusCode` of the provider if it answered with an error |
 | `read` | A request that only reads was refused. It has no target. | |
+
+A question to the model is noted when it is over, by whoever asked it, with what it cost:
+`ok` with an answer, and `error` without one. Its `aiError` is `unreachable`, `timeout`,
+`refused`, `rate_limited`, `invalid_answer` or `daily_limit`, which a question can reach with
+its second request. A question that a limit held back before it went asked nothing of the
+model, and is counted in the [metrics](configuration.md#metrics) alone.
 
 ## The OpenAPI document
 

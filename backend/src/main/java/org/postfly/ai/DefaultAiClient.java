@@ -10,7 +10,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Asks the model, and holds what it answered to the schema. An answer that is no JSON, or does not
  * fit, is asked for once more, with the same prompt, so that what was sent is what the disclosure
- * shows.
+ * shows. Every question goes through the guards: the limits before, and the notes after, whatever
+ * came of it.
  */
 final class DefaultAiClient implements AiClient {
 
@@ -22,33 +23,67 @@ final class DefaultAiClient implements AiClient {
 
     private final ModelCall call;
     private final String model;
+    private final AiGuards guards;
 
-    DefaultAiClient(ModelCall call, String model) {
+    DefaultAiClient(ModelCall call, String model, AiGuards guards) {
         this.call = call;
         this.model = model;
+        this.guards = guards;
     }
 
     @Override
     public AiAnswer generate(AiFeature feature, AiPrompt prompt, AnswerSchema schema) {
         long start = System.nanoTime();
+        int requests = 0;
         Long inputTokens = null;
         Long outputTokens = null;
-        for (int request = 1; request <= MOST_REQUESTS; request++) {
-            ModelCall.Reply reply = call.ask(prompt, schema);
-            inputTokens = sum(inputTokens, reply.inputTokens());
-            outputTokens = sum(outputTokens, reply.outputTokens());
-            JsonNode answer = json(reply.text());
-            if (answer != null && schema.fits(answer)) {
-                return new AiAnswer(
-                        answer,
-                        reply.model() == null ? model : reply.model(),
-                        Duration.ofNanos(System.nanoTime() - start),
-                        request,
-                        inputTokens,
-                        outputTokens);
+        AiAnswer answer = null;
+        try {
+            guards.admit(feature);
+            while (answer == null) {
+                if (requests == MOST_REQUESTS) {
+                    throw new AiException(AiException.Reason.INVALID_ANSWER);
+                }
+                guards.reserve();
+                requests++;
+                ModelCall.Reply reply = call.ask(prompt, schema);
+                inputTokens = sum(inputTokens, reply.inputTokens());
+                outputTokens = sum(outputTokens, reply.outputTokens());
+                JsonNode value = json(reply.text());
+                if (value != null && schema.fits(value)) {
+                    answer =
+                            new AiAnswer(
+                                    value,
+                                    reply.model() == null ? model : reply.model(),
+                                    since(start),
+                                    requests,
+                                    inputTokens,
+                                    outputTokens);
+                }
             }
+        } catch (AiException e) {
+            guards.over(
+                    feature,
+                    prompt,
+                    AiOutcome.failed(e, since(start), requests, inputTokens, outputTokens));
+            throw e;
+        } catch (RuntimeException e) {
+            try {
+                guards.over(
+                        feature,
+                        prompt,
+                        AiOutcome.faulted(since(start), requests, inputTokens, outputTokens));
+            } catch (RuntimeException more) {
+                e.addSuppressed(more);
+            }
+            throw e;
         }
-        throw new AiException(AiException.Reason.INVALID_ANSWER);
+        guards.over(feature, prompt, AiOutcome.answered(answer));
+        return answer;
+    }
+
+    private static Duration since(long start) {
+        return Duration.ofNanos(System.nanoTime() - start);
     }
 
     /**

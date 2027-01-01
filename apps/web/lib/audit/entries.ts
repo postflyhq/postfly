@@ -40,6 +40,7 @@ export const ACTIONS = {
   "delivery.retry": "Retry a delivery",
   "delivery.bulk_retry": "Retry what failed at a destination",
   "mcp.tool_call": "Call a tool of the MCP server",
+  "ai.request": "Ask the AI model",
   read: "Read",
 } as const satisfies Record<AuditAction, string>
 

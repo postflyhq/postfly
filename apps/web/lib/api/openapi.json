@@ -2217,6 +2217,7 @@
           "delivery.retry",
           "delivery.bulk_retry",
           "mcp.tool_call",
+          "ai.request",
           "read"
         ]
       },
@@ -2295,6 +2296,36 @@
             "minimum": 0
           },
           "toolError": {
+            "type": "string"
+          },
+          "feature": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "integer",
+            "maximum": 2147483647,
+            "minimum": 1
+          },
+          "inputTokens": {
+            "type": "integer",
+            "maximum": 2147483647,
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "maximum": 2147483647,
+            "minimum": 0
+          },
+          "aiError": {
             "type": "string"
           }
         }

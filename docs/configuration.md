@@ -644,7 +644,8 @@ POSTFLY_AI_API_KEY='sk-...'
   `1000` to `600000`.
 - `POSTFLY_AI_DAILY_REQUEST_LIMIT` is how many requests may go to the model on a day, from `1`
   to `1000000`. The day is the one of UTC, and the count is that of all instances together, in
-  the database, so a restart does not start it again.
+  the database, so a restart does not start it again. A request counts when it goes, also when
+  no answer comes back.
 - `POSTFLY_AI_INCLUDE_VALUES` is whether the values of webhooks go to the model: `true` or
   `false`. While it is `false`, a body goes as its shape: the paths of its JSON, each with the
   type of its values, and how many entries each list has, in a range such as `2-10`. With `true`,
@@ -662,6 +663,13 @@ setting that cannot be used, Postfly does not start and says why.
 The web UI and the API show the host of the base URL and nothing else of it. Postfly sends to it
 whatever address it is: it is a setting of the admin, and not of the API, so
 [Where Postfly may send](#where-postfly-may-send) does not hold for it.
+
+A feature asks the model at most 20 times a minute at an instance. A question whose answer is no
+JSON, or not the JSON that the feature asked for, is asked once more, with the same words, and
+that request counts for the daily limit too. Every question to the model is noted in
+[the audit log](api.md#the-audit-log), with the feature, the model, how long it took and how many
+tokens it had, and never with what was sent or answered. The metrics count them too
+([Metrics](#metrics)).
 
 ## Metrics
 
@@ -702,10 +710,13 @@ actuator.
 | `postfly_acks_total` | `result` | What came of the acknowledgements that destinations were to send. |
 | `postfly_delivery_deferrals_total` | `reason` | The looks at the queue at which a limit of a destination held its due deliveries back. |
 | `postfly_mcp_tool_calls_total` | `tool`, `result` | Calls of the tools of [the MCP server](#the-mcp-server), by what came of them. |
+| `postfly_ai_requests_total` | `feature`, `result` | Questions of [the AI features](#the-ai-features) to the model, by what came of them. |
+| `postfly_ai_request_duration_seconds` | `feature` | How long the questions to the model took, a histogram. |
 
 > [!NOTE]
 > Coming in the next release: `postfly_deliveries_awaiting_ack`, `postfly_acks_total`,
-> `postfly_delivery_deferrals_total` and the state `awaiting_ack`.
+> `postfly_delivery_deferrals_total`, the state `awaiting_ack`, `postfly_ai_requests_total` and
+> `postfly_ai_request_duration_seconds`.
 
 - **`source` is the id of the source,** as the API and the log name it. It is never the slug:
   the slug is the address that the webhooks of the source go to. A webhook to a slug that
@@ -750,6 +761,16 @@ actuator.
   the tool takes; the key called too many tools; or Postfly failed at it, by a fault of its
   own. A call whose arguments do not fit the tool, such as one that the tool does not take, is
   refused before the tool and not counted.
+- **The metrics of the AI features are there while the features are on.** The `feature` of a
+  question is `test`, the test of the connection. The `result` of a question to the model is
+  `ok`, `unreachable`, `timeout`, `refused`, `rate_limited`, `invalid_answer`, `daily_limit`,
+  `feature_limit` or `error`: the model answered; the provider could not be reached; it did
+  not answer in time; it answered with an error, such as for a key that it does not take; it
+  had too many requests; the answer could not be used, also when it was asked for again; the
+  daily limit was reached; the feature asked more than 20 times in a minute; or Postfly failed
+  at it, by a fault of its own. A question whose answer was asked for again is counted once.
+  The histogram has the questions that went to the model, with the request that was asked
+  again, and its buckets go from half a second to 20 minutes.
 
 A queue that grows, or a delivery that is due for long, means that the workers do not keep up
 or that a destination takes them no faster: a destination has a limit on the requests under

@@ -2,14 +2,22 @@ package org.postfly.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
+import io.micrometer.core.instrument.Meter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Clock;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.postfly.ai.redact.Redactor;
+import org.postfly.audit.AuditLog;
 import org.postfly.common.RedactedHeaders;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.ApplicationContext;
 
 /** What the AI features make, and only while they are on. */
 class AiConfigTests {
@@ -18,6 +26,11 @@ class AiConfigTests {
             new ApplicationContextRunner()
                     .withUserConfiguration(AiSettingsConfig.class, AiConfig.class)
                     .withBean(RedactedHeaders.class, () -> RedactedHeaders.parse("Authorization"))
+                    // What the guards need, which the context of the application has.
+                    .withBean(AiUsageRepository.class, () -> mock(AiUsageRepository.class))
+                    .withBean(AuditLog.class, () -> mock(AuditLog.class))
+                    .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
+                    .withBean(Clock.class, Clock::systemUTC)
                     .withPropertyValues(
                             // What a start finds in application.yml for the settings not given.
                             "postfly.ai.enabled=${POSTFLY_AI_ENABLED:false}",
@@ -38,6 +51,7 @@ class AiConfigTests {
                     assertThat(context).doesNotHaveBean(AiClient.class);
                     assertThat(context).doesNotHaveBean(Redactor.class);
                     assertThat(context).doesNotHaveBean(ChatModel.class);
+                    assertThat(aiMeters(context)).isEmpty();
                 });
     }
 
@@ -53,7 +67,20 @@ class AiConfigTests {
                     assertThat(context).hasSingleBean(AiClient.class);
                     assertThat(context).hasSingleBean(Redactor.class);
                     assertThat(context).doesNotHaveBean(ChatModel.class);
+                    // Every feature and result, from the start.
+                    MeterRegistry meters = context.getBean(MeterRegistry.class);
+                    assertThat(meters.find("postfly.ai.requests").counters())
+                            .hasSize(AiFeature.values().length * AiMetrics.results().size());
+                    assertThat(meters.find("postfly.ai.request.duration").timers())
+                            .hasSize(AiFeature.values().length);
                 });
+    }
+
+    /** The metrics of the AI features in the registry of the application. */
+    private static List<Meter> aiMeters(ApplicationContext context) {
+        return context.getBean(MeterRegistry.class).getMeters().stream()
+                .filter(meter -> meter.getId().getName().startsWith("postfly.ai."))
+                .toList();
     }
 
     @Test

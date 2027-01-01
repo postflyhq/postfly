@@ -1,7 +1,10 @@
 package org.postfly.ai;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
+import java.time.Clock;
 import org.postfly.ai.redact.Redactor;
+import org.postfly.audit.AuditLog;
 import org.postfly.common.RawSettings;
 import org.postfly.common.RedactedHeaders;
 import org.springframework.ai.anthropic.AnthropicChatModel;
@@ -25,11 +28,26 @@ import org.springframework.core.env.ConfigurableEnvironment;
 class AiConfig {
 
     @Bean
-    AiClient aiClient(AiSettings settings, ConfigurableEnvironment environment) {
+    AiClient aiClient(
+            AiSettings settings,
+            ConfigurableEnvironment environment,
+            AiUsageRepository usage,
+            AuditLog audit,
+            MeterRegistry meters,
+            Clock clock) {
         String key =
                 AiApiKey.check(
                         settings.provider(), RawSettings.read(environment, AiSettings.API_KEY));
-        return new DefaultAiClient(new ModelCall(chatModel(settings, key)), settings.model());
+        AiRequests guards =
+                new AiRequests(
+                        settings,
+                        new AiFeatureLimit(clock),
+                        usage,
+                        new AiMetrics(meters),
+                        audit,
+                        clock);
+        return new DefaultAiClient(
+                new ModelCall(chatModel(settings, key)), settings.model(), guards);
     }
 
     @Bean

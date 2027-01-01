@@ -533,6 +533,7 @@ export interface components {
       | "delivery.retry"
       | "delivery.bulk_retry"
       | "mcp.tool_call"
+      | "ai.request"
       | "read"
     /** @enum {string} */
     AuditActorType: "user" | "api_key" | "mcp" | "system"
@@ -556,6 +557,14 @@ export interface components {
       arguments?: string[]
       durationMs?: number
       toolError?: string
+      feature?: string
+      provider?: string
+      model?: string
+      prompt?: string
+      requests?: number
+      inputTokens?: number
+      outputTokens?: number
+      aiError?: string
     }
     AuditEntryList: {
       items: components["schemas"]["AuditEntryView"][]

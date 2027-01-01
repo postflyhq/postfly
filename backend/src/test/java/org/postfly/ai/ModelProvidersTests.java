@@ -60,6 +60,53 @@ class ModelProvidersTests {
 
     private static WireMockServer server;
 
+    /** What the clients asked of their guards, which limit nothing unless a test says so. */
+    private static Recording guards;
+
+    /** Guards that note what they are asked, in order, and limit what a test tells them to. */
+    private static final class Recording implements AiGuards {
+
+        final List<String> asked = new ArrayList<>();
+        final List<AiOutcome> outcomes = new ArrayList<>();
+        boolean admits = true;
+        int reservations = Integer.MAX_VALUE;
+        @Nullable RuntimeException fault;
+
+        @Override
+        public void admit(AiFeature feature) {
+            asked.add("admit " + feature.value());
+            if (!admits) {
+                throw new AiException(Reason.FEATURE_LIMIT, null, Duration.ofSeconds(3));
+            }
+        }
+
+        @Override
+        public void reserve() {
+            asked.add("reserve");
+            if (fault != null) {
+                throw fault;
+            }
+            if (reservations-- <= 0) {
+                throw new AiException(Reason.DAILY_LIMIT);
+            }
+        }
+
+        @Override
+        public void over(AiFeature feature, AiPrompt prompt, AiOutcome outcome) {
+            assertThat(prompt).isSameAs(PROMPT);
+            assertThat(outcome.duration()).isPositive();
+            asked.add(
+                    "over %s %s %d %s %s"
+                            .formatted(
+                                    feature.value(),
+                                    outcome.result(),
+                                    outcome.requests(),
+                                    outcome.inputTokens(),
+                                    outcome.outputTokens()));
+            outcomes.add(outcome);
+        }
+    }
+
     /** The fakes, with what each API answers and how it has the parts of a request. */
     enum Fake {
         OPENAI("openai", "/v1/chat/completions", "/v1", "gpt-test"),
@@ -160,6 +207,13 @@ class ModelProvidersTests {
                 new WireMockServer(
                         WireMockConfiguration.options().dynamicPort().bindAddress("127.0.0.1"));
         server.start();
+        // The first request of an SDK loads its classes, which takes longer than the timeout of
+        // the test of the timeout on a machine that is busy.
+        guards = new Recording();
+        for (Fake fake : Fake.values()) {
+            answer(fake, 200, fake.answer("{\"ok\": true, \"reply\": \"pong\"}"));
+            client(fake, KEY).generate(AiFeature.TEST, PROMPT, SCHEMA);
+        }
     }
 
     @AfterAll
@@ -170,6 +224,7 @@ class ModelProvidersTests {
     @BeforeEach
     void forgetEverything() {
         server.resetAll();
+        guards = new Recording();
     }
 
     @ParameterizedTest
@@ -194,6 +249,7 @@ class ModelProvidersTests {
         assertThat(fake.schema(sent)).isEqualTo(JSON.readTree(SCHEMA.json()));
         assertThat(sent.get("model").stringValue()).isEqualTo(fake.model);
         assertThat(fake.key(requests.getFirst())).isEqualTo(KEY);
+        assertThat(guards.asked).containsExactly("admit test", "reserve", "over test ok 1 12 5");
     }
 
     @ParameterizedTest
@@ -209,6 +265,9 @@ class ModelProvidersTests {
         assertThat(requests(fake)).hasSize(DefaultAiClient.MOST_REQUESTS);
         assertThat(requests(fake).get(1).getBodyAsString())
                 .isEqualTo(requests(fake).get(0).getBodyAsString());
+        assertThat(guards.asked)
+                .containsExactly(
+                        "admit test", "reserve", "reserve", "over test invalid_answer 2 24 10");
     }
 
     @ParameterizedTest
@@ -237,6 +296,8 @@ class ModelProvidersTests {
         assertThat(answer.value().get("reply").stringValue()).isEqualTo("pong");
         assertThat(answer.requests()).isEqualTo(2);
         assertThat(answer.inputTokens()).isEqualTo(24);
+        assertThat(guards.asked)
+                .containsExactly("admit test", "reserve", "reserve", "over test ok 2 24 10");
     }
 
     /** No answer within the timeout of the settings. The SDK tries nothing again. */
@@ -250,11 +311,15 @@ class ModelProvidersTests {
                                         .withFixedDelay(4_000)));
         long start = System.nanoTime();
 
-        assertThatThrownBy(() -> client(fake, KEY).generate(AiFeature.TEST, PROMPT, SCHEMA))
+        assertThatThrownBy(() ->
+                        client(fake, KEY, server.port(), 1_000)
+                                .generate(AiFeature.TEST, PROMPT, SCHEMA))
                 .isInstanceOfSatisfying(
                         AiException.class, e -> assertThat(e.reason()).isEqualTo(Reason.TIMEOUT));
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
         assertThat(requests(fake)).hasSize(1);
+        assertThat(guards.asked)
+                .containsExactly("admit test", "reserve", "over test timeout 1 null null");
     }
 
     @ParameterizedTest
@@ -275,6 +340,8 @@ class ModelProvidersTests {
                             assertThat(e.retryAfter()).isEqualTo(Duration.ofSeconds(7));
                         });
         assertThat(requests(fake)).hasSize(1);
+        assertThat(guards.asked).last().isEqualTo("over test rate_limited 1 null null");
+        assertThat(guards.outcomes.getFirst().status()).isEqualTo(429);
     }
 
     /** The words of the provider are not kept: they can repeat a part of the key. */
@@ -300,6 +367,8 @@ class ModelProvidersTests {
                             assertThat(e.getCause()).isNull();
                         })
                 .hasMessage("The AI provider refused the request.");
+        assertThat(guards.asked).last().isEqualTo("over test refused 1 null null");
+        assertThat(guards.outcomes.getFirst().status()).isEqualTo(401);
     }
 
     @ParameterizedTest
@@ -315,6 +384,63 @@ class ModelProvidersTests {
                         AiException.class,
                         e -> assertThat(e.reason()).isEqualTo(Reason.UNREACHABLE))
                 .hasMessage("The AI provider is unreachable.");
+        assertThat(guards.asked).last().isEqualTo("over test unreachable 1 null null");
+    }
+
+    /** A feature that asked too often sends nothing, and is noted as held back. */
+    @ParameterizedTest
+    @EnumSource(Fake.class)
+    void featureThatItsLimitHoldsBackAsksNothing(Fake fake) {
+        answer(fake, 200, fake.answer("{\"ok\": true, \"reply\": \"pong\"}"));
+        guards.admits = false;
+
+        assertThatThrownBy(() -> client(fake, KEY).generate(AiFeature.TEST, PROMPT, SCHEMA))
+                .isInstanceOfSatisfying(
+                        AiException.class,
+                        e -> {
+                            assertThat(e.reason()).isEqualTo(Reason.FEATURE_LIMIT);
+                            assertThat(e.retryAfter()).isEqualTo(Duration.ofSeconds(3));
+                        })
+                .hasMessage("This AI feature has too many requests right now.");
+        assertThat(requests(fake)).isEmpty();
+        assertThat(guards.asked)
+                .containsExactly("admit test", "over test feature_limit 0 null null");
+    }
+
+    /**
+     * Each request takes a place of the daily limit, the one that is tried again too. When there is
+     * none left for it, it does not go, and what the first one cost is noted.
+     */
+    @ParameterizedTest
+    @EnumSource(Fake.class)
+    void requestThatIsTriedAgainNeedsAPlaceOfTheDailyLimitToo(Fake fake) {
+        answer(fake, 200, fake.answer("not JSON"));
+        guards.reservations = 1;
+
+        assertThatThrownBy(() -> client(fake, KEY).generate(AiFeature.TEST, PROMPT, SCHEMA))
+                .isInstanceOfSatisfying(
+                        AiException.class,
+                        e -> assertThat(e.reason()).isEqualTo(Reason.DAILY_LIMIT))
+                .hasMessage("The daily AI limit is reached.");
+        assertThat(requests(fake)).hasSize(1);
+        assertThat(guards.asked)
+                .containsExactly(
+                        "admit test", "reserve", "reserve", "over test daily_limit 1 12 5");
+    }
+
+    /** A fault of Postfly is noted too, as an error, and goes on as it was. */
+    @ParameterizedTest
+    @EnumSource(Fake.class)
+    void faultOnTheWayIsNotedAsAnError(Fake fake) {
+        IllegalStateException fault = new IllegalStateException("The database is gone");
+        guards.fault = fault;
+
+        assertThatThrownBy(() -> client(fake, KEY).generate(AiFeature.TEST, PROMPT, SCHEMA))
+                .isSameAs(fault);
+        assertThat(requests(fake)).isEmpty();
+        assertThat(guards.asked)
+                .containsExactly("admit test", "reserve", "over test error 0 null null");
+        assertThat(guards.outcomes.getFirst().fault()).isTrue();
     }
 
     /** A server of one's own, such as Ollama, takes no key, and is sent none. */
@@ -333,15 +459,20 @@ class ModelProvidersTests {
     }
 
     private static DefaultAiClient client(Fake fake, @Nullable String key, int port) {
+        return client(fake, key, port, 10_000);
+    }
+
+    private static DefaultAiClient client(
+            Fake fake, @Nullable String key, int port, int timeoutMs) {
         Map<String, @Nullable String> set = new HashMap<>();
         set.put(AiSettings.ENABLED, "true");
         set.put(AiSettings.PROVIDER, fake.provider);
         set.put(AiSettings.BASE_URL, "http://127.0.0.1:" + port + fake.basePath);
         set.put(AiSettings.MODEL, fake.model);
-        set.put(AiSettings.TIMEOUT_MS, "1000");
+        set.put(AiSettings.TIMEOUT_MS, Integer.toString(timeoutMs));
         AiSettings settings = AiSettings.parse(set);
         return new DefaultAiClient(
-                new ModelCall(AiConfig.chatModel(settings, key)), settings.model());
+                new ModelCall(AiConfig.chatModel(settings, key)), settings.model(), guards);
     }
 
     private static void answer(Fake fake, int status, String body) {
