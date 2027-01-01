@@ -23,11 +23,15 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.postfly.common.Header;
+import org.postfly.destinations.Destination;
 
 /**
  * The receivers of the skill for those who use Postfly ({@code skills/postfly/examples}), each run
@@ -55,6 +59,12 @@ class ReceiverExamplesTests {
 
     /** A body that is no UTF-8. */
     private static final byte[] NOT_TEXT = {(byte) 0xff, (byte) 0xfe, 0x00, 0x7b};
+
+    /** A row of the table of headers in the skill: the headers that it names, and the rest. */
+    private static final Pattern HEADER_ROW =
+            Pattern.compile("^\\| ([^|]+) \\|", Pattern.MULTILINE);
+
+    private static final Pattern NAMED = Pattern.compile("`([A-Za-z-]+)`");
 
     private static final HttpClient CLIENT =
             HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
@@ -225,6 +235,42 @@ class ReceiverExamplesTests {
             receiver.destroy();
             receiver.waitFor();
         }
+    }
+
+    /** The skill says which headers Postfly sends, and how long a receiver may take. */
+    @Test
+    void skillNamesTheHeadersOfPostflyAndTheTimeout() throws IOException {
+        Path skill = EXAMPLES.resolveSibling("SKILL.md");
+        assumeTrue(Files.exists(skill), "skills/postfly is not next to the backend folder");
+        String text = Files.readString(skill);
+        int start = text.indexOf("\n## Writing a receiver\n");
+        assertThat(start).as("the section of the receiver").isNotNegative();
+        String section = text.substring(start, text.indexOf("\n## ", start + 1));
+        List<String> named = new ArrayList<>();
+        Matcher row = HEADER_ROW.matcher(section);
+        while (row.find()) {
+            Matcher name = NAMED.matcher(row.group(1));
+            while (name.find()) {
+                named.add(name.group(1));
+            }
+        }
+        String prose = section.replaceAll("\\s+", " ");
+
+        assertThat(named)
+                .containsExactlyInAnyOrder(
+                        OutboundHeaders.SIGNATURE,
+                        OutboundHeaders.IDEMPOTENCY_KEY,
+                        OutboundHeaders.EVENT_ID,
+                        OutboundHeaders.DELIVERY_ID,
+                        OutboundHeaders.ATTEMPT,
+                        OutboundHeaders.TEST);
+        assertThat(prose)
+                .contains("`true` on a test request")
+                .contains(
+                        "the timeout of the destination: %d seconds,"
+                                .formatted(
+                                        new Destination("a", "http://127.0.0.1").getTimeoutMs()
+                                                / 1000));
     }
 
     /** A delivery of an event through a connection, with its headers as Postfly sends them. */

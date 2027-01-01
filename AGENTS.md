@@ -556,7 +556,13 @@ Whole stack, built from the checkout:
 ### Skills
 
 - `skills/` has the skills for coding agents, in the format of Agent Skills: a folder for each,
-  with its `SKILL.md`.
+  with its `SKILL.md`, which starts with the name of the folder and a description that says when
+  to use it (`SkillsTests`). A skill is installed alone, away from the repository: it links its
+  own files by their paths, and a guide by its page on postfly.org, which `SkillsTests` follows
+  to the file and the heading of the guide.
+- `skills/postfly` is for those who use Postfly: connecting to it, setting up a provider,
+  writing a receiver, and finding out why webhooks fail. Its table of tools is held to the MCP
+  server (`McpSkillTests`) and its headers to what Postfly sends (`ReceiverExamplesTests`).
 - `skills/postfly/examples` has a receiver of deliveries in TypeScript, Python, Java and Go, each
   one file with nothing but its standard library. `ReceiverExamplesTests` runs each as a program
   and sends it requests that Postfly's own code builds and signs (`OutboundHeaders`,
