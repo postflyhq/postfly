@@ -216,7 +216,8 @@ class RequestSchemaTests {
                 {"name": "Billing", "url": "https://billing.test/hooks?team=a",
                  "headers": {"Authorization": "Bearer a-token-of-the-tests", "X-Env": "production"},
                  "signingSecret": "a-signing-secret-of-the-tests", "timeoutMs": 2500,
-                 "maxConcurrency": 3, "paused": true}
+                 "maxConcurrency": 3, "rateLimitPerMinute": 120, "asyncAck": true,
+                 "ackTimeoutSeconds": 600, "paused": true}
                 """);
     }
 

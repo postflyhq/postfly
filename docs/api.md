@@ -313,14 +313,21 @@ request to a destination looks like.
 
 ### The fields of a destination
 
+> [!NOTE]
+> Coming in the next release: `rateLimitPerMinute`, `asyncAck`, `ackTimeoutSeconds`, and a
+> `timeoutMs` of more than `60000`.
+
 | Field | Default | Meaning |
 |---|---|---|
 | `name` | none, required | What the destination is called. Up to 100 characters, on one line. |
 | `url` | none, required | Where to send: a URL that starts with `http://` or `https://`, of up to 2,000 characters. |
 | `headers` | none | Headers that every request to the destination gets, such as a token: an object with a text for each name. Up to 50. See [The headers of the destination](deliveries.md#2-the-headers-of-the-destination). |
 | `signingSecret` | none | With one, Postfly signs every request, see [Checking that a request comes from Postfly](deliveries.md#checking-that-a-request-comes-from-postfly). Up to 1,000 characters. |
-| `timeoutMs` | `10000` | How long an attempt may take, in milliseconds: `100` to `60000`. |
+| `timeoutMs` | `10000` | How long an attempt may take, in milliseconds: `100` to `600000`, unless [`POSTFLY_DELIVERY_MAX_TIMEOUT_MS`](configuration.md#the-delivery-worker) allows more or less. |
 | `maxConcurrency` | `5` | How many deliveries may be under way to the destination at once: `1` to `1000`. |
+| `rateLimitPerMinute` | none | How many deliveries the destination may get in a minute from each instance of Postfly: `1` to `60000`. See [When a delivery is sent](deliveries.md#when-a-delivery-is-sent). `null` takes the limit away. |
+| `asyncAck` | `false` | Whether the destination takes a delivery with `202` and acknowledges it later, see [Acknowledging later](deliveries.md#acknowledging-later). |
+| `ackTimeoutSeconds` | `1800` | How long the destination has for an acknowledgement, in seconds: `10` to `86400`. |
 | `paused` | `false` | The same as `/pause` and `/resume`. |
 
 - **The headers are secrets as a whole.** An answer has their names (`headerNames`) and no
@@ -388,7 +395,7 @@ Postfly deletes an event with its deliveries once it is older than
 | Parameter | The events that |
 |---|---|
 | `source` | belong to the source with this id |
-| `state` | have a delivery in this state: `PENDING`, `IN_FLIGHT`, `RETRYING`, `SUCCEEDED`, `FAILED` or `FILTERED` |
+| `state` | have a delivery in this state: `PENDING`, `IN_FLIGHT`, `AWAITING_ACK`, `RETRYING`, `SUCCEEDED`, `FAILED` or `FILTERED` |
 | `from` | were received at this time or later |
 | `to` | were received before this time |
 | `q` | have this id or this dedupe key, or a header with exactly this value. Up to 500 characters. |
@@ -423,6 +430,13 @@ A page has up to `limit` events: 50 by itself, 200 at most.
 - **The body has a URL of its own.** It is answered as a file to save
   (`application/octet-stream`), whatever its sender said it is: a body is whatever anyone sent
   to a source, and a browser must not show it as a page of Postfly.
+- **An attempt that its destination acknowledged later** has the acknowledgement: `ackStatus`
+  is `succeeded`, `failed` or `expired`, `ackedAt` when it came or when Postfly found the time
+  for it up, and `ackMessage` what the destination said. An attempt without one has `null` in
+  the three fields. See [Acknowledging later](deliveries.md#acknowledging-later).
+
+> [!NOTE]
+> Coming in the next release: the acknowledgement of an attempt, and `AWAITING_ACK`.
 
 ## Deliveries and stats
 

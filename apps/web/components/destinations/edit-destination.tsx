@@ -87,7 +87,7 @@ export function EditDestination({
         error={error}
         headersError={twice === undefined ? undefined : twiceMessage(twice)}
       />
-      {error && !hasPlace(fieldOf(error), false) ? (
+      {error && !hasPlace(fieldOf(error), form, false) ? (
         <FieldError>{messageOf(error)}</FieldError>
       ) : null}
       <div className="flex flex-wrap gap-2">

@@ -10,6 +10,7 @@ import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -259,6 +260,29 @@ class TrustedProxyTests {
     // A list that cannot be used
 
     /** What the owner of the instance sees in the log, in place of a stack trace. */
+    /**
+     * The acknowledgements of the destinations are counted by the address that they come from,
+     * which the proxy names. Without it, every destination behind the proxy would share one limit.
+     */
+    @Test
+    void acknowledgementsAreCountedByTheAddressThatTheProxyNames() throws Exception {
+        URI address = proxied.resolve("/ack/" + UUID.randomUUID());
+        int sent = 0;
+        HttpResponse<String> refused = null;
+        while (refused == null && sent < 2000) {
+            HttpResponse<String> answer = send(ack(address, "198.51.100.50"));
+            sent++;
+            if (answer.statusCode() == 429) {
+                refused = answer;
+            }
+        }
+
+        assertThat(refused).as("refused after %d", sent).isNotNull();
+        assertThat(send(ack(address, "198.51.100.51")).statusCode())
+                .as("another address behind the proxy")
+                .isEqualTo(401);
+    }
+
     @Test
     void startWithAListThatCannotBeUsedStopsAndSaysWhy(CapturedOutput output) {
         Map<String, Object> settings = SecondPostfly.settings(database);
@@ -321,6 +345,16 @@ class TrustedProxyTests {
                 .header("X-Forwarded-By", "203.0.113.1")
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString("{\"id\": 1}"))
+                .build();
+    }
+
+    /** An acknowledgement as a proxy passes it on, with a token that acknowledges nothing. */
+    private static HttpRequest ack(URI address, String client) {
+        return HttpRequest.newBuilder(address)
+                .header("X-Forwarded-For", client)
+                .header("Authorization", "Bearer " + "A".repeat(43))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"status\": \"succeeded\"}"))
                 .build();
     }
 

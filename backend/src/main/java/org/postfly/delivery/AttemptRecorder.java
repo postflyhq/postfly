@@ -98,6 +98,13 @@ public class AttemptRecorder {
                             retry.delay());
             case DeliveryOutcome.Failed failed ->
                     deliveries.fail(claimed.getId(), claimed.getAttemptCount(), status, error);
+            case DeliveryOutcome.AwaitingAck awaiting -> {
+                if (status == null) {
+                    throw new IllegalArgumentException("A delivery awaits an ack after an answer");
+                }
+                yield deliveries.awaitAck(
+                        claimed.getId(), claimed.getAttemptCount(), status, awaiting.ackTimeout());
+            }
         };
     }
 

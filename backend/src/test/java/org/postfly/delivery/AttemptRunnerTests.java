@@ -38,6 +38,7 @@ import org.postfly.destinations.DestinationRepository;
 import org.postfly.destinations.guard.HostResolver;
 import org.postfly.destinations.guard.TestGuards;
 import org.postfly.events.Event;
+import org.postfly.instance.PublicUrl;
 import org.postfly.logging.LogContext;
 import org.postfly.sources.Source;
 import org.slf4j.MDC;
@@ -79,6 +80,8 @@ class AttemptRunnerTests {
 
     @Autowired private Clock clock;
 
+    @Autowired private PublicUrl publicUrl;
+
     @Autowired private DataSource dataSource;
 
     @Autowired private TestData data;
@@ -97,7 +100,9 @@ class AttemptRunnerTests {
 
     @BeforeEach
     void setUp() {
-        runner = new AttemptRunner(deliveries, sender, recorder, metrics, clock, () -> 0.5);
+        runner =
+                new AttemptRunner(
+                        deliveries, sender, recorder, metrics, clock, publicUrl, () -> 0.5);
         source = data.source("orders");
         destination = data.destination(stub.url("/hooks"));
         connection = data.connection(source, destination);
@@ -306,6 +311,7 @@ class AttemptRunnerTests {
                         recorder,
                         metrics,
                         Clock.fixed(now, ZoneOffset.UTC),
+                        publicUrl,
                         () -> 0.5);
         String in20Seconds =
                 DateTimeFormatter.RFC_1123_DATE_TIME.format(
@@ -343,7 +349,8 @@ class AttemptRunnerTests {
         DeliverySender publicOnly =
                 new DeliverySender(TestGuards.guard(false, HostResolver.system()), cipher, clock);
         toClose.add(publicOnly);
-        AttemptRunner guarded = new AttemptRunner(deliveries, publicOnly, recorder, metrics, clock);
+        AttemptRunner guarded =
+                new AttemptRunner(deliveries, publicOnly, recorder, metrics, clock, publicUrl);
         Delivery delivery = delivery();
 
         guarded.run(data.claim(delivery.getId()));
@@ -389,7 +396,8 @@ class AttemptRunnerTests {
         DeliverySender publicOnly =
                 new DeliverySender(TestGuards.guard(false, HostResolver.system()), cipher, clock);
         toClose.add(publicOnly);
-        AttemptRunner guarded = new AttemptRunner(deliveries, publicOnly, recorder, metrics, clock);
+        AttemptRunner guarded =
+                new AttemptRunner(deliveries, publicOnly, recorder, metrics, clock, publicUrl);
         Delivery delivery = delivery();
         Counted before = counted();
 
@@ -426,7 +434,8 @@ class AttemptRunnerTests {
     @Test
     void waitIsPlacedWithinTheJitterByTheRoll() {
         AttemptRunner shortest =
-                new AttemptRunner(deliveries, sender, recorder, metrics, clock, () -> 0.0);
+                new AttemptRunner(
+                        deliveries, sender, recorder, metrics, clock, publicUrl, () -> 0.0);
         stub.answer(status(500));
         Delivery delivery = delivery();
 
@@ -700,9 +709,154 @@ class AttemptRunnerTests {
         assertThat(stub.request().header("Postfly-Signature")).matches("t=\\d+,v1=[0-9a-f]{64}");
     }
 
+    // A destination that acknowledges later
+
+    @Test
+    void destinationThatAcknowledgesLaterIsToldWhereAndWithWhatToAcknowledge() {
+        acknowledgesLater();
+        stub.answer(status(202));
+        Delivery delivery = delivery();
+
+        runner.run(data.claim(delivery.getId()));
+
+        StubDestination.Request request = stub.request();
+        assertThat(request.header("Postfly-Ack-Url"))
+                .isEqualTo(publicUrl.value() + "/ack/" + delivery.getId());
+        String token = request.header("Postfly-Ack-Token");
+        assertThat(token).as("32 random bytes in Base64url").matches("[A-Za-z0-9_-]{43}");
+        assertThat(ackTokenHash(delivery))
+                .as("the SHA-256 of the token, and not the token")
+                .isEqualTo(AckToken.hash(token));
+    }
+
+    @Test
+    void acceptedDeliveryAwaitsTheAckUntilItsTimeIsOver() {
+        acknowledgesLater();
+        destination.setAckTimeoutSeconds(600);
+        destinations.saveAndFlush(destination);
+        stub.answer(answer(202, "working on it"));
+        Delivery delivery = delivery();
+        Counted before = counted();
+        double awaitingBefore = entered("awaiting_ack");
+
+        runner.run(data.claim(delivery.getId()));
+
+        Delivery after = find(delivery);
+        assertThat(after.getState()).isEqualTo(DeliveryState.AWAITING_ACK);
+        assertThat(after.getAttemptCount()).isEqualTo(1);
+        assertThat(after.getLastStatus()).isEqualTo(202);
+        assertThat(after.getLastError()).isNull();
+        assertThat(after.getNextAttemptAt()).isNull();
+        assertThat(after.getLockedUntil()).as("no worker holds it").isNull();
+        assertThat(secondsToTheDeadline(delivery)).isBetween(590.0, 600.0);
+        DeliveryAttempt attempt = attempts.findByDeliveryId(delivery.getId()).getFirst();
+        assertThat(attempt.getStatusCode()).isEqualTo(202);
+        assertThat(attempt.getResponseSnippet()).isEqualTo("working on it");
+        assertThat(attempt.getAckStatus()).as("nothing acknowledged yet").isNull();
+        assertThat(entered("awaiting_ack")).isEqualTo(awaitingBefore + 1);
+        assertThat(counted().succeeded()).isEqualTo(before.succeeded());
+    }
+
+    @Test
+    void otherAnswerWith2xxOfADestinationThatAcknowledgesLaterIsDelivered() {
+        acknowledgesLater();
+        stub.answer(status(200));
+        Delivery delivery = delivery();
+
+        runner.run(data.claim(delivery.getId()));
+
+        Delivery after = find(delivery);
+        assertThat(after.getState()).isEqualTo(DeliveryState.SUCCEEDED);
+        assertThat(after.getAckDeadline()).isNull();
+    }
+
+    @Test
+    void everyAttemptCarriesATokenOfItsOwn() {
+        acknowledgesLater();
+        stub.answer(status(503), status(202));
+        Delivery delivery = delivery();
+
+        runner.run(data.claim(delivery.getId()));
+        makeDue(delivery);
+        runner.run(data.claim(delivery.getId()));
+
+        List<String> tokens =
+                stub.requests().stream().map(r -> r.header("Postfly-Ack-Token")).toList();
+        assertThat(tokens).hasSize(2).doesNotHaveDuplicates();
+        assertThat(ackTokenHash(delivery))
+                .as("the token of the first attempt acknowledges nothing")
+                .isEqualTo(AckToken.hash(tokens.get(1)));
+        assertThat(find(delivery).getState()).isEqualTo(DeliveryState.AWAITING_ACK);
+    }
+
+    @Test
+    void tokenOfAnAttemptIsNotInTheLog(CapturedOutput output) {
+        acknowledgesLater();
+        stub.answer(status(202));
+        Delivery delivery = delivery();
+
+        runner.run(data.claim(delivery.getId()));
+
+        String token = stub.request().header("Postfly-Ack-Token");
+        assertThat(token).isNotBlank();
+        assertThat(output.getAll()).doesNotContain(token);
+    }
+
+    @Test
+    void destinationThatAnswersAtOnceIsToldNothingAboutAnAck() {
+        stub.answer(status(202));
+        Delivery delivery = delivery();
+
+        runner.run(data.claim(delivery.getId()));
+
+        assertThat(stub.request().names()).doesNotContain("Postfly-Ack-Url", "Postfly-Ack-Token");
+        assertThat(ackTokenHash(delivery)).isNull();
+        assertThat(find(delivery).getState())
+                .as("202 is a 2xx like any other")
+                .isEqualTo(DeliveryState.SUCCEEDED);
+    }
+
+    @Test
+    void nothingIsSentToADestinationThatAcknowledgesLaterForAClaimThatAnotherHasFollowed() {
+        acknowledgesLater();
+        Delivery delivery = delivery();
+        Delivery first = data.claim(delivery.getId());
+        jdbc.sql("UPDATE deliveries SET state = 'RETRYING', next_attempt_at = now() WHERE id = ?")
+                .param(delivery.getId())
+                .update();
+        data.claim(delivery.getId());
+
+        runner.run(first);
+
+        assertThat(stub.connections()).isZero();
+        assertThat(ackTokenHash(delivery)).as("the first claim holds no token").isNull();
+    }
+
     /** A pending delivery of a new event through the connection, due now. */
     private Delivery delivery() {
         return data.delivery(data.event(source), connection);
+    }
+
+    private void acknowledgesLater() {
+        destination.setAsyncAck(true);
+        destination = destinations.saveAndFlush(destination);
+    }
+
+    private byte[] ackTokenHash(Delivery delivery) {
+        return jdbc.sql("SELECT ack_token_hash FROM deliveries WHERE id = ?")
+                .param(delivery.getId())
+                .query((rs, n) -> rs.getBytes(1))
+                .list()
+                .getFirst();
+    }
+
+    private double secondsToTheDeadline(Delivery delivery) {
+        return jdbc.sql(
+                        "SELECT extract(epoch FROM ack_deadline - now())::float8 FROM deliveries"
+                                + " WHERE id = ?")
+                .param(delivery.getId())
+                .query(Double.class)
+                .single();
     }
 
     private Delivery find(Delivery delivery) {
@@ -715,7 +869,7 @@ class AttemptRunnerTests {
     }
 
     private AttemptRunner applicationRunner() {
-        return new AttemptRunner(deliveries, sender, recorder, metrics, clock);
+        return new AttemptRunner(deliveries, sender, recorder, metrics, clock, publicUrl);
     }
 
     private Counted counted() {

@@ -3,10 +3,13 @@ package org.postfly.delivery;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -71,6 +74,13 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
     /** How many deliveries a worker is sending right now. */
     @Query("select count(d) from Delivery d where d.state = IN_FLIGHT")
     long countInFlight();
+
+    /**
+     * How many deliveries await the acknowledgement of their destination, through the partial index
+     * {@code deliveries_awaiting_ack}.
+     */
+    @Query("select count(d) from Delivery d where d.state = AWAITING_ACK")
+    long countAwaitingAck();
 
     /**
      * How many deliveries are due: waiting, with their time come, to a destination that is not
@@ -382,9 +392,11 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
      * database's clock. Deliveries to a paused destination stay where they are.
      *
      * <p>A destination gets no more than it has room for: the number of deliveries that may be in
-     * flight to it at once, less those that the caller says it has in flight there already. What
-     * does not fit stays in the queue, due as before, and does not keep the deliveries to other
-     * destinations waiting.
+     * flight to it at once, less those that the caller says it has in flight there already. One
+     * with a rate limit also gets no more than is left of it: the number of deliveries that it may
+     * get in a minute, less those that the caller says it has claimed for it in the last minute.
+     * What does not fit stays in the queue, due as before, with its attempts as they were, and does
+     * not keep the deliveries to other destinations waiting.
      *
      * <p>No delivery is handed out twice: callers that claim at the same moment, in this instance
      * or in another one, get different deliveries. A claim does not last for ever. It ends at
@@ -398,25 +410,29 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
      * @param leaseMargin the time a caller has on top of the destination's timeout
      * @param inFlight how many deliveries the caller has in flight right now, by the id of their
      *     destination. A destination that is left out has none.
+     * @param claimedInTheLastMinute how many deliveries the caller has claimed in the last minute,
+     *     by the id of their destination. A destination that is left out has had none.
      * @return the claimed deliveries, the longest due first
      */
-    default List<Delivery> claimDue(int limit, Duration leaseMargin, Map<UUID, Integer> inFlight) {
+    default List<Delivery> claimDue(
+            int limit,
+            Duration leaseMargin,
+            Map<UUID, Integer> inFlight,
+            Map<UUID, Integer> claimedInTheLastMinute) {
         if (limit <= 0) {
             return List.of();
         }
-        // Copied first: the worker's attempts change the map while this reads it.
-        List<Map.Entry<UUID, Integer>> entries = List.copyOf(inFlight.entrySet());
-        UUID[] destinationIds = new UUID[entries.size()];
-        Integer[] counts = new Integer[entries.size()];
-        for (int i = 0; i < entries.size(); i++) {
-            destinationIds[i] = entries.get(i).getKey();
-            counts[i] = entries.get(i).getValue();
-        }
-        return claimDue(limit, leaseMargin.toMillis(), destinationIds, counts);
+        Busy busy = Busy.of(inFlight, claimedInTheLastMinute);
+        return claimDue(limit, leaseMargin.toMillis(), busy.ids(), busy.inFlight(), busy.claimed());
+    }
+
+    /** As {@link #claimDue(int, Duration, Map, Map)}, for a caller that has claimed none lately. */
+    default List<Delivery> claimDue(int limit, Duration leaseMargin, Map<UUID, Integer> inFlight) {
+        return claimDue(limit, leaseMargin, inFlight, Map.of());
     }
 
     /**
-     * The statement behind {@link #claimDue(int, Duration, Map)}, which is the one to call.
+     * The statement behind {@link #claimDue(int, Duration, Map, Map)}, which is the one to call.
      *
      * <p>It goes through the destinations and takes from each one the deliveries it has room for,
      * the longest due first. With the index on the destination and the due time, that reads only
@@ -429,8 +445,10 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
      * <p>A caller without a transaction gets one for this statement, so that the claim is committed
      * whatever the connection pool does with statements outside a transaction.
      *
-     * @param destinationIds the destinations that the caller has deliveries in flight to
-     * @param inFlight how many, in the same order
+     * @param destinationIds the destinations that the caller has deliveries in flight to, or has
+     *     claimed deliveries for in the last minute
+     * @param inFlight how many are in flight, in the same order
+     * @param claimed how many were claimed in the last minute, in the same order
      */
     @Transactional
     @Query(
@@ -439,8 +457,10 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
                     WITH due AS (
                       SELECT next.id, next.due_at, dst.timeout_ms
                       FROM destinations dst
-                      LEFT JOIN unnest(CAST(:destinationIds AS uuid[]), CAST(:inFlight AS int[]))
-                        AS busy (destination_id, in_flight) ON busy.destination_id = dst.id
+                      LEFT JOIN unnest(CAST(:destinationIds AS uuid[]), CAST(:inFlight AS int[]),
+                                       CAST(:claimed AS int[]))
+                        AS busy (destination_id, in_flight, claimed)
+                        ON busy.destination_id = dst.id
                       CROSS JOIN LATERAL (
                         SELECT d.id, d.next_attempt_at AS due_at
                         FROM deliveries d
@@ -449,7 +469,11 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
                           AND d.next_attempt_at <= now()
                         ORDER BY d.next_attempt_at
                         LIMIT LEAST(
-                          GREATEST(dst.max_concurrency - COALESCE(busy.in_flight, 0), 0), :limit)
+                          GREATEST(dst.max_concurrency - COALESCE(busy.in_flight, 0), 0),
+                          GREATEST(
+                            COALESCE(dst.rate_limit_per_minute - COALESCE(busy.claimed, 0), :limit),
+                            0),
+                          :limit)
                         FOR UPDATE SKIP LOCKED
                       ) next
                       WHERE NOT dst.paused
@@ -471,7 +495,75 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
                     SELECT * FROM claimed ORDER BY due_at, id
                     """,
             nativeQuery = true)
-    List<Delivery> claimDue(int limit, long marginMs, UUID[] destinationIds, Integer[] inFlight);
+    List<Delivery> claimDue(
+            int limit, long marginMs, UUID[] destinationIds, Integer[] inFlight, Integer[] claimed);
+
+    /**
+     * The limits that hold back deliveries that are due, at the destinations that the caller has
+     * deliveries in flight to or has claimed deliveries for in the last minute: each time that such
+     * a destination is at its limit of deliveries in flight ({@code concurrency}), or at its rate
+     * limit ({@code rate}), and has a delivery that is due. A paused destination is left out.
+     *
+     * @param inFlight as for {@link #claimDue(int, Duration, Map, Map)}
+     * @param claimedInTheLastMinute as for {@link #claimDue(int, Duration, Map, Map)}
+     * @return the name of each limit that holds a destination back, once for each destination
+     */
+    default List<String> heldBack(
+            Map<UUID, Integer> inFlight, Map<UUID, Integer> claimedInTheLastMinute) {
+        Busy busy = Busy.of(inFlight, claimedInTheLastMinute);
+        if (busy.ids().length == 0) {
+            return List.of();
+        }
+        return heldBack(busy.ids(), busy.inFlight(), busy.claimed());
+    }
+
+    /** The statement behind {@link #heldBack(Map, Map)}, which is the one to call. */
+    @Query(
+            value =
+                    """
+                    SELECT held.name
+                    FROM unnest(CAST(:destinationIds AS uuid[]), CAST(:inFlight AS int[]),
+                                CAST(:claimed AS int[]))
+                      AS busy (destination_id, in_flight, claimed)
+                    JOIN destinations dst ON dst.id = busy.destination_id
+                    CROSS JOIN LATERAL (VALUES
+                      ('concurrency', busy.in_flight >= dst.max_concurrency),
+                      ('rate', busy.claimed >= dst.rate_limit_per_minute)
+                    ) AS held (name, holds)
+                    WHERE held.holds
+                      AND NOT dst.paused
+                      AND EXISTS (
+                        SELECT 1
+                        FROM deliveries d
+                        WHERE d.destination_id = dst.id
+                          AND d.state IN ('PENDING', 'RETRYING')
+                          AND d.next_attempt_at <= now())
+                    """,
+            nativeQuery = true)
+    List<String> heldBack(UUID[] destinationIds, Integer[] inFlight, Integer[] claimed);
+
+    /**
+     * What a caller has under way at its destinations, as the statements of the queue take it: one
+     * id for each destination that has either, with 0 for what it lacks.
+     */
+    record Busy(UUID[] ids, Integer[] inFlight, Integer[] claimed) {
+
+        static Busy of(Map<UUID, Integer> inFlight, Map<UUID, Integer> claimed) {
+            // Copied first: the worker's attempts change the map of what is in flight while this
+            // reads it.
+            Map<UUID, Integer> flying = Map.copyOf(inFlight);
+            Set<UUID> ids = new LinkedHashSet<>(flying.keySet());
+            ids.addAll(claimed.keySet());
+            UUID[] all = ids.toArray(UUID[]::new);
+            Integer[] inFlightCounts = new Integer[all.length];
+            Integer[] claimedCounts = new Integer[all.length];
+            for (int i = 0; i < all.length; i++) {
+                inFlightCounts[i] = flying.getOrDefault(all[i], 0);
+                claimedCounts[i] = claimed.getOrDefault(all[i], 0);
+            }
+            return new Busy(all, inFlightCounts, claimedCounts);
+        }
+    }
 
     /**
      * The claimed delivery with its event, its connection and its destination, all loaded in one
@@ -541,6 +633,63 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
     }
 
     /**
+     * Ends a claimed attempt at a destination that took the delivery with 202 and acknowledges it
+     * later: the delivery awaits the acknowledgement until the time is over. See {@link #succeed}
+     * for the return value.
+     *
+     * @param status the HTTP status of the destination's answer
+     * @param ackTimeout how long the destination has for the acknowledgement
+     */
+    default boolean awaitAck(UUID id, int attemptNumber, int status, Duration ackTimeout) {
+        return awaitAck(id, attemptNumber, status, ackTimeout.toMillis()) > 0;
+    }
+
+    /**
+     * The statement behind {@link #awaitAck(UUID, int, int, Duration)}, which is the one to call.
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value =
+                    """
+                    UPDATE deliveries
+                    SET state = 'AWAITING_ACK',
+                        ack_deadline = now() + :ackTimeoutMs * interval '1 millisecond',
+                        next_attempt_at = NULL,
+                        locked_until = NULL,
+                        last_status = :status,
+                        last_error = NULL,
+                        updated_at = now()
+                    WHERE id = :id
+                      AND state = 'IN_FLIGHT'
+                      AND attempt_count = :attemptNumber
+                    """,
+            nativeQuery = true)
+    int awaitAck(UUID id, int attemptNumber, int status, long ackTimeoutMs);
+
+    /**
+     * Keeps the hash of the token that a claimed attempt is about to carry, before the request is
+     * sent, so that the acknowledgement can be held against it. It replaces the hash of the attempt
+     * before, whose token then acknowledges nothing.
+     *
+     * @param attemptNumber the delivery's attempt count as the claim returned it
+     * @return {@code 1} while the claim is the caller's, {@code 0} when it is not: then do not send
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value =
+                    """
+                    UPDATE deliveries
+                    SET ack_token_hash = :hash
+                    WHERE id = :id
+                      AND state = 'IN_FLIGHT'
+                      AND attempt_count = :attemptNumber
+                    """,
+            nativeQuery = true)
+    int holdAckToken(UUID id, int attemptNumber, byte[] hash);
+
+    /**
      * The statement behind {@link #succeed}, {@link #retryLater} and {@link #fail}, which are the
      * ones to call.
      *
@@ -572,6 +721,156 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
             String error,
             boolean retry,
             long delayMs);
+
+    /**
+     * A delivery with what an acknowledgement needs of it: the connection, whose retry policy says
+     * whether a delivery that failed is tried again.
+     */
+    @Query(
+            """
+            SELECT d FROM Delivery d
+            JOIN FETCH d.connection
+            WHERE d.id = :id
+            """)
+    Optional<Delivery> findForAck(UUID id);
+
+    /**
+     * Ends the wait of a delivery whose destination acknowledged it as done.
+     *
+     * <p>This and the two methods after it change the delivery only while it awaits the
+     * acknowledgement of this attempt, with this token, and its time for it is not up: it awaits an
+     * acknowledgement, its attempt count is the one that the acknowledgement was read with, the
+     * hash is the one of its token, and its {@code ack_deadline} is not over, by the database's
+     * clock. They return whether they changed it. {@code false} means that something else ended the
+     * wait first, another acknowledgement or the worker, or that the time is up.
+     *
+     * @param attemptNumber the delivery's attempt count when the acknowledgement was read
+     * @param hash the SHA-256 of the token that the acknowledgement brought
+     */
+    default boolean ackSucceeded(UUID id, int attemptNumber, byte[] hash) {
+        return endWait(
+                        id,
+                        attemptNumber,
+                        hash,
+                        DeliveryState.SUCCEEDED.name(),
+                        null,
+                        false,
+                        0,
+                        false)
+                > 0;
+    }
+
+    /**
+     * Ends the wait of a delivery whose destination acknowledged it as failed and asked for another
+     * attempt: it is due again after the delay. See {@link #ackSucceeded} for the return value.
+     *
+     * @param error what the delivery says went wrong, in Postfly's words
+     */
+    default boolean ackRetry(
+            UUID id, int attemptNumber, byte[] hash, String error, Duration delay) {
+        return endWait(
+                        id,
+                        attemptNumber,
+                        hash,
+                        DeliveryState.RETRYING.name(),
+                        error,
+                        true,
+                        delay.toMillis(),
+                        false)
+                > 0;
+    }
+
+    /**
+     * Ends the wait of a delivery whose destination acknowledged it as failed, for good. See {@link
+     * #ackSucceeded} for the return value.
+     *
+     * @param error what the delivery says went wrong, in Postfly's words
+     */
+    default boolean ackFailed(UUID id, int attemptNumber, byte[] hash, String error) {
+        return endWait(id, attemptNumber, hash, DeliveryState.FAILED.name(), error, false, 0, false)
+                > 0;
+    }
+
+    /**
+     * The ids of the deliveries whose time to be acknowledged is up, by the database's clock, the
+     * longest overdue first.
+     *
+     * @param limit how many to return at most
+     */
+    @Query(
+            value =
+                    """
+                    SELECT id
+                    FROM deliveries
+                    WHERE state = 'AWAITING_ACK'
+                      AND ack_deadline < now()
+                    ORDER BY ack_deadline
+                    LIMIT :limit
+                    """,
+            nativeQuery = true)
+    List<UUID> findLateForAck(int limit);
+
+    /**
+     * Ends the wait of a delivery whose time to be acknowledged is up: it is due again after the
+     * delay, or it failed for good without one. It changes the delivery only while it awaits the
+     * acknowledgement of this attempt, as {@link #ackSucceeded} does, and only once the time is up.
+     *
+     * @param attemptNumber the delivery's attempt count when it was found
+     * @param hash the SHA-256 of the token of that attempt
+     * @param error what the delivery says went wrong, in Postfly's words
+     * @param delay the wait until the next attempt, or {@code null} if there is none
+     * @return whether it changed the delivery
+     */
+    default boolean endLateWait(
+            UUID id, int attemptNumber, byte[] hash, String error, @Nullable Duration delay) {
+        DeliveryState state = delay == null ? DeliveryState.FAILED : DeliveryState.RETRYING;
+        return endWait(
+                        id,
+                        attemptNumber,
+                        hash,
+                        state.name(),
+                        error,
+                        delay != null,
+                        delay == null ? 0 : delay.toMillis(),
+                        true)
+                > 0;
+    }
+
+    /**
+     * The statement behind {@link #ackSucceeded}, {@link #ackRetry}, {@link #ackFailed} and {@link
+     * #endLateWait}, which are the ones to call. The status of the answer that took the delivery
+     * stays.
+     *
+     * @param late whether the time to be acknowledged must be up, or must not be
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value =
+                    """
+                    UPDATE deliveries
+                    SET state = :state,
+                        ack_deadline = NULL,
+                        next_attempt_at =
+                          CASE WHEN :retry THEN now() + :delayMs * interval '1 millisecond' END,
+                        last_error = :error,
+                        updated_at = now()
+                    WHERE id = :id
+                      AND state = 'AWAITING_ACK'
+                      AND attempt_count = :attemptNumber
+                      AND ack_token_hash = :hash
+                      AND (ack_deadline < now()) = :late
+                    """,
+            nativeQuery = true)
+    int endWait(
+            UUID id,
+            int attemptNumber,
+            byte[] hash,
+            String state,
+            String error,
+            boolean retry,
+            long delayMs,
+            boolean late);
 
     /**
      * Puts the deliveries back in the queue whose claim has run out: they are in flight, and the

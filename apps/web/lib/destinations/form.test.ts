@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest"
 import document from "../api/openapi.json"
 import type { components } from "../api/schema"
 import {
+  ACK_TIMEOUT_SECONDS,
   addHeader,
   changeAdded,
   changeKnown,
@@ -35,6 +36,9 @@ const destination = (more: Partial<Destination> = {}): Destination => ({
   signingSecretHint: null,
   timeoutMs: 10_000,
   maxConcurrency: 5,
+  rateLimitPerMinute: null,
+  asyncAck: false,
+  ackTimeoutSeconds: 1800,
   paused: false,
   createdAt: "2026-12-17T10:00:00Z",
   updatedAt: "2026-12-17T10:00:00Z",
@@ -54,26 +58,39 @@ describe("the fields that the form has a place for", () => {
     expect([...DESTINATION_FIELDS].sort()).toEqual(Object.keys(DestinationChange.properties).sort())
   })
 
-  test("are all there in the form of a new destination", () => {
+  const acknowledgesLater = typed({ asyncAck: true })
+
+  test("are all there in the form of a new destination that acknowledges later", () => {
     for (const field of DESTINATION_FIELDS) {
-      expect(hasPlace(field, true), field).toBe(true)
+      expect(hasPlace(field, acknowledgesLater, true), field).toBe(true)
     }
   })
 
   test("are there in the settings, but for the pause, which has buttons of its own", () => {
-    expect(DESTINATION_FIELDS.filter((field) => hasPlace(field, false))).toEqual([
-      "name",
-      "url",
-      "headers",
-      "signingSecret",
-      "timeoutMs",
-      "maxConcurrency",
-    ])
+    expect(DESTINATION_FIELDS.filter((field) => hasPlace(field, acknowledgesLater, false))).toEqual(
+      [
+        "name",
+        "url",
+        "headers",
+        "signingSecret",
+        "timeoutMs",
+        "maxConcurrency",
+        "rateLimitPerMinute",
+        "asyncAck",
+        "ackTimeoutSeconds",
+      ]
+    )
+  })
+
+  test("have the time to acknowledge while the destination acknowledges later, and only then", () => {
+    expect(hasPlace("ackTimeoutSeconds", NEW_DESTINATION, true)).toBe(false)
+    expect(hasPlace("ackTimeoutSeconds", NEW_DESTINATION, false)).toBe(false)
+    expect(hasPlace("asyncAck", NEW_DESTINATION, false)).toBe(true)
   })
 
   test("are told from a field that the form does not have, and from none", () => {
-    expect(hasPlace("connectionIds", true)).toBe(false)
-    expect(hasPlace(undefined, true)).toBe(false)
+    expect(hasPlace("connectionIds", acknowledgesLater, true)).toBe(false)
+    expect(hasPlace(undefined, acknowledgesLater, true)).toBe(false)
   })
 })
 
@@ -92,6 +109,10 @@ describe("a new destination", () => {
 
     expect(number("timeoutMs")).toBe(TIMEOUT_MS)
     expect(number("maxConcurrency")).toBe(MAX_CONCURRENCY)
+    expect(number("ackTimeoutSeconds")).toBe(ACK_TIMEOUT_SECONDS)
+    expect(java).toMatch(/private boolean asyncAck;/)
+    // No limit a minute: the field is a number that can be null, and starts as null.
+    expect(java).toMatch(/private Integer rateLimitPerMinute;/)
   })
 
   test("starts with nothing but a destination that is not paused", () => {
@@ -100,6 +121,9 @@ describe("a new destination", () => {
       url: "",
       timeout: "",
       concurrency: "",
+      rateLimit: "",
+      asyncAck: false,
+      ackTimeout: "",
       signingSecret: "",
       unsigned: false,
       known: [],
@@ -113,6 +137,7 @@ describe("a new destination", () => {
     expect(newDestination(typed({ name: " Billing ", url: "billing" }))).toEqual({
       name: " Billing ",
       url: "billing",
+      asyncAck: false,
       paused: false,
     })
   })
@@ -126,6 +151,9 @@ describe("a new destination", () => {
         signingSecret: "s3cret",
         timeout: "2500",
         concurrency: "20",
+        rateLimit: "60",
+        asyncAck: true,
+        ackTimeout: "600",
         paused: true,
       })
     ).toEqual({
@@ -135,14 +163,23 @@ describe("a new destination", () => {
       signingSecret: "s3cret",
       timeoutMs: 2500,
       maxConcurrency: 20,
+      rateLimitPerMinute: 60,
+      asyncAck: true,
+      ackTimeoutSeconds: 600,
       paused: true,
     })
   })
 
   test("sends a number that is none as it was typed, for the API to refuse", () => {
-    expect(newDestination(typed({ timeout: "soon", concurrency: "1.5" }))).toMatchObject({
+    expect(
+      newDestination(
+        typed({ timeout: "soon", concurrency: "1.5", rateLimit: "often", ackTimeout: "later" })
+      )
+    ).toMatchObject({
       timeoutMs: "soon",
       maxConcurrency: "1.5",
+      rateLimitPerMinute: "often",
+      ackTimeoutSeconds: "later",
     })
   })
 })
@@ -156,6 +193,9 @@ describe("the form of a destination that there is", () => {
         signingSecretHint: "cret",
         timeoutMs: 2500,
         maxConcurrency: 20,
+        rateLimitPerMinute: 60,
+        asyncAck: true,
+        ackTimeoutSeconds: 600,
         paused: true,
       })
     )
@@ -165,6 +205,9 @@ describe("the form of a destination that there is", () => {
       url: "https://billing.example.test/hooks",
       timeout: "2500",
       concurrency: "20",
+      rateLimit: "60",
+      asyncAck: true,
+      ackTimeout: "600",
       signingSecret: "",
       unsigned: false,
       known: [
@@ -175,6 +218,10 @@ describe("the form of a destination that there is", () => {
       noHeaders: false,
       paused: true,
     })
+  })
+
+  test("has nothing for a limit a minute that the destination does not have", () => {
+    expect(formOf(destination()).rateLimit).toBe("")
   })
 
   test("has no headers when the API cannot read them", () => {
@@ -306,6 +353,13 @@ describe("a change of a destination", () => {
     expect(destinationChange({ ...form, concurrency: "20" }, before)).toEqual({
       maxConcurrency: 20,
     })
+    expect(destinationChange({ ...form, rateLimit: "60" }, before)).toEqual({
+      rateLimitPerMinute: 60,
+    })
+    expect(destinationChange({ ...form, asyncAck: true }, before)).toEqual({ asyncAck: true })
+    expect(destinationChange({ ...form, ackTimeout: "600" }, before)).toEqual({
+      ackTimeoutSeconds: 600,
+    })
     expect(changesNothing(destinationChange({ ...form, name: "Payments" }, before))).toBe(false)
   })
 
@@ -313,6 +367,28 @@ describe("a change of a destination", () => {
     expect(destinationChange({ ...form, timeout: "" }, before)).toEqual({ timeoutMs: "" })
     expect(destinationChange({ ...form, concurrency: "many" }, before)).toEqual({
       maxConcurrency: "many",
+    })
+    expect(destinationChange({ ...form, rateLimit: "often" }, before)).toEqual({
+      rateLimitPerMinute: "often",
+    })
+    expect(destinationChange({ ...form, ackTimeout: "" }, before)).toEqual({
+      ackTimeoutSeconds: "",
+    })
+  })
+
+  test("stops the acknowledgement later and keeps the time for it", () => {
+    const later = destination({ asyncAck: true, ackTimeoutSeconds: 600 })
+
+    expect(destinationChange({ ...formOf(later), asyncAck: false }, later)).toEqual({
+      asyncAck: false,
+    })
+  })
+
+  test("takes the limit a minute away when it was emptied", () => {
+    const limited = destination({ rateLimitPerMinute: 60 })
+
+    expect(destinationChange({ ...formOf(limited), rateLimit: "" }, limited)).toEqual({
+      rateLimitPerMinute: null,
     })
   })
 

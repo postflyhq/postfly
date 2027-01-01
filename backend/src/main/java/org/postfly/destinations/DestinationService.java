@@ -59,22 +59,44 @@ public class DestinationService {
     static final String SIGNING_SECRET = "signingSecret";
     static final String TIMEOUT_MS = "timeoutMs";
     static final String MAX_CONCURRENCY = "maxConcurrency";
+    static final String RATE_LIMIT_PER_MINUTE = "rateLimitPerMinute";
+    static final String ASYNC_ACK = "asyncAck";
+    static final String ACK_TIMEOUT_SECONDS = "ackTimeoutSeconds";
     static final String PAUSED = "paused";
 
     /** The fields that a request can name. */
     public static final Set<String> FIELDS =
-            Set.of(NAME, URL, HEADERS, SIGNING_SECRET, TIMEOUT_MS, MAX_CONCURRENCY, PAUSED);
+            Set.of(
+                    NAME,
+                    URL,
+                    HEADERS,
+                    SIGNING_SECRET,
+                    TIMEOUT_MS,
+                    MAX_CONCURRENCY,
+                    RATE_LIMIT_PER_MINUTE,
+                    ASYNC_ACK,
+                    ACK_TIMEOUT_SECONDS,
+                    PAUSED);
 
     /** The longest URL that can be entered, in characters. */
     public static final int URL_MAX = 2000;
 
-    /** The shortest and the longest time that an attempt may be given, in milliseconds. */
+    /**
+     * The shortest time that an attempt may be given, in milliseconds. The longest is a setting
+     * ({@link TimeoutLimit}).
+     */
     public static final int TIMEOUT_MS_MIN = 100;
-
-    public static final int TIMEOUT_MS_MAX = 60_000;
 
     /** The most deliveries that may be under way to one destination at once. */
     public static final int MAX_CONCURRENCY_MAX = 1000;
+
+    /** The most deliveries that a limit may let through to one destination in a minute. */
+    public static final int RATE_LIMIT_PER_MINUTE_MAX = 60_000;
+
+    /** The shortest and the longest time that a destination may have for an ack, in seconds. */
+    public static final int ACK_TIMEOUT_SECONDS_MIN = 10;
+
+    public static final int ACK_TIMEOUT_SECONDS_MAX = 86_400;
 
     static final String NO_SUCH_DESTINATION_MESSAGE = "There is no destination with this id.";
     static final String IN_USE_MESSAGE =
@@ -99,24 +121,28 @@ public class DestinationService {
     private final SecretCipher cipher;
     private final TransactionTemplate transaction;
     private final AuditLog audit;
+    private final TimeoutLimit timeoutLimit;
 
     DestinationService(
             DestinationRepository destinations,
             DestinationSender sender,
             SecretCipher cipher,
             TransactionTemplate transaction,
-            AuditLog audit) {
+            AuditLog audit,
+            TimeoutLimit timeoutLimit) {
         this.destinations = destinations;
         this.sender = sender;
         this.cipher = cipher;
         this.transaction = transaction;
         this.audit = audit;
+        this.timeoutLimit = timeoutLimit;
     }
 
     /**
      * Creates a destination. A field that is left out, or sent as {@code null}, gets what a new
      * destination starts with: no headers, no signing secret, 10 seconds for an attempt, 5
-     * deliveries at once, not paused. The name and the URL have to be given.
+     * deliveries at once, no limit a minute, an answer at once rather than an ack later (with 30
+     * minutes for one), not paused. The name and the URL have to be given.
      *
      * @throws InvalidInputException if a value cannot be used. Nothing is stored then.
      */
@@ -314,18 +340,30 @@ public class DestinationService {
             destination.setUrl(checkedUrl(fields.text(URL)));
         }
         if (fields.has(TIMEOUT_MS)) {
-            destination.setTimeoutMs(number(fields, TIMEOUT_MS, TIMEOUT_MS_MIN, TIMEOUT_MS_MAX));
+            destination.setTimeoutMs(
+                    number(fields, TIMEOUT_MS, TIMEOUT_MS_MIN, timeoutLimit.maxMs()));
         }
         if (fields.has(MAX_CONCURRENCY)) {
             destination.setMaxConcurrency(number(fields, MAX_CONCURRENCY, 1, MAX_CONCURRENCY_MAX));
         }
+        if (fields.has(RATE_LIMIT_PER_MINUTE)) {
+            // null takes the limit away.
+            destination.setRateLimitPerMinute(
+                    fields.wholeNumber(RATE_LIMIT_PER_MINUTE, 1, RATE_LIMIT_PER_MINUTE_MAX));
+        }
+        if (fields.has(ASYNC_ACK)) {
+            destination.setAsyncAck(truth(fields, ASYNC_ACK));
+        }
+        if (fields.has(ACK_TIMEOUT_SECONDS)) {
+            destination.setAckTimeoutSeconds(
+                    number(
+                            fields,
+                            ACK_TIMEOUT_SECONDS,
+                            ACK_TIMEOUT_SECONDS_MIN,
+                            ACK_TIMEOUT_SECONDS_MAX));
+        }
         if (fields.has(PAUSED)) {
-            Boolean paused = fields.truth(PAUSED);
-            if (paused == null) {
-                throw new InvalidInputException(
-                        PAUSED, "The value of %s must be true or false.".formatted(PAUSED));
-            }
-            destination.setPaused(paused);
+            destination.setPaused(truth(fields, PAUSED));
         }
         if (fields.has(SIGNING_SECRET)) {
             String secret = fields.text(SIGNING_SECRET);
@@ -360,6 +398,15 @@ public class DestinationService {
     }
 
     /** A number that the destination cannot be without. */
+    private static boolean truth(JsonFields fields, String field) {
+        Boolean truth = fields.truth(field);
+        if (truth == null) {
+            throw new InvalidInputException(
+                    field, "The value of %s must be true or false.".formatted(field));
+        }
+        return truth;
+    }
+
     private static int number(JsonFields fields, String field, int min, int max) {
         Integer number = fields.wholeNumber(field, min, max);
         if (number == null) {

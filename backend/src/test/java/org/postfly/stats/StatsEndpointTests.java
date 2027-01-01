@@ -76,8 +76,8 @@ class StatsEndpointTests {
         assertThat(textOf(result))
                 .as("these fields and no others, in this order, with numbers as numbers")
                 .isEqualTo(
-                        "{\"queue\":{\"pending\":0,\"inFlight\":0,\"retrying\":0},"
-                                + "\"failed\":{\"total\":0,\"byDestination\":[]}}");
+                        "{\"queue\":{\"pending\":0,\"inFlight\":0,\"awaitingAck\":0,\"retrying\":0},"
+                            + "\"failed\":{\"total\":0,\"byDestination\":[]}}");
     }
 
     @Test
@@ -88,8 +88,8 @@ class StatsEndpointTests {
 
         assertThat(textOf(api.stats()))
                 .isEqualTo(
-                        "{\"queue\":{\"pending\":1,\"inFlight\":0,\"retrying\":0},"
-                                + "\"failed\":{\"total\":1,\"byDestination\":[{\"destinationId\":\""
+                        "{\"queue\":{\"pending\":1,\"inFlight\":0,\"awaitingAck\":0,\"retrying\":0},"
+                            + "\"failed\":{\"total\":1,\"byDestination\":[{\"destinationId\":\""
                                 + billing.getId()
                                 + "\",\"count\":1,\"firstFailedAt\":\"2026-03-01T12:00:00Z\","
                                 + "\"lastFailedAt\":\"2026-03-01T12:00:00Z\"}]}}");
@@ -101,21 +101,29 @@ class StatsEndpointTests {
     void queueCountsTheDeliveriesThatAreNotAtAnEndYetByTheirState() {
         store("PENDING", 3);
         store("IN_FLIGHT", 2);
+        store("AWAITING_ACK", 8);
         store("RETRYING", 4);
         store("SUCCEEDED", 5);
         store("FILTERED", 6);
         store("FAILED", 7);
 
-        assertThat(api.queue()).as("pending, in flight, retrying").containsExactly(3L, 2L, 4L);
+        assertThat(api.queue())
+                .as("pending, in flight, awaiting ack, retrying")
+                .containsExactly(3L, 2L, 8L, 4L);
     }
 
     @ParameterizedTest
-    @CsvSource({"PENDING, 2, 0, 0", "IN_FLIGHT, 0, 2, 0", "RETRYING, 0, 0, 2"})
+    @CsvSource({
+        "PENDING, 2, 0, 0, 0",
+        "IN_FLIGHT, 0, 2, 0, 0",
+        "AWAITING_ACK, 0, 0, 2, 0",
+        "RETRYING, 0, 0, 0, 2"
+    })
     void stateOfTheQueueThatNoDeliveryIsInCountsZero(
-            String state, long pending, long inFlight, long retrying) {
+            String state, long pending, long inFlight, long awaitingAck, long retrying) {
         store(state, 2);
 
-        assertThat(api.queue()).containsExactly(pending, inFlight, retrying);
+        assertThat(api.queue()).containsExactly(pending, inFlight, awaitingAck, retrying);
     }
 
     @ParameterizedTest
@@ -123,7 +131,7 @@ class StatsEndpointTests {
     void deliveryThatIsAtAnEndIsNotInTheQueue(String state) {
         store(state, 3);
 
-        assertThat(api.queue()).containsExactly(0L, 0L, 0L);
+        assertThat(api.queue()).containsExactly(0L, 0L, 0L, 0L);
     }
 
     @Test
@@ -134,7 +142,7 @@ class StatsEndpointTests {
         api.delivery(event, toCrm, "PENDING");
         api.delivery(event, toCrm, "RETRYING");
 
-        assertThat(api.queue()).containsExactly(2L, 0L, 1L);
+        assertThat(api.queue()).containsExactly(2L, 0L, 0L, 1L);
     }
 
     // What failed

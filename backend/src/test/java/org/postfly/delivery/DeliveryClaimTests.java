@@ -7,6 +7,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -113,6 +114,18 @@ class DeliveryClaimTests {
                 .containsExactly(
                         tuple(slow.getId(), databaseNow().plusMillis(120_000 + 2_250)),
                         tuple(fast.getId(), databaseNow().plusMillis(1_500 + 2_250)));
+    }
+
+    @Test
+    void claimOfADeliveryToADestinationWithALongTimeoutIsNotTakenBackWhileItLasts() {
+        // Six minutes, as for an agent that answers after five.
+        Delivery slow = pendingDelivery(destination(360_000, false));
+
+        assertThat(claimDue(10, Duration.ofSeconds(30)))
+                .extracting(Delivery::getId, Delivery::getLockedUntil)
+                .containsExactly(tuple(slow.getId(), databaseNow().plusSeconds(360 + 30)));
+        assertThat(deliveries.putBackAbandoned()).isZero();
+        assertThat(data.deliveryRow(slow.getId())).containsEntry("state", "IN_FLIGHT");
     }
 
     @Test
@@ -369,6 +382,100 @@ class DeliveryClaimTests {
                 .containsExactly(second.getId(), third.getId());
     }
 
+    // The rate limit
+
+    @Test
+    void destinationWithARateLimitGetsNoMoreThanIsLeftOfIt() {
+        Destination destination = destinationWithLimits(5, 3);
+        List<Delivery> due = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            Delivery delivery = pendingDelivery(destination);
+            dueIn(delivery.getId(), "-%d minutes".formatted(4 - i));
+            due.add(delivery);
+        }
+        UUID id = destination.getId();
+        Map<String, Object> last = data.deliveryRow(due.get(3).getId());
+
+        assertThat(claimDue(10, MARGIN, Map.of(), Map.of(id, 3))).as("used up").isEmpty();
+        assertThat(claimDue(10, MARGIN, Map.of(), Map.of(id, 7)))
+                .as("more than the limit, which was lowered since")
+                .isEmpty();
+        assertThat(claimDue(10, MARGIN, Map.of(), Map.of(id, 2)))
+                .extracting(Delivery::getId)
+                .containsExactly(due.get(0).getId());
+        assertThat(claimDue(10, MARGIN, Map.of(), Map.of(id, 1)))
+                .extracting(Delivery::getId)
+                .containsExactly(due.get(1).getId(), due.get(2).getId());
+        assertThat(data.deliveryRow(due.get(3).getId()))
+                .as("what is held back stays as it is, its attempts too")
+                .isEqualTo(last);
+    }
+
+    @Test
+    void destinationWithoutARateLimitIsNotHeldBackByWhatItGotLately() {
+        Destination destination = destinationWithRoomFor(5);
+        Delivery first = pendingDelivery(destination);
+        Delivery second = pendingDelivery(destination);
+
+        assertThat(claimDue(10, MARGIN, Map.of(), Map.of(destination.getId(), 60_000)))
+                .extracting(Delivery::getId)
+                .containsExactlyInAnyOrder(first.getId(), second.getId());
+    }
+
+    @Test
+    void theLimitThatLeavesLessRoomIsTheOneThatCounts() {
+        Destination destination = destinationWithLimits(4, 10);
+        List<UUID> due = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            Delivery delivery = pendingDelivery(destination);
+            dueIn(delivery.getId(), "-%d minutes".formatted(4 - i));
+            due.add(delivery.getId());
+        }
+        UUID id = destination.getId();
+
+        assertThat(claimDue(10, MARGIN, Map.of(id, 1), Map.of(id, 8)))
+                .as("room for 3 in flight, and 2 left of the limit")
+                .extracting(Delivery::getId)
+                .containsExactly(due.get(0), due.get(1));
+        assertThat(claimDue(10, MARGIN, Map.of(id, 3), Map.of(id, 0)))
+                .as("room for 1 in flight, and 10 left of the limit")
+                .extracting(Delivery::getId)
+                .containsExactly(due.get(2));
+    }
+
+    @Test
+    void namesTheLimitsThatHoldBackDeliveriesThatAreDue() {
+        Destination full = destinationWithRoomFor(2);
+        Destination limited = destinationWithLimits(5, 3);
+        Destination both = destinationWithLimits(1, 1);
+        Destination nothingDue = destinationWithRoomFor(2);
+        Destination withRoom = destinationWithLimits(5, 10);
+        for (Destination destination : List.of(full, limited, both, withRoom)) {
+            pendingDelivery(destination);
+        }
+        dueIn(pendingDelivery(nothingDue).getId(), "1 hour");
+        entityManager.clear();
+
+        assertThat(
+                        deliveries.heldBack(
+                                Map.of(
+                                        full.getId(), 2,
+                                        both.getId(), 1,
+                                        nothingDue.getId(), 2,
+                                        withRoom.getId(), 1),
+                                Map.of(limited.getId(), 3, both.getId(), 1, withRoom.getId(), 1)))
+                .containsExactlyInAnyOrder("concurrency", "rate", "concurrency", "rate");
+    }
+
+    @Test
+    void pausedDestinationIsHeldBackByNoLimit() {
+        Destination paused = destination(10_000, true);
+        pendingDelivery(paused);
+        entityManager.clear();
+
+        assertThat(deliveries.heldBack(Map.of(paused.getId(), 5), Map.of())).isEmpty();
+    }
+
     @Test
     void inFlightAtADestinationThatIsNotThereChangesNothing() {
         Delivery delivery = pendingDelivery(destination(10_000, false));
@@ -392,6 +499,14 @@ class DeliveryClaimTests {
         return destinations.saveAndFlush(destination);
     }
 
+    /** A destination that may have this many deliveries in flight, and get this many a minute. */
+    private Destination destinationWithLimits(int maxConcurrency, int perMinute) {
+        Destination destination = new Destination("Billing", "https://billing.test/hooks");
+        destination.setMaxConcurrency(maxConcurrency);
+        destination.setRateLimitPerMinute(perMinute);
+        return destinations.saveAndFlush(destination);
+    }
+
     /** A pending delivery to the destination, due now. */
     private Delivery pendingDelivery(Destination destination) {
         Source source = data.source("s-" + UUID.randomUUID());
@@ -404,8 +519,17 @@ class DeliveryClaimTests {
      * test's transaction has already read would come back as it was read then.
      */
     private List<Delivery> claimDue(int limit, Duration leaseMargin, Map<UUID, Integer> inFlight) {
+        return claimDue(limit, leaseMargin, inFlight, Map.of());
+    }
+
+    /** Claims as a worker that has claimed deliveries for destinations in the last minute. */
+    private List<Delivery> claimDue(
+            int limit,
+            Duration leaseMargin,
+            Map<UUID, Integer> inFlight,
+            Map<UUID, Integer> claimedInTheLastMinute) {
         entityManager.clear();
-        return deliveries.claimDue(limit, leaseMargin, inFlight);
+        return deliveries.claimDue(limit, leaseMargin, inFlight, claimedInTheLastMinute);
     }
 
     /** Claims as a worker that has nothing in flight. */

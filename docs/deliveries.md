@@ -26,11 +26,21 @@ same time.
   is over the limit waits in the queue. It does not hold up the deliveries to other
   destinations. Each instance of Postfly counts for itself: with two instances, a destination
   can get twice as many requests at once.
+- **Not more in a minute than the destination may get.** A destination can have a limit on the
+  deliveries that it gets in a minute: in no 60 seconds does it get more from an instance of
+  Postfly. It has none unless you set one. What is over the limit waits in the queue, as it
+  does for the limit on the requests at once. Each instance counts for itself here too: with
+  three instances and a limit of 60, a destination can get up to 180 deliveries in a minute.
+- **Waiting uses up no attempt.** A delivery that waits for one of these limits has not been
+  tried. Its attempts and the wait of [its retry policy](retries.md) start when it is sent.
 - **Nothing to a paused destination.** Its deliveries wait until it is resumed.
 - **At least once.** A destination can get the same delivery more than once: when its answer
   does not come in time, or when [an attempt is cut off](#when-an-attempt-is-cut-off) before
   the answer is stored. The header `Idempotency-Key` is there for that, see
   [Handling a delivery once](#handling-a-delivery-once).
+
+> [!NOTE]
+> Coming in the next release: the limit on the deliveries in a minute.
 
 How many deliveries an instance sends at once, and how often it looks at the queue, is in
 [Configuration](configuration.md#the-delivery-worker).
@@ -80,7 +90,7 @@ exceptions:
 | `Host`, `Content-Length`, `Expect` | Postfly sets them for the request that it makes. |
 | `Accept-Encoding` | Postfly reads the answer itself, and it reads it as it comes. |
 | `Cookie` | Cookies are between the source and Postfly. |
-| `Postfly-Event-Id`, `Postfly-Delivery-Id`, `Postfly-Attempt`, `Idempotency-Key`, `Postfly-Signature`, `Postfly-Test` | Postfly sets them itself, so that a destination can rely on them. |
+| `Postfly-Event-Id`, `Postfly-Delivery-Id`, `Postfly-Attempt`, `Idempotency-Key`, `Postfly-Signature`, `Postfly-Ack-Url`, `Postfly-Ack-Token`, `Postfly-Test` | Postfly sets them itself, so that a destination can rely on them. |
 
 `User-Agent` is passed on like any other header. For an event that came without one, Postfly
 sends `User-Agent: Postfly`.
@@ -103,6 +113,8 @@ is sent as UTF-8.
 | `Postfly-Attempt` | Which attempt this is: `1` for the first one. |
 | `Idempotency-Key` | The id of the event, a colon, and the id of the connection. It is the same for every attempt. |
 | `Postfly-Signature` | The signature of the request. Only for a destination that has a signing secret. |
+| `Postfly-Ack-Url` | Where to send the acknowledgement of the delivery. Only for a destination that [acknowledges later](#acknowledging-later). |
+| `Postfly-Ack-Token` | The token that the acknowledgement brings back. It is new for every attempt. Only for a destination that acknowledges later. |
 | `Postfly-Test` | `true`. Only on [a test request](#a-test-request), which carries no event. |
 
 Postfly tries a delivery again when it gets no answer in time, and the destination may have
@@ -225,6 +237,88 @@ When the time is up before that, the attempt has failed, and the delivery is tri
 The destination may still have received the request. So a destination should answer quickly,
 and do work that takes long after it has answered.
 
+A destination that answers only when its work is done, such as an AI agent that takes a few
+minutes, can be given a long timeout instead: up to 10 minutes, or what
+[`POSTFLY_DELIVERY_MAX_TIMEOUT_MS`](configuration.md#the-delivery-worker) allows. The worker
+holds such a delivery for as long, so it is not sent twice while the destination works on it.
+
+> [!NOTE]
+> Coming in the next release: timeouts of more than 60 seconds.
+
+## Acknowledging later
+
+> [!NOTE]
+> Coming in the next release: destinations that acknowledge later.
+
+A destination whose work takes longer than a request should, such as an AI agent, can take a
+delivery at once and say later how the work went. Its settings say so: *Acknowledges later*
+in the web UI, `asyncAck` in [the API](api.md#the-fields-of-a-destination).
+
+- **Every request to it has two more headers.** `Postfly-Ack-Url` is where the
+  acknowledgement goes: [the public URL](configuration.md#the-public-url) of Postfly, `/ack/`
+  and the id of the delivery, so the public URL has to be an address at which the destination
+  reaches Postfly. `Postfly-Ack-Token` is the token that the acknowledgement brings back. It is
+  new for every attempt, and Postfly keeps only its SHA-256.
+- **An answer with `202 Accepted` takes the delivery.** It then awaits the acknowledgement:
+  *Awaiting ack* in the web UI, `AWAITING_ACK` in the API. The destination has 30 minutes for
+  it, unless its settings give it another time (`ackTimeoutSeconds`), from 10 seconds to a day.
+  Any other `2xx` answer says that the work is done, as at any destination, and what
+  [Retries](retries.md) says about the other answers holds here too.
+- **When the time is up, the attempt has failed,** as one that timed out: the delivery is tried
+  again on the schedule of its connection, unless that was its last attempt, and says what went
+  wrong: The destination did not acknowledge the delivery in time. Postfly finds it within 30
+  seconds, and an acknowledgement that comes later is refused, also before then.
+- **A delivery that awaits an acknowledgement holds no place** among the requests at once to
+  its destination. To keep an expensive consumer from getting too much at a time, give the
+  destination a limit a minute, or let it answer `429` or `503` while it is busy.
+- **A test request has neither header.** It carries no delivery to acknowledge.
+
+### Sending the acknowledgement
+
+The acknowledgement is a `POST` to the address of `Postfly-Ack-Url`, with the token of
+`Postfly-Ack-Token` in the header `Authorization`, and a JSON body:
+
+```sh
+curl -X POST "$ACK_URL" \
+  -H "Authorization: Bearer $ACK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "failed", "message": "The model did not answer.", "retry": true}'
+```
+
+| Field | What it is |
+|---|---|
+| `status` | `succeeded` or `failed`: how the work went. |
+| `message` | What the destination has to say about it, up to 500 characters. It can be left out. |
+| `retry` | With `failed`, `true` asks for another attempt. It is `false` when it is left out. |
+
+- **`succeeded` delivers the delivery.** `failed` fails it, and with `"retry": true` it is tried
+  again on the schedule of its connection, see [Retries](retries.md), unless that was its last
+  attempt. It says what went wrong: The destination acknowledged the delivery as failed.
+- **The answer is `200`, with the delivery as it is now:** `{"id": "...", "state": "SUCCEEDED"}`.
+- **The acknowledgement is noted on the attempt** that took the delivery, with its message,
+  which the web UI shows as text. It is not in the audit log.
+- **The same acknowledgement can be sent again,** with the same status and message, when its
+  answer got lost. It is answered as the first one was and changes nothing.
+- **A token is good for one attempt.** The next attempt has a new one, and the token of the
+  attempt before acknowledges nothing.
+- **An acknowledgement that comes before Postfly has the answer `202`** waits for it, up to 10
+  seconds.
+
+Postfly answers what it cannot take with an error in the form of [the API](api.md#errors):
+
+| Status | `code` | What happened |
+|---|---|---|
+| `400` | `invalid_input` | A field cannot be used. `details.field` names it. |
+| `400` | `invalid_body` | The body is not a JSON object. |
+| `401` | `unauthenticated` | The token is not the one of the latest attempt of this delivery. Postfly does not say whether the delivery is there. |
+| `409` | `not_awaiting_ack` | The delivery awaits no acknowledgement, or its time for one is up, and this one is not the one that it got. `details.state` is its state. |
+| `413` | `body_too_large` | The body is larger than 1 MiB. |
+| `415` | `unsupported_media_type` | The body is not sent as JSON (`Content-Type`). |
+| `429` | `rate_limited` | More than 600 acknowledgements came from the address in a minute. `Retry-After` says in how many seconds to send it again. |
+
+Behind a reverse proxy, the address is the one that the proxy names, see
+[Behind a reverse proxy](configuration.md#behind-a-reverse-proxy).
+
 ## When an attempt is cut off
 
 An attempt is cut off when Postfly cannot store what it came to: Postfly is stopped or crashes
@@ -291,7 +385,7 @@ web UI shows them, and a program can watch them with an API key.
 
 ```json
 {
-  "queue": {"pending": 12, "inFlight": 3, "retrying": 2},
+  "queue": {"pending": 12, "inFlight": 3, "awaitingAck": 4, "retrying": 2},
   "failed": {
     "total": 7,
     "byDestination": [
@@ -307,8 +401,9 @@ web UI shows them, and a program can watch them with an API key.
 ```
 
 - **`queue` counts the deliveries that are not at an end yet.** A `pending` one waits for its
-  first attempt, an `inFlight` one is being sent, and a `retrying` one waits for another
-  attempt after one that failed.
+  first attempt, an `inFlight` one is being sent, an `awaitingAck` one was taken by its
+  destination, which [acknowledges it later](#acknowledging-later), and a `retrying` one waits
+  for another attempt after one that failed.
 - **`failed` counts the deliveries that failed and were not sent again.** A failed delivery
   counts until a retry or a replay repeats it, or until its event is deleted as an
   [old one](configuration.md#old-events). If the repeat fails too, it is the one that counts.
@@ -455,8 +550,9 @@ User-Agent: Postfly
   signature.
 - **It says that it is a test.** It has the header `Postfly-Test: true`, which no source and
   no destination can set, and none of the headers that name an event or a delivery.
-- **Nothing of it is kept.** It is not a delivery: it is not tried again, and it does not
-  count for the limit on the requests that are under way to the destination.
+- **Nothing of it is kept.** It is not a delivery: it is not tried again, and it counts for
+  neither limit of the destination, the requests under way at once and the deliveries in a
+  minute.
 - **A paused destination gets it too.** That is how to try a destination before it is
   resumed.
 

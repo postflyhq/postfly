@@ -25,6 +25,12 @@ class DestinationSchemas implements ApiSchemas {
     /** What a change of a destination can name. */
     static final String CHANGE = "DestinationChange";
 
+    private final TimeoutLimit timeoutLimit;
+
+    DestinationSchemas(TimeoutLimit timeoutLimit) {
+        this.timeoutLimit = timeoutLimit;
+    }
+
     @Override
     public Map<String, Schema<?>> schemas() {
         return Map.of(NEW, fields(true), CHANGE, fields(false));
@@ -35,7 +41,7 @@ class DestinationSchemas implements ApiSchemas {
      *     name and a URL, and takes {@code null} for any other field as if the field were left out.
      *     A change takes {@code null} only where a destination can be without the value.
      */
-    private static Schema<?> fields(boolean ofANewOne) {
+    private Schema<?> fields(boolean ofANewOne) {
         ApiSchema.Fields fields = ApiSchema.fields();
         if (ofANewOne) {
             fields.required(DestinationService.NAME, text());
@@ -44,9 +50,13 @@ class DestinationSchemas implements ApiSchemas {
             fields.optional(DestinationService.NAME, text());
             fields.optional(DestinationService.URL, text());
         }
-        Schema<?> timeout =
-                wholeNumber(DestinationService.TIMEOUT_MS_MIN, DestinationService.TIMEOUT_MS_MAX);
+        Schema<?> timeout = wholeNumber(DestinationService.TIMEOUT_MS_MIN, timeoutLimit.maxMs());
         Schema<?> concurrency = wholeNumber(1, DestinationService.MAX_CONCURRENCY_MAX);
+        Schema<?> rateLimit = wholeNumber(1, DestinationService.RATE_LIMIT_PER_MINUTE_MAX);
+        Schema<?> ackTimeout =
+                wholeNumber(
+                        DestinationService.ACK_TIMEOUT_SECONDS_MIN,
+                        DestinationService.ACK_TIMEOUT_SECONDS_MAX);
         // A header is set by its value and removed by null, one by one. Null in place of all of
         // them removes them all.
         return fields.optional(DestinationService.HEADERS, orNull(mapOf(orNull(text()))))
@@ -55,6 +65,12 @@ class DestinationSchemas implements ApiSchemas {
                 .optional(
                         DestinationService.MAX_CONCURRENCY,
                         ofANewOne ? orNull(concurrency) : concurrency)
+                // A destination can be without a limit, so null takes it away.
+                .optional(DestinationService.RATE_LIMIT_PER_MINUTE, orNull(rateLimit))
+                .optional(DestinationService.ASYNC_ACK, ofANewOne ? orNull(truth()) : truth())
+                .optional(
+                        DestinationService.ACK_TIMEOUT_SECONDS,
+                        ofANewOne ? orNull(ackTimeout) : ackTimeout)
                 .optional(DestinationService.PAUSED, ofANewOne ? orNull(truth()) : truth())
                 .schema();
     }

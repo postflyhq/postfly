@@ -10,7 +10,7 @@ type Stats = components["schemas"]["Stats"]
 
 /** Stats with a number of its own for each state, so that none is taken for another. */
 const STATS: Stats = {
-  queue: { pending: 4, inFlight: 3, retrying: 2 },
+  queue: { pending: 4, inFlight: 3, awaitingAck: 5, retrying: 2 },
   failed: {
     total: 1,
     byDestination: [
@@ -30,6 +30,7 @@ describe("the numbers of right now", () => {
   test("are those of the stats, each at its state", () => {
     expect(nowNumbers(STATS).map(({ state, count }) => [state, count])).toEqual([
       ["IN_FLIGHT", 3],
+      ["AWAITING_ACK", 5],
       ["PENDING", 4],
       ["RETRYING", 2],
       ["FAILED", 1],
@@ -39,6 +40,7 @@ describe("the numbers of right now", () => {
   test("come from what is being sent right now to what failed", () => {
     expect(nowNumbers(STATS).map((number) => STATE_LABELS[number.state])).toEqual([
       "In flight",
+      "Awaiting ack",
       "Pending",
       "Retrying",
       "Failed",
@@ -55,7 +57,7 @@ describe("the numbers of right now", () => {
     expect(failedOf(nowNumbers(STATS))?.href).toBe(FAILED_DELIVERIES_PATH)
   })
 
-  test.each(["RETRYING", "IN_FLIGHT", "PENDING"] as const)(
+  test.each(["RETRYING", "IN_FLIGHT", "AWAITING_ACK", "PENDING"] as const)(
     "lead %s to the events with a delivery in that state, and narrow them by nothing else",
     (state) => {
       const href = nowNumbers(STATS).find((number) => number.state === state)?.href ?? ""

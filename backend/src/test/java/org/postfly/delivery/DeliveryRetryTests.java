@@ -92,7 +92,8 @@ class DeliveryRetryTests {
 
     /** The statement checks this itself, whatever its caller has read before. */
     @ParameterizedTest
-    @ValueSource(strings = {"PENDING", "IN_FLIGHT", "RETRYING", "SUCCEEDED", "FILTERED"})
+    @ValueSource(
+            strings = {"PENDING", "IN_FLIGHT", "AWAITING_ACK", "RETRYING", "SUCCEEDED", "FILTERED"})
     void retryOfADeliveryThatDidNotFailStoresNothing(String state) {
         UUID id = rows.delivery(data.event(source).getId(), connection, state);
 

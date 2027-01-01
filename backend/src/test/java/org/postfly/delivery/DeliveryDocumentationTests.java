@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,14 +21,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.postfly.common.ApiBodyLimitFilter;
+import org.postfly.common.ApiError;
 import org.postfly.destinations.Destination;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.env.MockEnvironment;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Keeps {@code docs/deliveries.md} honest: the headers it lists, the signature it shows and the
- * limits it names must be the ones of the code.
+ * Keeps {@code docs/deliveries.md} honest: the headers it lists, the signature it shows, the limits
+ * it names and the acknowledgement it explains must be the ones of the code.
  */
 class DeliveryDocumentationTests {
 
@@ -34,6 +40,12 @@ class DeliveryDocumentationTests {
     private static final Pattern IN_BACKTICKS = Pattern.compile("`([^`]+)`");
     private static final Pattern SIGNATURE =
             Pattern.compile("^Postfly-Signature: (\\S+)$", Pattern.MULTILINE);
+    private static final String ACK_SECTION = "### Sending the acknowledgement";
+    private static final Pattern ACK_FIELD =
+            Pattern.compile("^\\| `([a-z]+)` \\|", Pattern.MULTILINE);
+    private static final Pattern ACK_ERROR =
+            Pattern.compile("^\\| `(\\d{3})` \\| `([a-z_]+)` \\|", Pattern.MULTILINE);
+    private static final Pattern ACK_EXAMPLE = Pattern.compile("-d '([^']+)'");
 
     private String guide;
 
@@ -85,6 +97,8 @@ class DeliveryDocumentationTests {
                         OutboundHeaders.ATTEMPT,
                         OutboundHeaders.IDEMPOTENCY_KEY,
                         OutboundHeaders.SIGNATURE,
+                        OutboundHeaders.ACK_URL,
+                        OutboundHeaders.ACK_TOKEN,
                         OutboundHeaders.TEST);
     }
 
@@ -221,6 +235,100 @@ class DeliveryDocumentationTests {
                 .contains("what went wrong: " + DeliveryRepository.ATTEMPT_CUT_OFF + " ");
         assertThat(configuration).contains("(deliveries.md#when-an-attempt-is-cut-off)");
         assertThat(retries).contains("(deliveries.md#when-an-attempt-is-cut-off)");
+    }
+
+    @Test
+    void whatTheGuideSaysAboutAcknowledgementsIsWhatTheCodeDoes() {
+        String section = sectionOf(guide, ACK_SECTION);
+        String text = section.replaceAll("\\s+", " ");
+        Matcher example = ACK_EXAMPLE.matcher(section);
+        assertThat(example.find()).as("the example has a body").isTrue();
+        JsonNode body = JsonMapper.builder().build().readTree(example.group(1));
+
+        assertThat(matches(ACK_FIELD, section, 1))
+                .containsExactlyInAnyOrderElementsOf(AckService.FIELDS);
+        assertThat(AckService.read(body))
+                .isEqualTo(new AckService.Ack(AckStatus.FAILED, "The model did not answer.", true));
+        assertThat(errorsOfAnAcknowledgement())
+                .containsExactlyInAnyOrder(
+                        "400 " + ApiError.INVALID_INPUT,
+                        "400 " + ApiError.INVALID_BODY,
+                        "401 " + ApiError.UNAUTHENTICATED,
+                        "409 " + AckService.NOT_AWAITING,
+                        "413 " + ApiBodyLimitFilter.TOO_LARGE,
+                        "415 unsupported_media_type",
+                        "429 " + AckController.RATE_LIMITED);
+        assertThat(text)
+                .contains("address of `" + OutboundHeaders.ACK_URL + "`")
+                .contains("the token of `" + OutboundHeaders.ACK_TOKEN + "`")
+                .contains("up to " + AckService.MESSAGE_MAX + " characters")
+                .contains("larger than " + ApiBodyLimitFilter.MAX_BYTES / 1024 / 1024 + " MiB")
+                .contains(
+                        "More than "
+                                + AckLimit.A_MINUTE
+                                + " acknowledgements came from the address in a minute")
+                .contains("up to " + AckService.IN_FLIGHT_WAIT.toSeconds() + " seconds")
+                .contains("`{\"id\": \"...\", \"state\": \"SUCCEEDED\"}`");
+        assertThat(AckService.Acked.class.getRecordComponents())
+                .extracting(RecordComponent::getName)
+                .containsExactly("id", "state");
+    }
+
+    @Test
+    void whatTheGuidesSayAboutTheEndOfAWaitIsWhatTheCodeDoes() throws IOException {
+        String text = guide.replaceAll("\\s+", " ");
+        String retries = Files.readString(GUIDE.resolveSibling("retries.md"));
+
+        assertThat(text)
+                .contains(
+                        "When the time is up, the attempt has failed,** as one that timed out: the"
+                                + " delivery is tried again on the schedule of its connection,"
+                                + " unless that was its last attempt, and says what went wrong: "
+                                + AckService.LATE_ERROR
+                                + " Postfly finds it within "
+                                + DeliveryWorker.PUT_BACK_INTERVAL.toSeconds()
+                                + " seconds")
+                .contains("It says what went wrong: " + AckService.FAILED_ERROR);
+        assertThat(retries)
+                .contains("| No acknowledgement in time | It is tried again. |")
+                .contains("(deliveries.md#acknowledging-later)");
+    }
+
+    /**
+     * The errors that the guide lists for an acknowledgement, each as its status, a space and its
+     * code, or none where there is no guide: a copy of the backend alone has no docs.
+     */
+    static Set<String> errorsOfAnAcknowledgement() {
+        if (!Files.exists(GUIDE)) {
+            return Set.of();
+        }
+        try {
+            String section = sectionOf(Files.readString(GUIDE), ACK_SECTION);
+            Set<String> errors = new TreeSet<>();
+            Matcher row = ACK_ERROR.matcher(section);
+            while (row.find()) {
+                errors.add(row.group(1) + " " + row.group(2));
+            }
+            return errors;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static String sectionOf(String text, String heading) {
+        int start = text.indexOf(heading + "\n");
+        assertThat(start).as(heading).isNotNegative();
+        int end = text.indexOf("\n#", start + heading.length());
+        return text.substring(start, end < 0 ? text.length() : end);
+    }
+
+    private static List<String> matches(Pattern pattern, String text, int group) {
+        List<String> found = new ArrayList<>();
+        Matcher match = pattern.matcher(text);
+        while (match.find()) {
+            found.add(match.group(group));
+        }
+        return found;
     }
 
     /** The texts in backticks in the first column of the first table below the heading. */

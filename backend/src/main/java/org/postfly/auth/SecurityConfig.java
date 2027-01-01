@@ -29,11 +29,13 @@ import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 /**
- * HTTP security. Postfly has three kinds of URL, and each kind has its own rules:
+ * HTTP security. Postfly has these kinds of URL, and each kind has its own rules:
  *
  * <ul>
  *   <li>{@code /in/**} takes webhooks from other servers. It is public, and the ingest endpoint
  *       checks signatures itself.
+ *   <li>{@code /ack/**} takes the acknowledgements of destinations that acknowledge later. It is
+ *       public, and the token of the attempt, which the acknowledgement brings, is what counts.
  *   <li>{@code /api/**} is the admin API. It needs a signed-in user or an API key with the scope
  *       that the request takes ({@link ApiScopes}), apart from the few requests that lead to a
  *       sign-in.
@@ -83,6 +85,27 @@ class SecurityConfig {
     }
 
     /**
+     * The acknowledgements come from the destinations, which are other servers, as the webhooks do.
+     * No cookie lets them in, so there is no CSRF token to check: the token of the attempt, in the
+     * header {@code Authorization}, is what counts, and the controller checks it. What a proxy says
+     * about the sender is read, because the limit of the acknowledgements counts by the address.
+     */
+    @Bean
+    @Order(2)
+    SecurityFilterChain ackSecurity(
+            HttpSecurity http, ApiErrorResolver errors, TrustedProxies proxies) throws Exception {
+        return withoutServletSession(http.securityMatcher("/ack/**"))
+                .addFilterBefore(
+                        new ApiBodyLimitFilter(errors), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(new ApiQueryFilter(errors), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(
+                        new ForwardedRequestFilter(proxies), AnonymousAuthenticationFilter.class)
+                .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
+                .csrf(csrf -> csrf.disable())
+                .build();
+    }
+
+    /**
      * CSRF protection follows Spring Security's advice for single-page apps: the token is in a
      * cookie that the web app can read, and the app sends it back in a header. A page of another
      * site can make the browser send the cookie, but it cannot read it, so it cannot set the
@@ -96,7 +119,7 @@ class SecurityConfig {
      * site cannot make a browser send the header that holds the key.
      */
     @Bean
-    @Order(2)
+    @Order(3)
     SecurityFilterChain apiSecurity(
             HttpSecurity http,
             CsrfTokenRepository csrfTokens,
@@ -153,7 +176,7 @@ class SecurityConfig {
      * refused before its key is looked at ({@link McpOriginFilter}).
      */
     @Bean
-    @Order(3)
+    @Order(4)
     SecurityFilterChain mcpSecurity(
             HttpSecurity http,
             ApiKeys keys,
@@ -186,7 +209,7 @@ class SecurityConfig {
     }
 
     @Bean
-    @Order(4)
+    @Order(5)
     SecurityFilterChain otherSecurity(
             HttpSecurity http, CsrfTokenRepository csrfTokens, MetricsToken metricsToken)
             throws Exception {

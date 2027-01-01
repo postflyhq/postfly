@@ -26,6 +26,7 @@ const delivery = (id: string, some: Partial<Delivery> = {}): Delivery => ({
   replayOf: null,
   attemptCount: 0,
   nextAttemptAt: null,
+  ackDeadline: null,
   lastStatus: null,
   lastError: null,
   createdAt: "2026-12-17T18:42:07Z",
@@ -43,12 +44,18 @@ const attempt = (error: string | null): Delivery["attempts"][number] => ({
   responseHeaders: null,
   responseSnippet: null,
   error,
+  ackStatus: null,
+  ackedAt: null,
+  ackMessage: null,
 })
 
 describe("a delivery that is not at an end", () => {
-  test.each(["PENDING", "IN_FLIGHT", "RETRYING"] as const)("is one that is %s", (state) => {
-    expect(isUnderWay({ state })).toBe(true)
-  })
+  test.each(["PENDING", "IN_FLIGHT", "AWAITING_ACK", "RETRYING"] as const)(
+    "is one that is %s",
+    (state) => {
+      expect(isUnderWay({ state })).toBe(true)
+    }
+  )
 
   test.each(["SUCCEEDED", "FAILED", "FILTERED"] as const)("is not one that is %s", (state) => {
     expect(isUnderWay({ state })).toBe(false)

@@ -38,6 +38,7 @@ public class StatsService {
             waiting.put(row.state(), row.count());
         }
         long inFlight = deliveries.countInFlight();
+        long awaitingAck = deliveries.countAwaitingAck();
         List<AtDestination> failed =
                 deliveries.countFailedByDestination().stream()
                         .map(row ->
@@ -51,6 +52,7 @@ public class StatsService {
                 new Queue(
                         waiting.getOrDefault(DeliveryState.PENDING, 0L),
                         inFlight,
+                        awaitingAck,
                         waiting.getOrDefault(DeliveryState.RETRYING, 0L)),
                 new Failed(failed.stream().mapToLong(AtDestination::count).sum(), failed));
     }

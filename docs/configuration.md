@@ -27,6 +27,7 @@ In a checkout of the repository that is `deploy/.env`.
 | `POSTFLY_WORKER_CONCURRENCY` | `64` | How many deliveries one instance sends at once, at most. See below. |
 | `POSTFLY_WORKER_POLL_INTERVAL_MS` | `500` | How often the delivery worker looks for deliveries that are due, in milliseconds. See below. |
 | `POSTFLY_WORKER_ENABLED` | `true` | Whether this instance sends deliveries. See below. |
+| `POSTFLY_DELIVERY_MAX_TIMEOUT_MS` | `600000` (10 minutes) | Longest timeout that a destination can have, in milliseconds. See below. |
 | `POSTFLY_RETENTION_DAYS` | `90` | How many days Postfly keeps an event. Older events are deleted. See below. |
 | `POSTFLY_RETENTION_TIME` | `03:00` | Time of day, in UTC, at which the older events are deleted, every day. See below. |
 | `POSTFLY_AUDIT_RETENTION_DAYS` | `90` | How many days Postfly keeps an entry of the audit log. Older entries are deleted. See below. |
@@ -166,8 +167,10 @@ it, which is this address, `/in/` and the slug of the source, and the API answer
   proxy puts Postfly below one. A slash at its end is left out.
 - It has no user name, no password, no query string and no fragment. With an address that
   cannot be used, Postfly does not start and says why.
-- Postfly only shows the address. It sends nothing to it and holds no request against it, so
-  a wrong one breaks nothing but the URLs that are shown.
+- Postfly shows the address, and tells it a destination that acknowledges later, as the start
+  of where the acknowledgement goes (see
+  [Acknowledging later](deliveries.md#acknowledging-later)). It sends nothing to it, so a wrong
+  one breaks nothing but the URLs that are shown and the acknowledgements of such a destination.
 
 ## Behind a reverse proxy
 
@@ -207,7 +210,8 @@ POSTFLY_TRUSTED_PROXIES has an entry that cannot be used: "caddy".
 ### What Postfly believes
 
 The setting counts for requests to the API (`/api/...`), which is what the web UI talks to,
-and only for those that come from a listed proxy.
+and for the acknowledgements of the destinations (`/ack/...`), and only for those that come
+from a listed proxy.
 
 - **`X-Forwarded-Proto`.** If it says `https`, the request counts as one that came over HTTPS.
   The cookies that Postfly sets are then marked `Secure`, and the browser sends them over
@@ -317,7 +321,8 @@ Every instance of Postfly has a worker that sends the deliveries that are due.
 
 `POSTFLY_WORKER_CONCURRENCY` is the number of deliveries that an instance sends at the same
 time, to all destinations together. Each destination has a limit of its own on top of that,
-which is 5 unless you change it. A request that waits for a slow destination takes one of the
+which is 5 unless you change it, and can have one on the deliveries that it gets in a minute.
+A request that waits for a slow destination takes one of the
 places until the destination answers or its timeout is over. Raise the number if deliveries
 wait although the destinations could take more.
 
@@ -328,6 +333,18 @@ it looks at once for a delivery that can take the free place. A shorter interval
 queries to the database while nothing is happening.
 
 Both must be whole numbers, 1 or more. Postfly does not start otherwise.
+
+> [!NOTE]
+> Coming in the next release: `POSTFLY_DELIVERY_MAX_TIMEOUT_MS`.
+
+`POSTFLY_DELIVERY_MAX_TIMEOUT_MS` is the longest [timeout](deliveries.md#the-timeout) that a
+destination can be given, in milliseconds: from 10000, the timeout of a new destination, to
+3600000, an hour. Postfly does not start with another value. The API refuses a longer timeout,
+and a destination that has one from before the setting was lowered keeps it until its timeout
+is changed. A long attempt holds one of the places of `POSTFLY_WORKER_CONCURRENCY` until the
+destination answers, and an attempt that is cut off is made again only when its timeout and 30
+seconds are over ([Deliveries](deliveries.md#when-an-attempt-is-cut-off)). Give every instance
+the same value.
 
 `POSTFLY_WORKER_ENABLED=false` gives an instance that receives events and sends none. Its
 events wait in the database for an instance that sends. If no instance sends, nothing is
@@ -622,7 +639,14 @@ actuator.
 | `postfly_delivery_duration_seconds` | none | How long the attempts took, a histogram. |
 | `postfly_queue_due` | none | How many deliveries are due now. |
 | `postfly_queue_oldest_due_seconds` | none | For how long the delivery that waited the longest has been due. |
+| `postfly_deliveries_awaiting_ack` | none | How many deliveries their destination took and acknowledges later. |
+| `postfly_acks_total` | `result` | What came of the acknowledgements that destinations were to send. |
+| `postfly_delivery_deferrals_total` | `reason` | The looks at the queue at which a limit of a destination held its due deliveries back. |
 | `postfly_mcp_tool_calls_total` | `tool`, `result` | Calls of the tools of [the MCP server](#the-mcp-server), by what came of them. |
+
+> [!NOTE]
+> Coming in the next release: `postfly_deliveries_awaiting_ack`, `postfly_acks_total`,
+> `postfly_delivery_deferrals_total` and the state `awaiting_ack`.
 
 - **`source` is the id of the source,** as the API and the log name it. It is never the slug:
   the slug is the address that the webhooks of the source go to. A webhook to a slug that
@@ -630,23 +654,37 @@ actuator.
 - **`result` is `accepted`, `duplicate` or `rejected`.** A duplicate is a webhook that the
   source had already. A rejected one did not pass the check of its signature, or had a body
   that was too large.
-- **`state` is `pending`, `filtered`, `in_flight`, `retrying`, `succeeded` or `failed`.** A
-  delivery is counted in a state when it enters it: when it is stored, as `pending`, or as
-  `filtered` when the filter rules of its connection leave the event out; as `in_flight` when
-  an attempt starts; and when the attempt ends, in the state that it leaves the delivery in.
-  A replay and a retry store new deliveries, which are counted the same way. A delivery whose
-  attempt was cut off is counted as `retrying` when it is taken back into the queue.
+- **`state` is `pending`, `filtered`, `in_flight`, `awaiting_ack`, `retrying`, `succeeded` or
+  `failed`.** A delivery is counted in a state when it enters it: when it is stored, as
+  `pending`, or as `filtered` when the filter rules of its connection leave the event out; as
+  `in_flight` when an attempt starts; and when the attempt ends, in the state that it leaves the
+  delivery in. A delivery that awaits an acknowledgement is counted again when the
+  acknowledgement, or its deadline, ends the wait. A replay and a retry store new deliveries,
+  which are counted the same way. A delivery whose attempt was cut off is counted as
+  `retrying` when it is taken back into the queue.
 - **The counts are those of each instance since it started.** An instance counts what it did
   itself, so add the instances up: `sum(rate(postfly_deliveries_total{state="failed"}[5m]))`.
 - **The histogram has the attempts that reached out to their destination,** from the request
   to the answer or the error. An attempt that Postfly did not send, because the address is
-  one that it does not send to, is not in it. Its buckets go from 5 milliseconds to 60
-  seconds, the longest timeout that a destination can have.
-- **The queue is asked of the database at every scrape.** A delivery is due when it waits for
-  an attempt, pending or retrying, and its time has come, at a destination that is not
-  paused. Every instance answers for the whole queue, so take the largest of the instances
-  and do not add them up: `max(postfly_queue_oldest_due_seconds)`. With nothing due, both are
-  `0`. When the database does not answer, they are `NaN`.
+  one that it does not send to, is not in it. Its buckets go from 5 milliseconds to 10
+  minutes, the longest timeout that a destination can have, or to the one that
+  [`POSTFLY_DELIVERY_MAX_TIMEOUT_MS`](#the-delivery-worker) sets.
+- **The queue and the deliveries that await an acknowledgement are asked of the database at
+  every scrape.** A delivery is due when it waits for an attempt, pending or retrying, and its
+  time has come, at a destination that is not paused. Every instance answers for all
+  deliveries, so take the largest of the instances and do not add them up:
+  `max(postfly_queue_oldest_due_seconds)`. With nothing due, the two of the queue are `0`. When
+  the database does not answer, the three are `NaN`.
+- **`reason` is `concurrency` or `rate`:** the limit on the requests under way to a destination
+  at once, or the one on the deliveries that it gets in a minute. An instance looks at the
+  queue at most once in [its poll interval](#the-delivery-worker) for what the limits hold
+  back, and counts one for each destination that has deliveries due and is at a limit, and two
+  when it is at both. A count that keeps growing names a destination that gets more than its
+  limits let through.
+- **The `result` of an acknowledgement is `succeeded`, `failed` or `expired`:** the destination
+  said that its work was done, or that it failed, or its time ran out first (see
+  [Acknowledging later](deliveries.md#acknowledging-later)). An acknowledgement that is sent
+  again is not counted again, and neither is one that Postfly refused.
 - **`tool` is the name of a tool,** and every tool is counted from `0`. The `result` of a call
   of a tool is `ok`, `invalid`, `denied`, `limited` or `error`: the tool did what it was asked;
   it refused what it was given, such as an id that names nothing; the key lacks the scope that
@@ -656,7 +694,8 @@ actuator.
 
 A queue that grows, or a delivery that is due for long, means that the workers do not keep up
 or that a destination takes them no faster: a destination has a limit on the requests under
-way to it at the same time ([Deliveries](deliveries.md#when-a-delivery-is-sent)).
+way to it at the same time, and can have one on the deliveries that it gets in a minute
+([Deliveries](deliveries.md#when-a-delivery-is-sent)).
 
 Spring Boot adds metrics of its own: of the JVM, of the process, of the connections to the
 database (`hikaricp_`), of the log (`logback_events_total`) and of the requests that Postfly

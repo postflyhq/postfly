@@ -53,6 +53,7 @@ final class StatsApi {
         return List.of(
                 queue.get("pending").longValue(),
                 queue.get("inFlight").longValue(),
+                queue.get("awaitingAck").longValue(),
                 queue.get("retrying").longValue());
     }
 

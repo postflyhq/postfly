@@ -48,6 +48,8 @@ class DeliveryEndToEndTests {
 
     @Autowired private DeliveryMetrics metrics;
 
+    @Autowired private AckService acks;
+
     @Autowired private ConnectionRepository connections;
 
     @Autowired private DestinationRepository destinations;
@@ -240,6 +242,7 @@ class DeliveryEndToEndTests {
                         deliveries,
                         metrics,
                         runner::run,
+                        acks::endLateWaits,
                         new WorkerSettings(8, Duration.ofMillis(25), SOON));
         worker.start();
     }

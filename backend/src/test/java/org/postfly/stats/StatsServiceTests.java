@@ -37,6 +37,7 @@ class StatsServiceTests {
                                 new WaitingCount(DeliveryState.RETRYING, 4),
                                 new WaitingCount(DeliveryState.PENDING, 3)));
         when(deliveries.countInFlight()).thenReturn(2L);
+        when(deliveries.countAwaitingAck()).thenReturn(7L);
         when(deliveries.countFailedByDestination())
                 .thenReturn(
                         List.of(
@@ -47,7 +48,7 @@ class StatsServiceTests {
         assertThat(stats.now())
                 .isEqualTo(
                         new Stats(
-                                new Queue(3, 2, 4),
+                                new Queue(3, 2, 7, 4),
                                 new Failed(
                                         6,
                                         List.of(
@@ -66,7 +67,8 @@ class StatsServiceTests {
         when(deliveries.countInFlight()).thenReturn(0L);
         when(deliveries.countFailedByDestination()).thenReturn(List.of());
 
-        assertThat(stats.now()).isEqualTo(new Stats(new Queue(0, 0, 0), new Failed(0, List.of())));
+        assertThat(stats.now())
+                .isEqualTo(new Stats(new Queue(0, 0, 0, 0), new Failed(0, List.of())));
     }
 
     @Test
@@ -75,12 +77,12 @@ class StatsServiceTests {
                 .thenReturn(List.of(new WaitingCount(DeliveryState.RETRYING, 7)));
         when(deliveries.countFailedByDestination()).thenReturn(List.of());
 
-        assertThat(stats.now().queue()).isEqualTo(new Queue(0, 0, 7));
+        assertThat(stats.now().queue()).isEqualTo(new Queue(0, 0, 0, 7));
     }
 
-    /** One question after the other, and no more than these three. */
+    /** One question after the other, and no more than these four. */
     @Test
-    void statsAskTheDatabaseThreeQuestions() {
+    void statsAskTheDatabaseFourQuestions() {
         when(deliveries.countWaitingByState()).thenReturn(List.of());
         when(deliveries.countFailedByDestination()).thenReturn(List.of());
 
@@ -89,6 +91,7 @@ class StatsServiceTests {
         InOrder order = inOrder(deliveries);
         order.verify(deliveries).countWaitingByState();
         order.verify(deliveries).countInFlight();
+        order.verify(deliveries).countAwaitingAck();
         order.verify(deliveries).countFailedByDestination();
         verifyNoMoreInteractions(deliveries);
     }

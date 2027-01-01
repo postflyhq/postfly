@@ -301,7 +301,7 @@ class ApiGuideTests {
         checked += holdsItsDefaults(source, "### The fields of a source");
         checked += holdsItsDefaults(destination, "### The fields of a destination");
         checked += holdsItsDefaults(connection, "### The fields of a connection");
-        assertThat(checked).as("the fields with a default that the guide writes out").isEqualTo(8);
+        assertThat(checked).as("the fields with a default that the guide writes out").isEqualTo(10);
         assertThat(source.get("slug").asString()).as("a random one").hasSizeGreaterThan(15);
         assertThat(source.get("secretSet").asBoolean()).isFalse();
         assertThat(source.get("dedupeHeader").isNull()).isTrue();
@@ -559,7 +559,7 @@ class ApiGuideTests {
         Map<String, String> fields = guide.meanings("### The fields of a destination");
         JsonNode schema = document.at("/components/schemas/NewDestination/properties");
 
-        for (String field : List.of("timeoutMs", "maxConcurrency")) {
+        for (String field : List.of("timeoutMs", "maxConcurrency", "rateLimitPerMinute")) {
             assertThat(fields.get(field))
                     .contains(
                             "`%d` to `%d`"

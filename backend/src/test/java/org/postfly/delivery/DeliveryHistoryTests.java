@@ -60,7 +60,13 @@ class DeliveryHistoryTests {
     void statesAreTheOnesOfADeliveryInTheOrderOfItsLife() {
         assertThat(history.states())
                 .containsExactly(
-                        "PENDING", "IN_FLIGHT", "RETRYING", "SUCCEEDED", "FAILED", "FILTERED");
+                        "PENDING",
+                        "IN_FLIGHT",
+                        "AWAITING_ACK",
+                        "RETRYING",
+                        "SUCCEEDED",
+                        "FAILED",
+                        "FILTERED");
         assertThat(history.states())
                 .isEqualTo(Arrays.stream(DeliveryState.values()).map(Enum::name).toList());
     }
@@ -74,6 +80,12 @@ class DeliveryHistoryTests {
         delivery(busy, "IN_FLIGHT");
         delivery(busy, "RETRYING");
         delivery(busy, "RETRYING");
+        delivery(busy, "AWAITING_ACK");
+        delivery(busy, "AWAITING_ACK");
+        delivery(busy, "AWAITING_ACK");
+        delivery(busy, "AWAITING_ACK");
+        delivery(busy, "AWAITING_ACK");
+        delivery(busy, "AWAITING_ACK");
         delivery(busy, "SUCCEEDED");
         delivery(busy, "SUCCEEDED");
         delivery(busy, "SUCCEEDED");
@@ -96,8 +108,8 @@ class DeliveryHistoryTests {
 
         assertThat(counts)
                 .containsOnlyKeys(busy, done)
-                .containsEntry(busy, new DeliveryCounts(16, 1, 1, 2, 3, 4, 5))
-                .containsEntry(done, new DeliveryCounts(1, 0, 0, 0, 1, 0, 0));
+                .containsEntry(busy, new DeliveryCounts(22, 1, 1, 6, 2, 3, 4, 5))
+                .containsEntry(done, new DeliveryCounts(1, 0, 0, 0, 0, 1, 0, 0));
     }
 
     @ParameterizedTest
@@ -129,7 +141,7 @@ class DeliveryHistoryTests {
 
     @Test
     void countsOfAnEventWithoutADeliveryAreAllZero() {
-        assertThat(DeliveryCounts.NONE).isEqualTo(new DeliveryCounts(0, 0, 0, 0, 0, 0, 0));
+        assertThat(DeliveryCounts.NONE).isEqualTo(new DeliveryCounts(0, 0, 0, 0, 0, 0, 0, 0));
     }
 
     // The deliveries of an event
@@ -174,6 +186,7 @@ class DeliveryHistoryTests {
                                 first,
                                 3,
                                 nextAttemptAt,
+                                null,
                                 503,
                                 "HTTP 503",
                                 createdAt,
@@ -287,6 +300,9 @@ class DeliveryHistoryTests {
                                         new HeaderView("Retry-After", "30", false),
                                         new HeaderView("content-type", "text/plain", false)),
                                 "try again later ✓",
+                                null,
+                                null,
+                                null,
                                 null));
     }
 

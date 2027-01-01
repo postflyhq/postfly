@@ -87,6 +87,7 @@ class DeliveryHistory implements EventDeliveries {
                 byState.values().stream().mapToLong(Long::longValue).sum(),
                 byState.getOrDefault(DeliveryState.PENDING, 0L),
                 byState.getOrDefault(DeliveryState.IN_FLIGHT, 0L),
+                byState.getOrDefault(DeliveryState.AWAITING_ACK, 0L),
                 byState.getOrDefault(DeliveryState.RETRYING, 0L),
                 byState.getOrDefault(DeliveryState.SUCCEEDED, 0L),
                 byState.getOrDefault(DeliveryState.FAILED, 0L),
@@ -111,6 +112,9 @@ class DeliveryHistory implements EventDeliveries {
                 repeated == null ? null : repeated.getId(),
                 delivery.getAttemptCount(),
                 delivery.getNextAttemptAt(),
+                delivery.getState() == DeliveryState.AWAITING_ACK
+                        ? delivery.getAckDeadline()
+                        : null,
                 delivery.getLastStatus(),
                 delivery.getLastError(),
                 delivery.getCreatedAt(),
@@ -127,6 +131,9 @@ class DeliveryHistory implements EventDeliveries {
                 attempt.getDurationMs(),
                 redacted.shown(attempt.getResponseHeaders()),
                 attempt.getResponseSnippet(),
-                attempt.getError());
+                attempt.getError(),
+                attempt.getAckStatus(),
+                attempt.getAckedAt(),
+                attempt.getAckMessage());
     }
 }

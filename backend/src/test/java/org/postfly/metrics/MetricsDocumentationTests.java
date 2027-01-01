@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.postfly.IntegrationTest;
 import org.postfly.TestData;
+import org.postfly.delivery.AckStatus;
 import org.postfly.delivery.DeliveryState;
 import org.postfly.mcp.ToolCallMetrics;
 import org.postfly.mcp.ToolCalls;
@@ -98,7 +99,7 @@ class MetricsDocumentationTests {
         }
 
         assertThat(table).isEqualTo(scrape.labelsByMetric());
-        assertThat(table).hasSize(6);
+        assertThat(table).hasSize(9);
     }
 
     @Test
@@ -115,6 +116,13 @@ class MetricsDocumentationTests {
                 .containsExactlyInAnyOrderElementsOf(states);
         assertThat(scrape.valuesOf("postfly_events_received_total", "result"))
                 .containsExactlyInAnyOrderElementsOf(inBackticksAfter("`result` is"));
+        assertThat(scrape.valuesOf("postfly_delivery_deferrals_total", "reason"))
+                .containsExactlyInAnyOrderElementsOf(inBackticksAfter("`reason` is"));
+        assertThat(scrape.valuesOf("postfly_acks_total", "result"))
+                .containsExactlyInAnyOrderElementsOf(
+                        inBackticksAfter("The `result` of an acknowledgement is"))
+                .containsExactlyInAnyOrderElementsOf(
+                        Arrays.stream(AckStatus.values()).map(AckStatus::value).toList());
         List<String> results = inBackticksAfter("The `result` of a call of a tool is");
         assertThat(results).containsExactlyInAnyOrderElementsOf(ToolCallMetrics.results());
         assertThat(scrape.valuesOf("postfly_mcp_tool_calls_total", "result"))
@@ -129,9 +137,9 @@ class MetricsDocumentationTests {
         List<String> bounds = scrape().valuesOf("postfly_delivery_duration_seconds", "le");
 
         assertThat(bounds.getFirst()).isEqualTo("0.005");
-        assertThat(bounds.get(bounds.size() - 2)).isEqualTo("60.0");
+        assertThat(bounds.get(bounds.size() - 2)).isEqualTo("600.0");
         assertThat(bounds.getLast()).isEqualTo("+Inf");
-        assertThat(flat).contains("Its buckets go from 5 milliseconds to 60 seconds");
+        assertThat(flat).contains("Its buckets go from 5 milliseconds to 10 minutes");
     }
 
     @Test

@@ -79,7 +79,10 @@ can also name a skill, such as `/postfly` in Claude Code.
   check `Postfly-Signature` and handle each `Idempotency-Key` once, in TypeScript, Python, Java
   and Go, with nothing but the standard library of each. CI runs each of them against requests
   that Postfly's own code signs. [Deliveries](../deliveries.md#handling-a-delivery-once) says
-  what they rest on.
+  what they rest on. Two more, in TypeScript and Python, hand each delivery to an AI agent and
+  acknowledge it when the agent is done, as
+  [Trigger an AI agent from GitHub reliably](github.md#the-receiver) shows. CI runs them
+  against a Postfly.
 - **With the skill `add-postfly-provider`, you are the author of the pull request.** Read and
   check everything that the agent wrote before you send it, above all the facts that it took
   from the documentation of the provider and where the signature of its fixture comes from.

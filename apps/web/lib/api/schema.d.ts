@@ -424,6 +424,8 @@ export interface paths {
 export type webhooks = Record<string, never>
 export interface components {
   schemas: {
+    /** @enum {string} */
+    AckStatus: "succeeded" | "failed" | "expired"
     Activity: {
       period: string
       timeZone: string
@@ -464,6 +466,10 @@ export interface components {
       responseHeaders: components["schemas"]["HeaderView"][] | null
       responseSnippet: string | null
       error: string | null
+      ackStatus: components["schemas"]["AckStatus"] | null
+      /** Format: date-time */
+      ackedAt: string | null
+      ackMessage: string | null
     }
     Attempts: {
       /** Format: int64 */
@@ -607,6 +613,8 @@ export interface components {
       /** Format: int64 */
       inFlight: number
       /** Format: int64 */
+      awaitingAck: number
+      /** Format: int64 */
       retrying: number
       /** Format: int64 */
       succeeded: number
@@ -618,7 +626,8 @@ export interface components {
     /** @enum {string} */
     DeliveryOrigin: "ingest" | "replay" | "manual_retry"
     /** @enum {string} */
-    DeliveryState: "PENDING" | "IN_FLIGHT" | "RETRYING" | "SUCCEEDED" | "FAILED" | "FILTERED"
+    DeliveryState:
+      "PENDING" | "IN_FLIGHT" | "AWAITING_ACK" | "RETRYING" | "SUCCEEDED" | "FAILED" | "FILTERED"
     DeliveryView: {
       /** Format: uuid */
       id: string
@@ -634,6 +643,8 @@ export interface components {
       attemptCount: number
       /** Format: date-time */
       nextAttemptAt: string | null
+      /** Format: date-time */
+      ackDeadline: string | null
       /** Format: int32 */
       lastStatus: number | null
       lastError: string | null
@@ -652,6 +663,9 @@ export interface components {
       signingSecret?: string | null
       timeoutMs?: number
       maxConcurrency?: number
+      rateLimitPerMinute?: number | null
+      asyncAck?: boolean
+      ackTimeoutSeconds?: number
       paused?: boolean
     }
     DestinationList: {
@@ -669,6 +683,11 @@ export interface components {
       timeoutMs: number
       /** Format: int32 */
       maxConcurrency: number
+      /** Format: int32 */
+      rateLimitPerMinute: number | null
+      asyncAck: boolean
+      /** Format: int32 */
+      ackTimeoutSeconds: number
       paused: boolean
       /** Format: date-time */
       createdAt: string
@@ -778,6 +797,9 @@ export interface components {
       signingSecret?: string | null
       timeoutMs?: number | null
       maxConcurrency?: number | null
+      rateLimitPerMinute?: number | null
+      asyncAck?: boolean | null
+      ackTimeoutSeconds?: number | null
       paused?: boolean | null
     }
     NewKey: {
@@ -818,6 +840,8 @@ export interface components {
       pending: number
       /** Format: int64 */
       inFlight: number
+      /** Format: int64 */
+      awaitingAck: number
       /** Format: int64 */
       retrying: number
     }

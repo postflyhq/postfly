@@ -3,6 +3,7 @@ import {
   CircleXIcon,
   ClockIcon,
   FunnelXIcon,
+  HourglassIcon,
   type LucideIcon,
   RotateCwIcon,
   SendHorizontalIcon,
@@ -28,6 +29,11 @@ const LOOKS: Record<DeliveryState, { icon: LucideIcon; className: string }> = {
     icon: SendHorizontalIcon,
     className:
       "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-300",
+  },
+  AWAITING_ACK: {
+    icon: HourglassIcon,
+    className:
+      "border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-300",
   },
   RETRYING: {
     icon: RotateCwIcon,

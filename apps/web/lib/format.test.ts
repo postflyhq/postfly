@@ -109,6 +109,11 @@ describe("how long something took", () => {
     [9950, "10 s"],
     [10_000, "10 s"],
     [60_000, "60 s"],
+    [60_400, "60 s"],
+    [60_600, "1 min 1 s"],
+    [300_000, "5 min"],
+    [312_400, "5 min 12 s"],
+    [3_600_000, "60 min"],
   ])("%d ms is %s", (milliseconds, expected) => {
     expect(formatDuration(milliseconds)).toBe(expected)
   })

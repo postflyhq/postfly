@@ -34,14 +34,14 @@ final class EventApi {
                     + " limit, q, source, state, to.";
 
     static final String NO_SUCH_STATE =
-            "The value of state must be one of PENDING, IN_FLIGHT, RETRYING, SUCCEEDED, FAILED,"
-                    + " FILTERED.";
+            "The value of state must be one of PENDING, IN_FLIGHT, AWAITING_ACK, RETRYING,"
+                    + " SUCCEEDED, FAILED, FILTERED.";
 
     /** What an event that has no delivery is listed with. */
     static final String NO_DELIVERIES =
             """
-            {"total": 0, "pending": 0, "inFlight": 0, "retrying": 0, "succeeded": 0, "failed": 0,
-             "filtered": 0}
+            {"total": 0, "pending": 0, "inFlight": 0, "awaitingAck": 0, "retrying": 0,
+             "succeeded": 0, "failed": 0, "filtered": 0}
             """;
 
     private final MockMvcTester mvc;

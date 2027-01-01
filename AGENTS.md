@@ -147,15 +147,47 @@ Whole stack, built from the checkout:
   events are deleted), the oldest events (`LIMIT`), the deletion of the oldest entries of the
   audit log (`LIMIT`, `FOR UPDATE SKIP LOCKED`), the lock for creating the first user
   (`LOCK TABLE`), the note that a session was used (it must not fail when the session is gone),
-  the count of failed sign-ins for an email address (a sum over groups), the counts of the
-  activity (`width_bucket`, the parts of a period) and the two changes of an API key (written
-  back as an entity, the note of its use could undo its revocation). Don't turn one into
-  changes of an entity.
+  the note of an acknowledgement on its attempt (`noteAck`), the count of failed sign-ins for
+  an email address (a sum over groups), the counts of the activity (`width_bucket`, the parts
+  of a period) and the two changes of an API key (written back as an entity, the note of its
+  use could undo its revocation). Don't turn one into changes of an entity.
 - An entity that Hibernate never updates is `@Immutable`: `Event`, `Delivery`,
   `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry`, `InstanceSetting` and
   `McpConfirmation`. A delivery changes only through the statements in `DeliveryRepository`, a
   session only through those in `SessionRepository`, an API key only through those in
-  `ApiKeyRepository`.
+  `ApiKeyRepository`, and an attempt only by the note of its acknowledgement.
+- The limits of a destination hold in the claim (`DeliveryRepository.claimDue`), which takes no
+  more of its deliveries than they leave room for: the deliveries under way at the instance
+  (`max_concurrency`), and the ones that the instance claimed for it in the last 60 seconds
+  (`rate_limit_per_minute`). The worker counts both in memory (`DeliveryWorker`), so each
+  instance counts for itself. A delivery that a limit holds back is not touched: it stays due,
+  with its attempts as they were. Nothing claims a delivery and puts it back.
+- A destination that acknowledges later (`async_ack`) is told with every attempt where to
+  (`Postfly-Ack-Url`) and with what (`Postfly-Ack-Token`, `AckToken`): a token of its own for
+  each attempt, of which the delivery keeps the SHA-256 alone (`ack_token_hash`). The hash is
+  stored before the request goes out (`holdAckToken`, guarded like the end of an attempt), and
+  a claim that is no longer held sends nothing. A `202` leaves the delivery `AWAITING_ACK` until
+  its `ack_deadline`. It holds no place of `max_concurrency`: that counts requests under way.
+- The acknowledgement is `POST /ack/{deliveryId}` (`AckService`), with the token in
+  `Authorization: Bearer`. It ends the wait by a statement guarded by the state, the attempt, the
+  hash and the deadline (`endWait`), and notes it on the attempt, in one transaction. An id that no
+  delivery has, a wrong token and the token of an attempt before are all `401`, compared in constant
+  time, so that the address tells nothing about a delivery. The same acknowledgement again is
+  answered as the first one was, another one is `409`. When the time is up, the attempt has failed
+  and is tried again: the worker ends such waits at every look for abandoned deliveries
+  (`endLateWaits`, `endLateWait`), and an acknowledgement that comes later ends its wait so before
+  it is refused, so that its answer does not depend on when the worker looked. It is no part of the
+  API and not in its document, and not in the audit log: the destination sends it, and its attempt
+  has it. Its errors are in `docs/deliveries.md`, and `AckEndpointTests` holds every refusal to that
+  table.
+- The limit of acknowledgements (`AckLimit`, 600 a minute for an address, one of IPv6 by its
+  network, as `ClientAddress` counts the sign-ins) is kept in memory, at each instance. A
+  refusal asks nothing of the database.
+- The longest timeout of a destination is a setting (`TimeoutLimit`,
+  `POSTFLY_DELIVERY_MAX_TIMEOUT_MS`), which the service, the schema of the API, the tool of the
+  MCP server and the buckets of the histogram of the attempts take from the bean. A claim lasts
+  for the timeout of its destination and `LEASE_MARGIN`, so a long attempt is not taken back
+  while it is under way.
 - A value inside an entity, such as JSON or an encrypted value, is replaced and never edited in
   place. Its converter says so with `@Immutable`, which spares Hibernate a copy of the value for
   every row it reads. `PersistenceMappingTests` checks this rule and the one before it.
@@ -263,6 +295,9 @@ Whole stack, built from the checkout:
 - A delivery is counted in the state that it enters (`DeliveryMetrics.entered`), by what puts
   it there, when the transaction that stores it commits. What stores deliveries or changes
   their state, as a new statement of `DeliveryRepository` can, counts them.
+- What the limits of the destinations hold back (`postfly_delivery_deferrals_total`, by
+  `reason`) is counted by the worker, once in a poll interval at most, for each destination that
+  has deliveries due and is at a limit (`DeliveryRepository.heldBack`).
 - The queue (`postfly_queue_due`, `postfly_queue_oldest_due_seconds`) is asked of the database
   at every scrape and never kept, as the stats are, so every instance answers for the whole
   queue.
@@ -285,7 +320,7 @@ Whole stack, built from the checkout:
 
 ### API
 
-- Everything under `/api/**` answers an error in one form:
+- Everything under `/api/**` and `/ack/**` answers an error in one form:
   `{"error": {"code", "message", "details"}}` (`ApiError`). A controller throws
   `InvalidInputException` for a value that cannot be used and `ApiException` for anything else
   that is the caller's to fix. `ApiErrorResolver` writes the answer. The words of any other
@@ -295,7 +330,7 @@ Whole stack, built from the checkout:
   Spring Security's `csrf()` test helper: it swaps the token store of the application that all
   tests share for one that keeps tokens in a servlet session.
 - Nothing starts a servlet session (`HttpSession`). `SecurityConfig` has one set of rules for
-  each kind of URL: `/in/**`, `/api/**`, `/mcp` and everything else.
+  each kind of URL: `/in/**`, `/ack/**`, `/api/**`, `/mcp` and everything else.
 - A sign-in is a row in `sessions`. The browser has its token in the cookie `postfly_session`,
   the row has only the SHA-256 of the token. `SessionAuthenticationFilter` signs a request in
   by the cookie, for `/api/**` only. Nothing about a sign-in is kept in memory, so that it
@@ -425,14 +460,16 @@ Whole stack, built from the checkout:
 - `GET /api/instance` says what the web app has to know of the instance: its version, its
   public URL (`POSTFLY_PUBLIC_URL`, `PublicUrl`), how many days it keeps an event
   (`POSTFLY_RETENTION_DAYS`, `RetentionSettings`) and whether it serves its MCP server
-  (`POSTFLY_MCP_ENABLED`). Postfly only shows that address, as the start of the URL of a
-  source. Nothing sends to it, redirects to it or holds a request against it, and no message
-  repeats the setting: an address can have a password in it.
+  (`POSTFLY_MCP_ENABLED`). Postfly shows that address, as the start of the URL of a source,
+  and tells it a destination that acknowledges later, in `Postfly-Ack-Url`. Nothing sends to
+  it or redirects to it, and no message repeats the setting: an address can have a password in
+  it.
 - The stats (`/api/stats`) are counted when they are asked for and never kept, so that they
   are right at every instance. Each number reads the deliveries that are in one or two states,
   through the partial index of those states (`deliveries_due`, `deliveries_inflight`,
-  `deliveries_failed`), and costs by what waits or failed. A number that takes reading every
-  delivery, such as how many succeeded, does not go there: the web UI asks again and again.
+  `deliveries_awaiting_ack`, `deliveries_failed`), and costs by what waits or failed. A
+  number that takes reading every delivery, such as how many succeeded, does not go there:
+  the web UI asks again and again.
   What counts as failed is what a bulk retry retries, a failed delivery that nothing repeats
   (`countFailedByDestination`, `findLatestFailed`, `retryFailed`, `lockEventsOfFailed`,
   `countFailed`, `findFailedIds`, `retryFailedAmong` and `lockEventsOfFailedAmong` of
@@ -501,7 +538,7 @@ Whole stack, built from the checkout:
   is not asked when a destination is saved: what it decides depends on the addresses that a
   host has when a request is sent.
 - What a reverse proxy says in `X-Forwarded-For` and `X-Forwarded-Proto` is read by
-  `ForwardedRequestFilter`, for `/api/**` only and only from the proxies in
+  `ForwardedRequestFilter`, for `/api/**` and `/ack/**` only, and only from the proxies in
   `POSTFLY_TRUSTED_PROXIES`. Code asks the request (`getRemoteAddr()`, `isSecure()`) and never
   reads these headers itself. The server's own handling of them stays off
   (`server.forward-headers-strategy: none`): it rewrites the headers of every request, and a
@@ -566,14 +603,22 @@ Whole stack, built from the checkout:
   the name of the provider and the URL of its documentation, by `docs/adding-a-verifier.md`,
   and writes the description of the pull request from its template (`assets/pull-request.md`).
 - `skills/postfly` is for those who use Postfly: connecting to it, setting up a provider,
-  writing a receiver, and finding out why webhooks fail. Its table of tools is held to the MCP
-  server (`McpSkillTests`) and its headers to what Postfly sends (`ReceiverExamplesTests`).
+  writing a receiver, triggering an AI agent, and finding out why webhooks fail. Its table of
+  tools is held to the MCP server (`McpSkillTests`), and its headers to what Postfly sends
+  (`ReceiverExamplesTests`, `AgentReceiverExamplesTests`).
 - `skills/postfly/examples` has a receiver of deliveries in TypeScript, Python, Java and Go, each
   one file with nothing but its standard library. `ReceiverExamplesTests` runs each as a program
   and sends it requests that Postfly's own code builds and signs (`OutboundHeaders`,
   `DeliverySignature`): it must take them, refuse every changed one, and do the work of a
   delivery once. The Backend job of CI sets up the languages, and there a missing one fails the
   test. Elsewhere a language that is missing, or older than its receiver needs, is left out.
+- It has a receiver that hands a delivery to an AI agent too, in TypeScript and Python, for a
+  destination that acknowledges later. It runs the agent once for each `Postfly-Delivery-Id`,
+  not for each `Idempotency-Key`, so that a replay runs the agent again, and acknowledges only
+  at the public URL that it is given: the signature is of the body, not of the headers.
+  `AgentReceiverExamplesTests` runs each against the Postfly of the tests, with a command in the
+  place of the agent, as `ReceiverExamplesTests` runs the others. The guides of GitHub and
+  Stripe in `docs/agents/` start them.
 
 ### OpenAPI
 
@@ -706,6 +751,9 @@ Whole stack, built from the checkout:
   (`storyOf`), and a delivery that repeats another one says which. `Retry` is there for a
   failed delivery that nothing repeats (`canRetry`), which is when the API takes a retry. The
   page asks, and the API decides: its words are shown when it refuses.
+- An attempt that its destination acknowledged later shows the acknowledgement on a line of its
+  own (`ackOf`): when, the words of its result (`ACK_WORDS`, whose test fails when the API has a
+  result that they lack), and the message of the destination, as text and as nothing else.
 - The failed deliveries are a row for each destination, as `/api/stats` counts them and in
   its order. The sidebar asks for the stats every 5 seconds, and the page shows what it gets,
   so that nothing asks twice. A destination is asked for by the question of its page
@@ -714,9 +762,9 @@ Whole stack, built from the checkout:
   sidebar: the address of Postfly alone, the logo, and a sign-in that names no page lead
   there. It has how many deliveries are in each state that asks for a look, as `/api/stats`
   counts them, from what is being sent right now to what failed (`nowNumbers`): in flight,
-  pending, retrying, failed. Each number is a link to where its deliveries are: the failed
-  ones to their page, which counts them alike, and the others to the events with a delivery
-  in the state. It shows what the sidebar asks for, as the failed deliveries do.
+  awaiting ack, pending, retrying, failed. Each number is a link to where its deliveries
+  are: the failed ones to their page, which counts them alike, and the others to the events
+  with a delivery in the state. It shows what the sidebar asks for, as the failed deliveries do.
 - The activity of the dashboard is counted by the API in the hours and the days of the time
   zone of the browser (`browserTimeZone`), for the period that the address names
   (`?period=7d`, `usePeriod`, changed as the filters of the events are). What the page writes
@@ -1097,9 +1145,10 @@ Whole stack, built from the checkout:
   `packages/ui/src/styles/globals.css` or Tailwind's `orange` and `stone` classes.
 - Orange is for Postfly and for what the admin does, never for a state. A state has a color
   of its own from Tailwind (`DeliveryStateBadge`): stone for pending and filtered, sky for in
-  flight, amber for retrying, emerald for succeeded, red for failed. Text on a tint of its own
-  color takes the dark step (`text-red-800` on `bg-red-50`): the `destructive` token on its
-  tint has a contrast of 4:1, and text needs 4.5:1. The end-to-end tests measure it.
+  flight, violet for awaiting ack, amber for retrying, emerald for succeeded, red for failed.
+  Text on a tint of its own color takes the dark step (`text-red-800` on `bg-red-50`): the
+  `destructive` token on its tint has a contrast of 4:1, and text needs 4.5:1. The end-to-end
+  tests measure it.
 - Orange fills use the `primary` token: the orange of the website's buttons (`#EA580C`,
   orange-600), with white text on top, in both themes. That is 3.6:1, below what WCAG asks of
   text, and the maintainer's decision, as on the website. Orange text and links use
@@ -1123,7 +1172,7 @@ Whole stack, built from the checkout:
 - Multi-tenancy, teams, roles beyond admin, SSO
 - Sending webhooks to third parties (an outbound webhook platform)
 - Payload transformations (JavaScript, JSONata)
-- Rate limiting per destination beyond the concurrency cap, circuit breakers
+- Rate limits across instances (each instance counts for itself), circuit breakers
 - Alerting (email, Slack)
 - A local CLI tunnel (`postfly listen`)
 - Object storage for large payloads, full-text body search

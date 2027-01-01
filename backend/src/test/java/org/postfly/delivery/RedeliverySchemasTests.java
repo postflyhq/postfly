@@ -9,8 +9,9 @@ import org.postfly.openapi.DeclaredSchemas;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Keeps what the OpenAPI document says about the deliveries the same as the code: the states and
- * the origins that there are, and the fields that {@link RedeliveryService} reads.
+ * Keeps what the OpenAPI document says about the deliveries the same as the code: the states, the
+ * origins and the results of an acknowledgement that there are, and the fields that {@link
+ * RedeliveryService} reads.
  */
 class RedeliverySchemasTests {
 
@@ -31,6 +32,13 @@ class RedeliverySchemasTests {
                                 .map(DeliveryOrigin::dbValue)
                                 .toList())
                 .contains("manual_retry");
+    }
+
+    @Test
+    void resultsOfAnAcknowledgementAreTheOnesOfTheCodeAsTheApiWritesThem() {
+        assertThat(schemas.wordsOf(EventDeliveries.ACK_STATUS_SCHEMA))
+                .isEqualTo(Arrays.stream(AckStatus.values()).map(AckStatus::value).toList())
+                .containsExactly("succeeded", "failed", "expired");
     }
 
     @Test
@@ -78,6 +86,7 @@ class RedeliverySchemasTests {
     @Test
     void nothingElseIsDeclared() {
         assertThat(schemas.names())
-                .containsExactly("BulkRetry", "DeliveryOrigin", "DeliveryState", "Replay");
+                .containsExactly(
+                        "AckStatus", "BulkRetry", "DeliveryOrigin", "DeliveryState", "Replay");
     }
 }

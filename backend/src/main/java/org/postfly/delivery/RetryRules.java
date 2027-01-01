@@ -3,12 +3,15 @@ package org.postfly.delivery;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.postfly.connections.RetryPolicy;
 
 /**
  * Decides what an attempt means for its delivery: delivered, to be tried again, or failed.
  *
  * <ul>
+ *   <li>An answer with 202 from a destination that acknowledges later: awaiting its
+ *       acknowledgement.
  *   <li>An answer with a 2xx status: delivered.
  *   <li>An answer with 408, 429 or a 5xx status, a timeout, a connection that failed: tried again.
  *   <li>An answer with another 4xx status: failed, or tried again if the retry policy says so.
@@ -24,6 +27,9 @@ public final class RetryRules {
      */
     static final int LONGEST_REQUESTED_WAIT = 4;
 
+    /** The status with which a destination that acknowledges later takes a delivery. */
+    static final int ACCEPTED = 202;
+
     private RetryRules() {}
 
     /**
@@ -35,10 +41,30 @@ public final class RetryRules {
      */
     public static DeliveryOutcome decide(
             AttemptResult result, int attemptNumber, RetryPolicy policy, Instant now, double roll) {
+        return decide(result, attemptNumber, policy, now, roll, null);
+    }
+
+    /**
+     * As {@link #decide(AttemptResult, int, RetryPolicy, Instant, double)}, for a destination that
+     * may acknowledge later.
+     *
+     * @param ackTimeout how long the destination has for an acknowledgement, if it acknowledges
+     *     later, or {@code null} if it answers at once
+     */
+    public static DeliveryOutcome decide(
+            AttemptResult result,
+            int attemptNumber,
+            RetryPolicy policy,
+            Instant now,
+            double roll,
+            @Nullable Duration ackTimeout) {
         if (!(roll >= 0 && roll < 1)) {
             throw new IllegalArgumentException("The roll must be from 0 to 1, 1 not included");
         }
         if (result instanceof AttemptResult.Response response && is2xx(response.status())) {
+            if (ackTimeout != null && response.status() == ACCEPTED) {
+                return new DeliveryOutcome.AwaitingAck(ackTimeout);
+            }
             return new DeliveryOutcome.Succeeded();
         }
         if (!canBeRetried(result, policy) || attemptNumber >= policy.maxAttempts()) {

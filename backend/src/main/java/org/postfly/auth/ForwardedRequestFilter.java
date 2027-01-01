@@ -18,8 +18,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * else, the headers are not read.
  *
  * <p>The headers of the request stay as they came. That is why Postfly does this itself and only
- * for the API: the server's own way of reading these headers rewrites them in every request, and a
- * webhook is stored and passed on with the headers that it came with.
+ * for the API and the acknowledgements: the server's own way of reading these headers rewrites them
+ * in every request, and a webhook is stored and passed on with the headers that it came with.
  *
  * <p>This is not a bean on purpose: Spring Boot would put a filter bean in front of every URL.
  * {@link SecurityConfig} creates it.

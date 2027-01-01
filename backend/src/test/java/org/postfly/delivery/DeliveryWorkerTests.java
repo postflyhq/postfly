@@ -22,6 +22,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -63,6 +64,8 @@ class DeliveryWorkerTests {
     @Autowired private DeliveryRepository deliveries;
 
     @Autowired private DeliveryMetrics metrics;
+
+    @Autowired private AckService acks;
 
     @Autowired private MeterRegistry meters;
 
@@ -274,6 +277,126 @@ class DeliveryWorkerTests {
         await(
                 () -> count("state = 'SUCCEEDED'") == 5,
                 "every delivery is delivered, long before the next look at the queue is due");
+    }
+
+    /**
+     * A delivery that its destination has no room for is not claimed and put back: it waits in the
+     * queue as it was. So waiting uses up none of its attempts and writes none, however often the
+     * worker looks at the queue meanwhile.
+     */
+    @Test
+    void deliveryThatWaitsForRoomUsesUpNoAttempt() {
+        List<UUID> created = deliveriesTo(destination(1), 2);
+        List<UUID> begun = new CopyOnWriteArrayList<>();
+        CountDownLatch mayEnd = new CountDownLatch(1);
+        started(
+                8,
+                OFTEN,
+                claimed -> {
+                    begun.add(claimed.getId());
+                    awaitQuietly(mayEnd);
+                    succeed(claimed);
+                });
+        await(() -> begun.size() == 1, "the first delivery is being attempted");
+        UUID waiting = created.get(0).equals(begun.getFirst()) ? created.get(1) : created.get(0);
+        Map<String, Object> before = data.deliveryRow(waiting);
+
+        pause(300);
+        try {
+            assertThat(data.deliveryRow(waiting))
+                    .as("the worker looked at the queue about 15 times meanwhile")
+                    .isEqualTo(before);
+            assertThat(before).containsEntry("state", "PENDING").containsEntry("attempt_count", 0);
+            assertThat(attemptsOf(waiting)).isZero();
+        } finally {
+            mayEnd.countDown();
+        }
+        await(() -> count("state = 'SUCCEEDED'") == 2, "both are delivered");
+        assertThat(count("attempt_count = 1")).as("each with its first attempt").isEqualTo(2);
+    }
+
+    // The rate limit
+
+    /**
+     * A destination with a limit of 6 a minute gets no more than 6 in any minute, by the clock of
+     * the worker, which the test moves. What waits for the limit is not claimed meanwhile, so it
+     * uses up no attempt.
+     */
+    @Test
+    void destinationWithARateLimitGetsNoMoreInAnyMinute() {
+        deliveriesTo(destination(20, 6), 14);
+        AtomicLong clock = new AtomicLong();
+        List<Long> sentAt = new CopyOnWriteArrayList<>();
+        startedWithClock(
+                clock,
+                claimed -> {
+                    sentAt.add(clock.get());
+                    succeed(claimed);
+                });
+
+        await(() -> count("state = 'SUCCEEDED'") == 6, "six are delivered");
+        clock.set(seconds(30));
+        pause(150);
+        clock.set(seconds(60));
+        pause(150);
+        assertThat(count("state = 'SUCCEEDED'"))
+                .as("a minute after the first six, they still count")
+                .isEqualTo(6);
+        assertThat(count("state = 'PENDING' AND attempt_count = 0")).isEqualTo(8);
+
+        clock.set(seconds(60) + 1);
+        await(() -> count("state = 'SUCCEEDED'") == 12, "six more are delivered");
+        pause(150);
+        assertThat(count("state = 'SUCCEEDED'")).isEqualTo(12);
+        clock.set(seconds(120) + 2);
+        await(() -> count("state = 'SUCCEEDED'") == 14, "the last two are delivered");
+
+        List<Long> sorted = sentAt.stream().sorted().toList();
+        for (int i = 0; i + 6 < sorted.size(); i++) {
+            assertThat(sorted.get(i + 6) - sorted.get(i))
+                    .as("the 7th delivery after one is more than a minute after it")
+                    .isGreaterThan(seconds(60));
+        }
+        assertThat(count("attempt_count = 1")).as("each with its first attempt").isEqualTo(14);
+    }
+
+    @Test
+    void rateLimitOfOneDestinationDoesNotKeepAnotherWaiting() {
+        deliveriesTo(destination(20, 1), 3);
+        List<UUID> toOther = deliveriesTo(destination(20), 4);
+        AtomicLong clock = new AtomicLong();
+
+        startedWithClock(clock, this::succeed);
+
+        await(
+                () -> toOther.stream().allMatch(id -> state(id).equals("SUCCEEDED")),
+                "the deliveries to the other destination are delivered");
+        assertThat(count("state = 'SUCCEEDED'")).as("and one to the limited one").isEqualTo(5);
+    }
+
+    @Test
+    void limitsThatHoldBackDeliveriesAreCounted() {
+        double rate = deferrals("rate");
+        double concurrency = deferrals("concurrency");
+        Destination narrow = destination(1);
+        deliveriesTo(destination(20, 1), 3);
+        deliveriesTo(narrow, 3);
+
+        // By the real clock, which has to move for the counting: the limit of one a minute holds
+        // two back for longer than the test takes.
+        started(
+                20,
+                OFTEN,
+                claimed -> {
+                    if (claimed.getDestination().getId().equals(narrow.getId())) {
+                        waitUntilTheTestIsOver();
+                    }
+                    succeed(claimed);
+                });
+
+        await(
+                () -> deferrals("rate") - rate >= 2 && deferrals("concurrency") - concurrency >= 2,
+                "each limit is counted, at more than one look at the queue");
     }
 
     @Test
@@ -553,6 +676,7 @@ class DeliveryWorkerTests {
                             attempted.add(claimed.getId());
                             succeed(claimed);
                         },
+                        acks::endLateWaits,
                         new WorkerSettings(4, OFTEN, SOON));
         workers.add(worker);
         assertThat(worker.isRunning()).isFalse();
@@ -919,6 +1043,64 @@ class DeliveryWorkerTests {
                 .doesNotContain("db.internal.test");
     }
 
+    // Waits whose time is up
+
+    @Test
+    void lateWaitsAreLookedForAtTheStartAndThenOnceInEveryInterval() throws Exception {
+        AtomicInteger looks = new AtomicInteger();
+
+        started(
+                new DeliveryWorker(
+                        deliveries,
+                        metrics,
+                        this::succeed,
+                        () -> {
+                            looks.incrementAndGet();
+                            return 0;
+                        },
+                        new WorkerSettings(4, OFTEN, SOON),
+                        Duration.ofMillis(200)));
+        Thread.sleep(1_000);
+
+        assertThat(looks.get()).as("at the start, and about five times after").isBetween(3, 7);
+    }
+
+    @Test
+    void workerEndsAWaitWhoseTimeIsUp() {
+        UUID id = deliveriesTo(destination(5), 1).getFirst();
+        // An attempt that the destination took with 202, and never acknowledged.
+        Delivery claimed = deliveries.claimDue(1, DeliveryWorker.LEASE_MARGIN, Map.of()).getFirst();
+        deliveries.holdAckToken(id, claimed.getAttemptCount(), AckToken.create().hash());
+        deliveries.awaitAck(id, claimed.getAttemptCount(), 202, Duration.ofMinutes(30));
+        jdbc.sql("UPDATE deliveries SET ack_deadline = now() - interval '1 second' WHERE id = ?")
+                .param(id)
+                .update();
+
+        started(deliveries, new WorkerSettings(4, OFTEN, SOON), this::succeed);
+
+        await(() -> state(id).equals("RETRYING"), "the delivery is to be tried again");
+    }
+
+    /** Sending does not depend on the end of the waits whose time is up. */
+    @Test
+    void workerSendsAlthoughItCannotEndLateWaits() {
+        deliveriesTo(destination(5), 1);
+
+        started(
+                new DeliveryWorker(
+                        deliveries,
+                        metrics,
+                        this::succeed,
+                        () -> {
+                            throw new QueryTimeoutException(
+                                    "Statement canceled", new SQLException("canceled", "57014"));
+                        },
+                        new WorkerSettings(4, OFTEN, SOON),
+                        Duration.ofMillis(100)));
+
+        await(() -> count("state = 'SUCCEEDED'") == 1, "the delivery is delivered all the same");
+    }
+
     // Several instances
 
     /**
@@ -970,6 +1152,31 @@ class DeliveryWorkerTests {
         return destinations.saveAndFlush(destination);
     }
 
+    /** A destination that may have this many in flight, and get this many a minute. */
+    private Destination destination(int maxConcurrency, int perMinute) {
+        Destination destination = new Destination("Billing", "https://billing.test/hooks");
+        destination.setMaxConcurrency(maxConcurrency);
+        destination.setRateLimitPerMinute(perMinute);
+        return destinations.saveAndFlush(destination);
+    }
+
+    /** A worker whose clock for the rate limits is the one that the test moves, in nanoseconds. */
+    private DeliveryWorker startedWithClock(AtomicLong clock, Consumer<Delivery> attempt) {
+        return started(
+                new DeliveryWorker(
+                        deliveries,
+                        metrics,
+                        attempt,
+                        acks::endLateWaits,
+                        new WorkerSettings(20, OFTEN, SOON),
+                        DeliveryWorker.PUT_BACK_INTERVAL,
+                        clock::get));
+    }
+
+    private static long seconds(long seconds) {
+        return Duration.ofSeconds(seconds).toNanos();
+    }
+
     /** Pending deliveries to the destination, due now, each of an event of its own. */
     private List<UUID> deliveriesTo(Destination destination, int count) {
         Source source = data.source("s-" + UUID.randomUUID());
@@ -988,7 +1195,7 @@ class DeliveryWorkerTests {
 
     private DeliveryWorker started(
             DeliveryRepository queue, WorkerSettings settings, Consumer<Delivery> attempt) {
-        return started(new DeliveryWorker(queue, metrics, attempt, settings));
+        return started(new DeliveryWorker(queue, metrics, attempt, acks::endLateWaits, settings));
     }
 
     /**
@@ -1000,7 +1207,9 @@ class DeliveryWorkerTests {
             WorkerSettings settings,
             Consumer<Delivery> attempt,
             Duration putBackInterval) {
-        return started(new DeliveryWorker(queue, metrics, attempt, settings, putBackInterval));
+        return started(
+                new DeliveryWorker(
+                        queue, metrics, attempt, acks::endLateWaits, settings, putBackInterval));
     }
 
     private DeliveryWorker started(DeliveryWorker worker) {
@@ -1025,6 +1234,18 @@ class DeliveryWorkerTests {
         return jdbc.sql("SELECT count(*) FROM deliveries WHERE " + condition)
                 .query(Long.class)
                 .single();
+    }
+
+    private long attemptsOf(UUID deliveryId) {
+        return jdbc.sql("SELECT count(*) FROM delivery_attempts WHERE delivery_id = ?")
+                .param(deliveryId)
+                .query(Long.class)
+                .single();
+    }
+
+    /** How often the limit held deliveries back at this instance, as the metrics count it. */
+    private double deferrals(String limit) {
+        return meters.get("postfly.delivery.deferrals").tag("reason", limit).counter().count();
     }
 
     /** How many deliveries entered the state at this instance, as the metrics count them. */
@@ -1102,7 +1323,7 @@ class DeliveryWorkerTests {
     private DeliveryRepository intercepted(ClaimListener handler) {
         return intercepted(
                 "claimDue",
-                3,
+                4,
                 (call, arguments) -> {
                     @SuppressWarnings("unchecked")
                     Map<UUID, Integer> inFlight = (Map<UUID, Integer>) arguments[2];

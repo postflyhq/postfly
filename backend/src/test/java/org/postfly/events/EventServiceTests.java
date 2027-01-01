@@ -120,7 +120,7 @@ class EventServiceTests {
         List<Place> places = places(2);
         thereAre(places, 10 + 1);
         allAreFound(places);
-        DeliveryCounts counts = new DeliveryCounts(3, 0, 0, 1, 1, 1, 0);
+        DeliveryCounts counts = new DeliveryCounts(3, 0, 0, 0, 1, 1, 1, 0);
         when(deliveries.countsOf(ids(places))).thenReturn(Map.of(places.get(1).id(), counts));
 
         EventService.Page page = service.page(query(10));
@@ -374,6 +374,7 @@ class EventServiceTests {
                 "ingest",
                 null,
                 1,
+                null,
                 null,
                 200,
                 null,

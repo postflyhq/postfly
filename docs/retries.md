@@ -13,13 +13,18 @@ how long it waits in between is set by the retry policy of the connection.
 
 | The attempt ends with | What happens to the delivery |
 |---|---|
-| A `2xx` status | It is delivered. |
+| A `2xx` status | It is delivered. At a destination that [acknowledges later](deliveries.md#acknowledging-later), a `202` awaits the acknowledgement instead. |
+| An acknowledgement that the work failed | It fails. With `"retry": true` in the acknowledgement, it is tried again. |
+| No acknowledgement in time | It is tried again. |
 | `408`, `429` or a `5xx` status | It is tried again. |
 | A timeout, or a connection that fails | It is tried again. |
 | Another `4xx` status | It fails. With `retryOn4xx` in the policy, it is tried again. |
 | A redirect (`3xx`) or any other status | It fails. Postfly does not follow redirects. |
 | An attempt that Postfly cannot make: it may not send to the destination, or cannot use its URL or its headers | It fails. |
 | An attempt that is [cut off](deliveries.md#when-an-attempt-is-cut-off): Postfly stopped or failed before it stored a result | It is tried again, at once when Postfly finds it. |
+
+> [!NOTE]
+> Coming in the next release: destinations that acknowledge later.
 
 A delivery is tried a limited number of times. When the last allowed attempt fails, the
 delivery fails, whatever the reason was. An attempt that was cut off counts as one of them. A

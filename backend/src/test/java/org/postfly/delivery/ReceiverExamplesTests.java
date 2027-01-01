@@ -44,11 +44,11 @@ import org.postfly.destinations.Destination;
  */
 class ReceiverExamplesTests {
 
-    private static final Path EXAMPLES = Path.of("..", "skills", "postfly", "examples");
+    static final Path EXAMPLES = Path.of("..", "skills", "postfly", "examples");
 
     private static final String SECRET = "whsec_example_7Hn2qLx9";
 
-    private static final Duration START = Duration.ofSeconds(60);
+    static final Duration START = Duration.ofSeconds(60);
 
     /**
      * A JSON text that reading and writing it again would change: spaces, escapes, a name twice.
@@ -373,12 +373,17 @@ class ReceiverExamplesTests {
     }
 
     private static boolean runsHere(Example example) throws InterruptedException {
-        if (example.check.isEmpty()) {
+        return runsHere(example.check);
+    }
+
+    /** Whether the command succeeds, which an empty command does. */
+    static boolean runsHere(List<String> command) throws InterruptedException {
+        if (command.isEmpty()) {
             return true;
         }
         try {
             Process check =
-                    new ProcessBuilder(example.check)
+                    new ProcessBuilder(command)
                             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                             .redirectError(ProcessBuilder.Redirect.DISCARD)
                             .start();
@@ -392,13 +397,13 @@ class ReceiverExamplesTests {
         }
     }
 
-    private static int freePort() throws IOException {
+    static int freePort() throws IOException {
         try (ServerSocket socket = new ServerSocket(0)) {
             return socket.getLocalPort();
         }
     }
 
-    private static void awaitPort(Process receiver, int port, List<String> output)
+    static void awaitPort(Process receiver, int port, List<String> output)
             throws InterruptedException {
         Instant until = Instant.now().plus(START);
         while (Instant.now().isBefore(until)) {
@@ -425,7 +430,7 @@ class ReceiverExamplesTests {
         return output.stream().filter(line -> line.startsWith("handled ")).toList();
     }
 
-    private static void collect(Process process, List<String> output) {
+    static void collect(Process process, List<String> output) {
         try (BufferedReader reader =
                 new BufferedReader(
                         new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {

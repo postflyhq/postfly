@@ -14,7 +14,13 @@ class DeliveryEnumTests {
         assertThat(DeliveryState.values())
                 .extracting(DeliveryState::name)
                 .containsExactly(
-                        "PENDING", "IN_FLIGHT", "RETRYING", "SUCCEEDED", "FAILED", "FILTERED");
+                        "PENDING",
+                        "IN_FLIGHT",
+                        "AWAITING_ACK",
+                        "RETRYING",
+                        "SUCCEEDED",
+                        "FAILED",
+                        "FILTERED");
     }
 
     @Test

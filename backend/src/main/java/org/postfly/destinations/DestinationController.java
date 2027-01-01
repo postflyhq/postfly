@@ -50,6 +50,8 @@ class DestinationController {
      *     null}: there is no secret, or it is too short to show a part of
      * @param timeoutMs how long one attempt may take, in milliseconds
      * @param maxConcurrency how many deliveries may be under way to the destination at once
+     * @param rateLimitPerMinute how many deliveries the destination may get in a minute, from each
+     *     instance of Postfly, or {@code null} for no limit
      * @param paused whether the deliveries to the destination are held back
      */
     record DestinationView(
@@ -61,6 +63,9 @@ class DestinationController {
             @Nullable String signingSecretHint,
             int timeoutMs,
             int maxConcurrency,
+            @Nullable Integer rateLimitPerMinute,
+            boolean asyncAck,
+            int ackTimeoutSeconds,
             boolean paused,
             Instant createdAt,
             Instant updatedAt) {}
@@ -159,6 +164,9 @@ class DestinationController {
                 destinations.signingSecretHint(destination),
                 destination.getTimeoutMs(),
                 destination.getMaxConcurrency(),
+                destination.getRateLimitPerMinute(),
+                destination.isAsyncAck(),
+                destination.getAckTimeoutSeconds(),
                 destination.isPaused(),
                 destination.getCreatedAt(),
                 destination.getUpdatedAt());
