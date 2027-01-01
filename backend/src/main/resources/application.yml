@@ -152,6 +152,11 @@ logging:
     # agent gets the error, as a request of the API that cannot be used does, and the log does
     # not: what it repeats of the arguments is whatever the agent wrote.
     io.modelcontextprotocol.util.ToolInputValidator: "off"
+    # Spring AI and the SDKs of OpenAI and Anthropic write what they send into some of their
+    # lines of debug: prompts, with the data of webhooks. Their warnings and errors stay.
+    org.springframework.ai: warn
+    com.openai: warn
+    com.anthropic: warn
   structured:
     ecs:
       service:

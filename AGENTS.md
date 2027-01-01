@@ -602,6 +602,21 @@ Whole stack, built from the checkout:
 - Spring AI's modules of OpenAI and Anthropic are on the classpath without their Boot starters,
   so no auto-configuration can start a model from stray properties. `AiDisabledTests` fails when
   one of Spring AI is there.
+- A feature asks a model through `AiClient` and nothing else (`DefaultAiClient`, on Spring AI's
+  `ChatClient`). `AiConfig` makes the model, while the features are on, with every setting that
+  it has: an SDK that is given no base URL or no key looks for them in variables of its own, such
+  as `OPENAI_API_KEY`. The SDKs try nothing again by themselves (`maxRetries(0)`) and report to no
+  registry. Neither the model nor the `ChatClient` is a bean.
+- An answer is JSON held to the schema of its feature (`AnswerSchema`): the provider is given it
+  as structured output, and Postfly checks the answer itself. An answer that cannot be used is
+  asked for once more, with the same prompt, so that what was sent is what the disclosure shows.
+  An error is said in Postfly's words (`AiException`, `ModelErrors`), never in those of the
+  provider, which can repeat a part of the key.
+- A system prompt is a file, `ai/prompts/<name>.v<n>.md` (`SystemPrompt`): a change of its text is
+  a new version. What came from outside goes into the message in blocks that start and end with a
+  random word (`UserContent`), and the message says that they are data only. The texts of a
+  prompt go as they are, never through a template. The log of Spring AI and of the SDKs is at
+  `warn`: their lines of debug have prompts in them.
 - `POSTFLY_AI_DAILY_REQUEST_LIMIT` is held against a count in the database (`ai_usage`, a row for
   each day of UTC), for all instances together and across restarts.
 - `GET /api/ai/status` answers while the features are off too, and asks no model. It shows the

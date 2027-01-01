@@ -64,12 +64,16 @@ class AiDocumentationTests {
                 .contains(row(AiSettings.ENABLED, "`false`"))
                 .contains(row(AiSettings.PROVIDER, "none"))
                 .contains(row(AiSettings.BASE_URL, "the API of the provider"))
+                .contains(row(AiSettings.API_KEY, "none"))
                 .contains(row(AiSettings.MODEL, "none"))
                 .contains(row(AiSettings.TIMEOUT_MS, "`60000` (1 minute)"))
                 .contains(row(AiSettings.DAILY_REQUEST_LIMIT, "`500`"))
                 .contains(row(AiSettings.INCLUDE_VALUES, "`false`"))
                 .contains(row(AiSettings.REDACT_PATHS, "none"));
         assertThat(AiSettings.DEFAULT_TIMEOUT_MS).isEqualTo(60_000);
+        // The key is read as it is, and never through application.yml (RawSettings).
+        assertThat(nothingSet.getProperty("postfly.ai.api-key")).isNull();
+        assertThat(AiSettingsConfig.PROPERTIES).doesNotContainKey(AiSettings.API_KEY);
     }
 
     @Test
@@ -119,7 +123,12 @@ class AiDocumentationTests {
 
         assertThat(example.enabled()).isTrue();
         assertThat(example.provider()).isEqualTo(AiProvider.OPENAI);
+        String key = set.remove(AiSettings.API_KEY);
         assertThat(AiSettingsConfig.PROPERTIES).containsKeys(set.keySet().toArray(String[]::new));
+        // In single quotes, as the guide says, and a key that Postfly takes without them.
+        assertThat(key).startsWith("'").endsWith("'");
+        assertThat(AiApiKey.check(example.provider(), key.substring(1, key.length() - 1)))
+                .isNotNull();
     }
 
     @Test

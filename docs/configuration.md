@@ -38,6 +38,7 @@ In a checkout of the repository that is `deploy/.env`.
 | `POSTFLY_AI_ENABLED` | `false` | Whether the AI features are on. See below. |
 | `POSTFLY_AI_PROVIDER` | none | Whom the AI features ask: `openai` or `anthropic`. See below. |
 | `POSTFLY_AI_BASE_URL` | the API of the provider | Address that the requests to the model go to. See below. |
+| `POSTFLY_AI_API_KEY` | none | Key of the provider. See below. |
 | `POSTFLY_AI_MODEL` | none | Name of the model. See below. |
 | `POSTFLY_AI_TIMEOUT_MS` | `60000` (1 minute) | How long a request to the model may take, in milliseconds. See below. |
 | `POSTFLY_AI_DAILY_REQUEST_LIMIT` | `500` | How many requests may go to the model on a day. See below. |
@@ -625,6 +626,7 @@ provider and a model:
 POSTFLY_AI_ENABLED=true
 POSTFLY_AI_PROVIDER=openai
 POSTFLY_AI_MODEL=gpt-5-mini
+POSTFLY_AI_API_KEY='sk-...'
 ```
 
 - `POSTFLY_AI_PROVIDER` is `openai`, for the API of OpenAI or a server that answers as it does,
@@ -632,6 +634,11 @@ POSTFLY_AI_MODEL=gpt-5-mini
 - `POSTFLY_AI_BASE_URL` is where the requests go. Left out, it is the API of the provider:
   `https://api.openai.com/v1` or `https://api.anthropic.com`. For a model on a server of your
   own, it is the address of that server, such as `http://ollama:11434/v1`.
+- `POSTFLY_AI_API_KEY` is the key of the provider, which Postfly sends as a bearer token. The
+  API of Anthropic takes one, and Postfly does not start with `anthropic` and no key. A server of
+  your own, such as Ollama, can be without one. Postfly takes the key as it is, and never shows,
+  logs or stores it. In the `.env` file, put it in single quotes, as
+  [the password of the admin](#the-admin-account).
 - `POSTFLY_AI_MODEL` is the name of the model, as the provider names it, without spaces.
 - `POSTFLY_AI_TIMEOUT_MS` is how long a request to the model may take, in milliseconds, from
   `1000` to `600000`.

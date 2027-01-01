@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.postfly.IntegrationTest;
+import org.postfly.ai.redact.Redactor;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
@@ -51,6 +52,8 @@ class AiDisabledTests {
 
         assertThat(ofModels).isEmpty();
         assertThat(context.getBeanNamesForType(ChatModel.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(AiClient.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(Redactor.class)).isEmpty();
         assertThat(context.getBean(AiSettings.class)).isEqualTo(AiSettings.off());
     }
 
