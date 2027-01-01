@@ -24,7 +24,7 @@ const UNREACHABLE = "Postfly could not be reached."
 
 /** Stats with a number of its own for each state, so that none is taken for another. */
 const STATS = {
-  queue: { pending: 4, inFlight: 3, retrying: 2 },
+  queue: { pending: 4, inFlight: 3, awaitingAck: 5, retrying: 2 },
   failed: { total: 1234, byDestination: [] },
 }
 
@@ -67,15 +67,17 @@ test.describe("the dashboard", () => {
     await page.goto(PATH)
     const dashboard = dashboardPage(page)
 
-    await expect(dashboard.numbers).toHaveCount(4)
+    await expect(dashboard.numbers).toHaveCount(5)
     await expect(dashboard.number("Failed")).toContainText("1,234")
     await expect(dashboard.number("Retrying")).toContainText("2")
     await expect(dashboard.number("In flight")).toContainText("3")
+    await expect(dashboard.number("Awaiting ack")).toContainText("5")
     await expect(dashboard.number("Pending")).toContainText("4")
-    await expect(dashboard.counts).toHaveText(["3", "4", "2", "1,234"])
+    await expect(dashboard.counts).toHaveText(["3", "5", "4", "2", "1,234"])
     // Each state says what it is in words and with an icon, not by its color alone.
     await expect(dashboard.number("Failed")).toContainText("Out of attempts, and not sent again")
-    await expect(dashboard.numbers.locator("svg")).toHaveCount(4)
+    await expect(dashboard.number("Awaiting ack")).toContainText("Taken, and to be acknowledged")
+    await expect(dashboard.numbers.locator("svg")).toHaveCount(5)
   })
 
   test("leads the failed deliveries to their page", async ({ page }) => {
@@ -91,6 +93,7 @@ test.describe("the dashboard", () => {
   for (const [state, value] of [
     ["Retrying", "RETRYING"],
     ["In flight", "IN_FLIGHT"],
+    ["Awaiting ack", "AWAITING_ACK"],
     ["Pending", "PENDING"],
   ] as const) {
     test(`leads ${state} to the events with a delivery in that state`, async ({ page }) => {
@@ -149,19 +152,24 @@ test.describe("the dashboard", () => {
     await dashboard.problem.getByRole("button", { name: "Try again" }).click()
 
     // At once, and not when the sidebar asks the next time, 5 seconds after its last answer.
-    await expect(dashboard.numbers).toHaveCount(4, { timeout: 2_000 })
+    await expect(dashboard.numbers).toHaveCount(5, { timeout: 2_000 })
     await expect(dashboard.problem).toHaveCount(0)
   })
 
   test("fits the width of a phone, also with large numbers", async ({ page }) => {
     await answerStats(page, {
-      queue: { pending: 1_234_567, inFlight: 1_234_567, retrying: 1_234_567 },
+      queue: {
+        pending: 1_234_567,
+        inFlight: 1_234_567,
+        awaitingAck: 1_234_567,
+        retrying: 1_234_567,
+      },
       failed: { total: 1_234_567, byDestination: [] },
     })
     await page.setViewportSize(SMALL_PHONE)
     await page.goto(PATH)
 
-    await expect(dashboardPage(page).counts).toHaveText(Array(4).fill("1,234,567"))
+    await expect(dashboardPage(page).counts).toHaveText(Array(5).fill("1,234,567"))
     expect(await scrollsSideways(page)).toBe(false)
   })
 })
@@ -687,7 +695,7 @@ test.describe("the activity, asked again", () => {
     // The period can still be chosen: another one is another question.
     await expect(dashboard.period).toBeEnabled()
     // The deliveries of right now are another question too.
-    await expect(dashboard.numbers).toHaveCount(4)
+    await expect(dashboard.numbers).toHaveCount(5)
   })
 
   test("says when it could not be loaded, and tries again", async ({ page }) => {

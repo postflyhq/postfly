@@ -70,6 +70,17 @@ class CreateDestinationTool implements McpTool {
                                                 + " out.",
                                         1,
                                         DestinationService.RATE_LIMIT_PER_MINUTE_MAX),
+                                "asyncAck",
+                                truth(
+                                        "Whether it takes a delivery with 202 and acknowledges"
+                                                + " it later, with a request to the URL in the"
+                                                + " header Postfly-Ack-Url. false if left out."),
+                                "ackTimeoutSeconds",
+                                wholeNumber(
+                                        "How long it has for an acknowledgement, in seconds."
+                                                + " 1800 if left out.",
+                                        DestinationService.ACK_TIMEOUT_SECONDS_MIN,
+                                        DestinationService.ACK_TIMEOUT_SECONDS_MAX),
                                 "paused",
                                 truth("Whether it starts paused. false if left out.")),
                         "name",

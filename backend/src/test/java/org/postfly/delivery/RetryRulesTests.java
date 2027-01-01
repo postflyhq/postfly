@@ -301,9 +301,46 @@ class RetryRulesTests {
         assertThat(decide(answer, 1, POLICY)).isEqualTo(retryIn(Duration.ofSeconds(20)));
     }
 
+    // A destination that acknowledges later
+
+    @Test
+    void acceptedAnswerOfADestinationThatAcknowledgesLaterAwaitsTheAck() {
+        Duration ackTimeout = Duration.ofMinutes(30);
+
+        assertThat(decideLater(status(202), 1, ackTimeout))
+                .isEqualTo(new DeliveryOutcome.AwaitingAck(ackTimeout));
+        assertThat(decideLater(status(202), 8, ackTimeout))
+                .as("the last attempt that the policy allows")
+                .isEqualTo(new DeliveryOutcome.AwaitingAck(ackTimeout));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {200, 201, 203, 204, 206, 299})
+    void otherAnswerWith2xxOfADestinationThatAcknowledgesLaterIsDelivered(int status) {
+        assertThat(decideLater(status(status), 1, Duration.ofMinutes(30)))
+                .isEqualTo(new DeliveryOutcome.Succeeded());
+    }
+
+    @Test
+    void answerThatIsNo2xxOfADestinationThatAcknowledgesLaterIsJudgedAsAlways() {
+        Duration ackTimeout = Duration.ofMinutes(30);
+        AttemptResult timeout = new AttemptResult.Failure("Timed out after 10000 ms", true, 10_000);
+
+        assertThat(decideLater(status(503), 1, ackTimeout))
+                .isEqualTo(retryIn(Duration.ofSeconds(10)));
+        assertThat(decideLater(status(400), 1, ackTimeout)).isEqualTo(new DeliveryOutcome.Failed());
+        assertThat(decideLater(timeout, 1, ackTimeout)).isEqualTo(retryIn(Duration.ofSeconds(10)));
+        assertThat(decideLater(status(503), 8, ackTimeout)).isEqualTo(new DeliveryOutcome.Failed());
+    }
+
     private static DeliveryOutcome decide(
             AttemptResult result, int attemptNumber, RetryPolicy policy) {
         return RetryRules.decide(result, attemptNumber, policy, NOW, NO_SHIFT);
+    }
+
+    private static DeliveryOutcome decideLater(
+            AttemptResult result, int attemptNumber, Duration ackTimeout) {
+        return RetryRules.decide(result, attemptNumber, POLICY, NOW, NO_SHIFT, ackTimeout);
     }
 
     private static AttemptResult status(int status) {

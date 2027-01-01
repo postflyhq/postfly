@@ -40,6 +40,7 @@ final class RedeliveryApi {
         "replayOf",
         "attemptCount",
         "nextAttemptAt",
+        "ackDeadline",
         "lastStatus",
         "lastError",
         "createdAt",

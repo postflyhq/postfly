@@ -69,6 +69,19 @@ public class DeliveryAttempt {
      */
     private String error;
 
+    /**
+     * When the acknowledgement of the attempt was taken, at a destination that acknowledges later,
+     * or when Postfly gave up waiting for it. Otherwise {@code null}. Only a statement of {@link
+     * DeliveryAttemptRepository} sets it, and the two after it.
+     */
+    private Instant ackedAt;
+
+    /** What the acknowledgement said ({@link AckStatus}), or {@code null} while there is none. */
+    private String ackStatus;
+
+    /** What the destination wrote in its acknowledgement, or {@code null}. */
+    private String ackMessage;
+
     protected DeliveryAttempt() {}
 
     public DeliveryAttempt(
@@ -123,5 +136,17 @@ public class DeliveryAttempt {
 
     public String getError() {
         return error;
+    }
+
+    public Instant getAckedAt() {
+        return ackedAt;
+    }
+
+    public String getAckStatus() {
+        return ackStatus;
+    }
+
+    public String getAckMessage() {
+        return ackMessage;
     }
 }

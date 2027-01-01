@@ -98,7 +98,7 @@ class MetricsDocumentationTests {
         }
 
         assertThat(table).isEqualTo(scrape.labelsByMetric());
-        assertThat(table).hasSize(7);
+        assertThat(table).hasSize(8);
     }
 
     @Test

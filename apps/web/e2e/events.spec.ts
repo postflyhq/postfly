@@ -16,7 +16,15 @@ import {
 import { contrastOf, eventList, listRequests } from "./support/events"
 import { atRest, shell } from "./support/shell"
 
-const STATES = ["Failed", "Retrying", "In flight", "Pending", "Succeeded", "Filtered"]
+const STATES = [
+  "Failed",
+  "Retrying",
+  "In flight",
+  "Awaiting ack",
+  "Pending",
+  "Succeeded",
+  "Filtered",
+]
 const SECRET = "e2e-signing-secret-4hT9"
 
 /** What the tests of this file look at. It is made once, through the API, and left there. */
@@ -180,7 +188,7 @@ test.describe("the list of events", () => {
       const busy = await createSource(request)
       const calm = await createSource(request)
       const once = { retryPolicy: { maxAttempts: 1 } }
-      const to = (path: "/ok" | "/fail" | "/hold", more = {}) =>
+      const to = (path: "/ok" | "/fail" | "/hold" | "/accept", more = {}) =>
         createDestination(request, hook.url(path), more)
       await createConnection(request, busy, await to("/ok"))
       await createConnection(request, busy, await to("/fail"), once)
@@ -188,6 +196,7 @@ test.describe("the list of events", () => {
         retryPolicy: { maxAttempts: 3, schedule: ["1h"] },
       })
       await createConnection(request, busy, await to("/hold", { timeoutMs: 60_000 }), once)
+      await createConnection(request, busy, await to("/accept", { asyncAck: true }))
       await createConnection(request, busy, await to("/ok", { paused: true }))
       await createConnection(request, busy, await to("/ok"), {
         filterRules: [{ path: "$.type", op: "eq", value: "never" }],
@@ -197,7 +206,15 @@ test.describe("the list of events", () => {
       const calmEvent = await sendWebhook(request, calm)
       await expect
         .poll(() => deliveryStates(request, busyEvent), { timeout: 20_000 })
-        .toEqual(["FAILED", "FILTERED", "IN_FLIGHT", "PENDING", "RETRYING", "SUCCEEDED"])
+        .toEqual([
+          "AWAITING_ACK",
+          "FAILED",
+          "FILTERED",
+          "IN_FLIGHT",
+          "PENDING",
+          "RETRYING",
+          "SUCCEEDED",
+        ])
       await expect.poll(() => deliveryStates(request, calmEvent)).toEqual(["SUCCEEDED"])
 
       await page.emulateMedia({ colorScheme: "light" })
@@ -205,20 +222,22 @@ test.describe("the list of events", () => {
       const list = eventList(page)
       const badges = list.badges(list.row(busyEvent))
 
-      // The worst first. What succeeded is held against what was to be sent: 5, not 6.
+      // The worst first. What succeeded is held against what was to be sent: 6, not 7.
       await expect(badges).toHaveText([
         "1 failed",
         "1 retrying",
         "1 in flight",
+        "1 awaiting ack",
         "1 pending",
-        "1/5 succeeded",
+        "1/6 succeeded",
         "1 filtered",
       ])
-      await expect(badges.locator("svg")).toHaveCount(6)
+      await expect(badges.locator("svg")).toHaveCount(7)
       expect(await badges.evaluateAll((all) => all.map((each) => each.dataset.state))).toEqual([
         "FAILED",
         "RETRYING",
         "IN_FLIGHT",
+        "AWAITING_ACK",
         "PENDING",
         "SUCCEEDED",
         "FILTERED",
@@ -227,8 +246,8 @@ test.describe("the list of events", () => {
       const colors = await badges.evaluateAll((all) =>
         all.map((each) => getComputedStyle(each).color)
       )
-      expect(new Set(colors).size).toBe(5)
-      expect(colors[3]).toBe(colors[5])
+      expect(new Set(colors).size).toBe(6)
+      expect(colors[4]).toBe(colors[6])
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme })
         for (const badge of await badges.all()) {

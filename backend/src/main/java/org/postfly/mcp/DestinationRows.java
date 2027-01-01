@@ -25,6 +25,8 @@ final class DestinationRows {
             int timeoutMs,
             int maxConcurrency,
             @Nullable Integer rateLimitPerMinute,
+            boolean asyncAck,
+            int ackTimeoutSeconds,
             boolean paused) {}
 
     static DestinationResult resultOf(Destination destination) {
@@ -35,6 +37,8 @@ final class DestinationRows {
                 destination.getTimeoutMs(),
                 destination.getMaxConcurrency(),
                 destination.getRateLimitPerMinute(),
+                destination.isAsyncAck(),
+                destination.getAckTimeoutSeconds(),
                 destination.isPaused());
     }
 }

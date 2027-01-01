@@ -72,6 +72,9 @@ class DestinationChangeTests {
             "The value of maxConcurrency must be a whole number from 1 to 1000.";
     private static final String RATE_LIMIT =
             "The value of rateLimitPerMinute must be a whole number from 1 to 60000.";
+    private static final String ACK_TIMEOUT =
+            "The value of ackTimeoutSeconds must be a whole number from 10 to 86400.";
+    private static final String ASYNC_ACK = "The value of asyncAck must be true or false.";
     private static final String HEADERS_UNREADABLE =
             "The headers of this destination cannot be read, so they cannot be changed one by one."
                     + " They were stored with another encryption key, or they were changed"
@@ -143,6 +146,9 @@ class DestinationChangeTests {
                 Arguments.of("{\"maxConcurrency\": 1000}", "max_concurrency", 1000),
                 Arguments.of("{\"rateLimitPerMinute\": 6}", "rate_limit_per_minute", 6),
                 Arguments.of("{\"rateLimitPerMinute\": 60000}", "rate_limit_per_minute", 60_000),
+                Arguments.of("{\"asyncAck\": true}", "async_ack", true),
+                Arguments.of("{\"ackTimeoutSeconds\": 10}", "ack_timeout_seconds", 10),
+                Arguments.of("{\"ackTimeoutSeconds\": 86400}", "ack_timeout_seconds", 86_400),
                 Arguments.of("{\"paused\": false}", "paused", false));
     }
 
@@ -662,6 +668,11 @@ class DestinationChangeTests {
                 Arguments.of("{\"rateLimitPerMinute\": 0}", "rateLimitPerMinute", RATE_LIMIT),
                 Arguments.of("{\"rateLimitPerMinute\": 60001}", "rateLimitPerMinute", RATE_LIMIT),
                 Arguments.of("{\"rateLimitPerMinute\": true}", "rateLimitPerMinute", RATE_LIMIT),
+                Arguments.of("{\"asyncAck\": \"true\"}", "asyncAck", ASYNC_ACK),
+                Arguments.of("{\"asyncAck\": null}", "asyncAck", ASYNC_ACK),
+                Arguments.of("{\"ackTimeoutSeconds\": 9}", "ackTimeoutSeconds", ACK_TIMEOUT),
+                Arguments.of("{\"ackTimeoutSeconds\": 86401}", "ackTimeoutSeconds", ACK_TIMEOUT),
+                Arguments.of("{\"ackTimeoutSeconds\": null}", "ackTimeoutSeconds", ACK_TIMEOUT),
                 Arguments.of(
                         "{\"paused\": \"false\"}",
                         "paused",

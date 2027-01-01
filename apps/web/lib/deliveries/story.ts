@@ -4,7 +4,7 @@ export type Delivery = components["schemas"]["DeliveryView"]
 export type DeliveryOrigin = components["schemas"]["DeliveryOrigin"]
 
 /** The states of a delivery that is not at an end: something happens to it by itself. */
-const UNDER_WAY: ReadonlySet<string> = new Set(["PENDING", "IN_FLIGHT", "RETRYING"])
+const UNDER_WAY: ReadonlySet<string> = new Set(["PENDING", "IN_FLIGHT", "AWAITING_ACK", "RETRYING"])
 
 /** Whether a delivery is not at an end yet. */
 export function isUnderWay(delivery: Pick<Delivery, "state">): boolean {

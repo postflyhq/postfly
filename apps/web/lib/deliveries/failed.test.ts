@@ -22,6 +22,8 @@ const destination: Destination = {
   timeoutMs: 10_000,
   maxConcurrency: 10,
   rateLimitPerMinute: null,
+  asyncAck: false,
+  ackTimeoutSeconds: 1800,
   paused: false,
   headerNames: [],
   signingSecretSet: false,

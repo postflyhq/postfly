@@ -85,6 +85,8 @@ class DeliveryDocumentationTests {
                         OutboundHeaders.ATTEMPT,
                         OutboundHeaders.IDEMPOTENCY_KEY,
                         OutboundHeaders.SIGNATURE,
+                        OutboundHeaders.ACK_URL,
+                        OutboundHeaders.ACK_TOKEN,
                         OutboundHeaders.TEST);
     }
 

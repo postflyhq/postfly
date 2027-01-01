@@ -33,6 +33,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  *       deliveries are due, and for how long the one that has waited the longest has been due. They
  *       are asked of the database when they are read and never kept, so every instance shows the
  *       whole queue. One that cannot be read is NaN.
+ *   <li>{@code postfly.deliveries.awaiting.ack}: how many deliveries their destination took with
+ *       202 and acknowledges later, asked of the database in the same way.
  * </ul>
  */
 @Component
@@ -89,6 +91,9 @@ public class DeliveryMetrics {
                         .serviceLevelObjectives(buckets(timeoutLimit).toArray(Duration[]::new))
                         .register(meters);
         // A gauge whose read fails is NaN: Micrometer catches the failure, and logs it once.
+        Gauge.builder("postfly.deliveries.awaiting.ack", deliveries::countAwaitingAck)
+                .description("Deliveries that their destination took and acknowledges later")
+                .register(meters);
         Gauge.builder("postfly.queue.due", deliveries::countDue)
                 .description("Deliveries that are due: waiting, with their time come")
                 .register(meters);

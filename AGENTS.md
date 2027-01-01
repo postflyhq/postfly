@@ -162,6 +162,12 @@ Whole stack, built from the checkout:
   (`rate_limit_per_minute`). The worker counts both in memory (`DeliveryWorker`), so each
   instance counts for itself. A delivery that a limit holds back is not touched: it stays due,
   with its attempts as they were. Nothing claims a delivery and puts it back.
+- A destination that acknowledges later (`async_ack`) is told with every attempt where to
+  (`Postfly-Ack-Url`) and with what (`Postfly-Ack-Token`, `AckToken`): a token of its own for
+  each attempt, of which the delivery keeps the SHA-256 alone (`ack_token_hash`). The hash is
+  stored before the request goes out (`holdAckToken`, guarded like the end of an attempt), and
+  a claim that is no longer held sends nothing. A `202` leaves the delivery `AWAITING_ACK` until
+  its `ack_deadline`. It holds no place of `max_concurrency`: that counts requests under way.
 - The longest timeout of a destination is a setting (`TimeoutLimit`,
   `POSTFLY_DELIVERY_MAX_TIMEOUT_MS`), which the service, the schema of the API, the tool of the
   MCP server and the buckets of the histogram of the attempts take from the bean. A claim lasts
@@ -439,14 +445,16 @@ Whole stack, built from the checkout:
 - `GET /api/instance` says what the web app has to know of the instance: its version, its
   public URL (`POSTFLY_PUBLIC_URL`, `PublicUrl`), how many days it keeps an event
   (`POSTFLY_RETENTION_DAYS`, `RetentionSettings`) and whether it serves its MCP server
-  (`POSTFLY_MCP_ENABLED`). Postfly only shows that address, as the start of the URL of a
-  source. Nothing sends to it, redirects to it or holds a request against it, and no message
-  repeats the setting: an address can have a password in it.
+  (`POSTFLY_MCP_ENABLED`). Postfly shows that address, as the start of the URL of a source,
+  and tells it a destination that acknowledges later, in `Postfly-Ack-Url`. Nothing sends to
+  it or redirects to it, and no message repeats the setting: an address can have a password in
+  it.
 - The stats (`/api/stats`) are counted when they are asked for and never kept, so that they
   are right at every instance. Each number reads the deliveries that are in one or two states,
   through the partial index of those states (`deliveries_due`, `deliveries_inflight`,
-  `deliveries_failed`), and costs by what waits or failed. A number that takes reading every
-  delivery, such as how many succeeded, does not go there: the web UI asks again and again.
+  `deliveries_awaiting_ack`, `deliveries_failed`), and costs by what waits or failed. A
+  number that takes reading every delivery, such as how many succeeded, does not go there:
+  the web UI asks again and again.
   What counts as failed is what a bulk retry retries, a failed delivery that nothing repeats
   (`countFailedByDestination`, `findLatestFailed`, `retryFailed`, `lockEventsOfFailed`,
   `countFailed`, `findFailedIds`, `retryFailedAmong` and `lockEventsOfFailedAmong` of
@@ -728,9 +736,9 @@ Whole stack, built from the checkout:
   sidebar: the address of Postfly alone, the logo, and a sign-in that names no page lead
   there. It has how many deliveries are in each state that asks for a look, as `/api/stats`
   counts them, from what is being sent right now to what failed (`nowNumbers`): in flight,
-  pending, retrying, failed. Each number is a link to where its deliveries are: the failed
-  ones to their page, which counts them alike, and the others to the events with a delivery
-  in the state. It shows what the sidebar asks for, as the failed deliveries do.
+  awaiting ack, pending, retrying, failed. Each number is a link to where its deliveries
+  are: the failed ones to their page, which counts them alike, and the others to the events
+  with a delivery in the state. It shows what the sidebar asks for, as the failed deliveries do.
 - The activity of the dashboard is counted by the API in the hours and the days of the time
   zone of the browser (`browserTimeZone`), for the period that the address names
   (`?period=7d`, `usePeriod`, changed as the filters of the events are). What the page writes
@@ -1111,9 +1119,10 @@ Whole stack, built from the checkout:
   `packages/ui/src/styles/globals.css` or Tailwind's `orange` and `stone` classes.
 - Orange is for Postfly and for what the admin does, never for a state. A state has a color
   of its own from Tailwind (`DeliveryStateBadge`): stone for pending and filtered, sky for in
-  flight, amber for retrying, emerald for succeeded, red for failed. Text on a tint of its own
-  color takes the dark step (`text-red-800` on `bg-red-50`): the `destructive` token on its
-  tint has a contrast of 4:1, and text needs 4.5:1. The end-to-end tests measure it.
+  flight, violet for awaiting ack, amber for retrying, emerald for succeeded, red for failed.
+  Text on a tint of its own color takes the dark step (`text-red-800` on `bg-red-50`): the
+  `destructive` token on its tint has a contrast of 4:1, and text needs 4.5:1. The end-to-end
+  tests measure it.
 - Orange fills use the `primary` token: the orange of the website's buttons (`#EA580C`,
   orange-600), with white text on top, in both themes. That is 3.6:1, below what WCAG asks of
   text, and the maintainer's decision, as on the website. Orange text and links use

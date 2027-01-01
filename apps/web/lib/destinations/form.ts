@@ -11,6 +11,9 @@ export const TIMEOUT_MS = 10_000
 /** How many deliveries may be under way to a new destination at once, unless it says. */
 export const MAX_CONCURRENCY = 5
 
+/** How long a new destination has to acknowledge a delivery, in seconds, unless it says. */
+export const ACK_TIMEOUT_SECONDS = 1800
+
 /** A header that the form adds, as it was typed. Its `key` tells the rows apart. */
 export interface AddedHeader {
   key: number
@@ -39,6 +42,10 @@ export interface DestinationForm {
   concurrency: string
   /** The `rateLimitPerMinute`. Nothing means: no limit. */
   rateLimit: string
+  /** Whether the destination takes a delivery with 202 and acknowledges it later. */
+  asyncAck: boolean
+  /** The `ackTimeoutSeconds`. Nothing means, for a new destination: what Postfly gives it. */
+  ackTimeout: string
   /** A new signing secret. Nothing means: none for a new destination, the one it has otherwise. */
   signingSecret: string
   /** Whether the signing secret that the destination has is taken away. */
@@ -63,6 +70,8 @@ export const DESTINATION_FIELDS = [
   "timeoutMs",
   "maxConcurrency",
   "rateLimitPerMinute",
+  "asyncAck",
+  "ackTimeoutSeconds",
   "paused",
 ] as const satisfies readonly (keyof NewDestination)[]
 
@@ -70,12 +79,18 @@ export type DestinationField = (typeof DESTINATION_FIELDS)[number]
 
 /**
  * Whether the form has a field on the screen for what the API says about `field`. Only the
- * form of a new destination has the pause: a destination that there is has buttons for it.
+ * form of a new destination has the pause: a destination that there is has buttons for it. The
+ * time to acknowledge is on the screen while the destination acknowledges later.
  */
-export function hasPlace(field: string | undefined, isNew: boolean): field is DestinationField {
+export function hasPlace(
+  field: string | undefined,
+  form: DestinationForm,
+  isNew: boolean
+): field is DestinationField {
   return (
     (DESTINATION_FIELDS as readonly (string | undefined)[]).includes(field) &&
-    (isNew || field !== "paused")
+    (isNew || field !== "paused") &&
+    (form.asyncAck || field !== "ackTimeoutSeconds")
   )
 }
 
@@ -86,6 +101,8 @@ export const NEW_DESTINATION: DestinationForm = {
   timeout: "",
   concurrency: "",
   rateLimit: "",
+  asyncAck: false,
+  ackTimeout: "",
   signingSecret: "",
   unsigned: false,
   known: [],
@@ -103,6 +120,8 @@ export function formOf(destination: Destination): DestinationForm {
     concurrency: String(destination.maxConcurrency),
     rateLimit:
       destination.rateLimitPerMinute === null ? "" : String(destination.rateLimitPerMinute),
+    asyncAck: destination.asyncAck,
+    ackTimeout: String(destination.ackTimeoutSeconds),
     signingSecret: "",
     unsigned: false,
     known: (destination.headerNames ?? []).map((name) => ({ name, value: "", removed: false })),
@@ -219,6 +238,8 @@ export function newDestination(form: DestinationForm): NewDestination {
     ...(form.timeout === "" ? {} : { timeoutMs: typedNumber(form.timeout) }),
     ...(form.concurrency === "" ? {} : { maxConcurrency: typedNumber(form.concurrency) }),
     ...(form.rateLimit === "" ? {} : { rateLimitPerMinute: typedNumber(form.rateLimit) }),
+    asyncAck: form.asyncAck,
+    ...(form.ackTimeout === "" ? {} : { ackTimeoutSeconds: typedNumber(form.ackTimeout) }),
     paused: form.paused,
   }
 }
@@ -247,6 +268,12 @@ export function destinationChange(form: DestinationForm, before: Destination): D
   if (form.rateLimit !== was.rateLimit) {
     // A limit that was emptied is taken away: a destination can be without one.
     change.rateLimitPerMinute = form.rateLimit === "" ? null : typedNumber(form.rateLimit)
+  }
+  if (form.asyncAck !== was.asyncAck) {
+    change.asyncAck = form.asyncAck
+  }
+  if (form.ackTimeout !== was.ackTimeout) {
+    change.ackTimeoutSeconds = typedNumber(form.ackTimeout)
   }
   if (form.signingSecret !== "") {
     change.signingSecret = form.signingSecret

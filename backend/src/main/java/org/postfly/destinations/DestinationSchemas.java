@@ -53,6 +53,10 @@ class DestinationSchemas implements ApiSchemas {
         Schema<?> timeout = wholeNumber(DestinationService.TIMEOUT_MS_MIN, timeoutLimit.maxMs());
         Schema<?> concurrency = wholeNumber(1, DestinationService.MAX_CONCURRENCY_MAX);
         Schema<?> rateLimit = wholeNumber(1, DestinationService.RATE_LIMIT_PER_MINUTE_MAX);
+        Schema<?> ackTimeout =
+                wholeNumber(
+                        DestinationService.ACK_TIMEOUT_SECONDS_MIN,
+                        DestinationService.ACK_TIMEOUT_SECONDS_MAX);
         // A header is set by its value and removed by null, one by one. Null in place of all of
         // them removes them all.
         return fields.optional(DestinationService.HEADERS, orNull(mapOf(orNull(text()))))
@@ -63,6 +67,10 @@ class DestinationSchemas implements ApiSchemas {
                         ofANewOne ? orNull(concurrency) : concurrency)
                 // A destination can be without a limit, so null takes it away.
                 .optional(DestinationService.RATE_LIMIT_PER_MINUTE, orNull(rateLimit))
+                .optional(DestinationService.ASYNC_ACK, ofANewOne ? orNull(truth()) : truth())
+                .optional(
+                        DestinationService.ACK_TIMEOUT_SECONDS,
+                        ofANewOne ? orNull(ackTimeout) : ackTimeout)
                 .optional(DestinationService.PAUSED, ofANewOne ? orNull(truth()) : truth())
                 .schema();
     }

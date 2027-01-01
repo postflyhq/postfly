@@ -38,6 +38,8 @@ class DestinationSchemasTests {
     void newDestinationTakesNullForWhatCanBeLeftOut() {
         assertThat(schemas.takingNull(DestinationSchemas.NEW))
                 .containsExactly(
+                        "ackTimeoutSeconds",
+                        "asyncAck",
                         "headers",
                         "maxConcurrency",
                         "paused",

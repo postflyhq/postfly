@@ -167,8 +167,10 @@ it, which is this address, `/in/` and the slug of the source, and the API answer
   proxy puts Postfly below one. A slash at its end is left out.
 - It has no user name, no password, no query string and no fragment. With an address that
   cannot be used, Postfly does not start and says why.
-- Postfly only shows the address. It sends nothing to it and holds no request against it, so
-  a wrong one breaks nothing but the URLs that are shown.
+- Postfly shows the address, and tells it a destination that acknowledges later, as the start
+  of where the acknowledgement goes (see
+  [Acknowledging later](deliveries.md#acknowledging-later)). It sends nothing to it, so a wrong
+  one breaks nothing but the URLs that are shown and the acknowledgements of such a destination.
 
 ## Behind a reverse proxy
 
@@ -633,6 +635,7 @@ actuator.
 | `postfly_delivery_duration_seconds` | none | How long the attempts took, a histogram. |
 | `postfly_queue_due` | none | How many deliveries are due now. |
 | `postfly_queue_oldest_due_seconds` | none | For how long the delivery that waited the longest has been due. |
+| `postfly_deliveries_awaiting_ack` | none | How many deliveries their destination took and acknowledges later. |
 | `postfly_delivery_deferrals_total` | `reason` | The looks at the queue at which a limit of a destination held its due deliveries back. |
 | `postfly_mcp_tool_calls_total` | `tool`, `result` | Calls of the tools of [the MCP server](#the-mcp-server), by what came of them. |
 
@@ -642,10 +645,12 @@ actuator.
 - **`result` is `accepted`, `duplicate` or `rejected`.** A duplicate is a webhook that the
   source had already. A rejected one did not pass the check of its signature, or had a body
   that was too large.
-- **`state` is `pending`, `filtered`, `in_flight`, `retrying`, `succeeded` or `failed`.** A
-  delivery is counted in a state when it enters it: when it is stored, as `pending`, or as
-  `filtered` when the filter rules of its connection leave the event out; as `in_flight` when
-  an attempt starts; and when the attempt ends, in the state that it leaves the delivery in.
+- **`state` is `pending`, `filtered`, `in_flight`, `awaiting_ack`, `retrying`, `succeeded` or
+  `failed`.** A delivery is counted in a state when it enters it: when it is stored, as
+  `pending`, or as `filtered` when the filter rules of its connection leave the event out; as
+  `in_flight` when an attempt starts; and when the attempt ends, in the state that it leaves the
+  delivery in. A delivery that awaits an acknowledgement is counted again when the
+  acknowledgement, or its deadline, ends the attempt.
   A replay and a retry store new deliveries, which are counted the same way. A delivery whose
   attempt was cut off is counted as `retrying` when it is taken back into the queue.
 - **The counts are those of each instance since it started.** An instance counts what it did
@@ -655,11 +660,12 @@ actuator.
   one that it does not send to, is not in it. Its buckets go from 5 milliseconds to 10
   minutes, the longest timeout that a destination can have, or to the one that
   [`POSTFLY_DELIVERY_MAX_TIMEOUT_MS`](#the-delivery-worker) sets.
-- **The queue is asked of the database at every scrape.** A delivery is due when it waits for
-  an attempt, pending or retrying, and its time has come, at a destination that is not
-  paused. Every instance answers for the whole queue, so take the largest of the instances
-  and do not add them up: `max(postfly_queue_oldest_due_seconds)`. With nothing due, both are
-  `0`. When the database does not answer, they are `NaN`.
+- **The queue and the deliveries that await an acknowledgement are asked of the database at
+  every scrape.** A delivery is due when it waits for an attempt, pending or retrying, and its
+  time has come, at a destination that is not paused. Every instance answers for all
+  deliveries, so take the largest of the instances and do not add them up:
+  `max(postfly_queue_oldest_due_seconds)`. With nothing due, the two of the queue are `0`. When
+  the database does not answer, the three are `NaN`.
 - **`reason` is `concurrency` or `rate`:** the limit on the requests under way to a destination
   at once, or the one on the deliveries that it gets in a minute. An instance looks at the
   queue at most once in [its poll interval](#the-delivery-worker) for what the limits hold

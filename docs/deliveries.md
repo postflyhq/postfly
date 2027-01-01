@@ -87,7 +87,7 @@ exceptions:
 | `Host`, `Content-Length`, `Expect` | Postfly sets them for the request that it makes. |
 | `Accept-Encoding` | Postfly reads the answer itself, and it reads it as it comes. |
 | `Cookie` | Cookies are between the source and Postfly. |
-| `Postfly-Event-Id`, `Postfly-Delivery-Id`, `Postfly-Attempt`, `Idempotency-Key`, `Postfly-Signature`, `Postfly-Test` | Postfly sets them itself, so that a destination can rely on them. |
+| `Postfly-Event-Id`, `Postfly-Delivery-Id`, `Postfly-Attempt`, `Idempotency-Key`, `Postfly-Signature`, `Postfly-Ack-Url`, `Postfly-Ack-Token`, `Postfly-Test` | Postfly sets them itself, so that a destination can rely on them. |
 
 `User-Agent` is passed on like any other header. For an event that came without one, Postfly
 sends `User-Agent: Postfly`.
@@ -110,6 +110,8 @@ is sent as UTF-8.
 | `Postfly-Attempt` | Which attempt this is: `1` for the first one. |
 | `Idempotency-Key` | The id of the event, a colon, and the id of the connection. It is the same for every attempt. |
 | `Postfly-Signature` | The signature of the request. Only for a destination that has a signing secret. |
+| `Postfly-Ack-Url` | Where to send the acknowledgement of the delivery. Only for a destination that [acknowledges later](#acknowledging-later). |
+| `Postfly-Ack-Token` | The token that the acknowledgement brings back. It is new for every attempt. Only for a destination that acknowledges later. |
 | `Postfly-Test` | `true`. Only on [a test request](#a-test-request), which carries no event. |
 
 Postfly tries a delivery again when it gets no answer in time, and the destination may have
@@ -237,6 +239,27 @@ minutes, can be given a long timeout instead: up to 10 minutes, or what
 [`POSTFLY_DELIVERY_MAX_TIMEOUT_MS`](configuration.md#the-delivery-worker) allows. The worker
 holds such a delivery for as long, so it is not sent twice while the destination works on it.
 
+## Acknowledging later
+
+A destination whose work takes longer than a request should, such as an AI agent, can take a
+delivery at once and say later how the work went. Its settings say so: *Acknowledges later*
+in the web UI, `asyncAck` in [the API](api.md#the-fields-of-a-destination).
+
+- **Every request to it has two more headers.** `Postfly-Ack-Url` is where the
+  acknowledgement goes: [the public URL](configuration.md#the-public-url) of Postfly, `/ack/`
+  and the id of the delivery, so the public URL has to be an address at which the destination
+  reaches Postfly. `Postfly-Ack-Token` is the token that the acknowledgement brings back. It is
+  new for every attempt, and Postfly keeps only its SHA-256.
+- **An answer with `202 Accepted` takes the delivery.** It then awaits the acknowledgement:
+  *Awaiting ack* in the web UI, `AWAITING_ACK` in the API. The destination has 30 minutes for
+  it, unless its settings give it another time (`ackTimeoutSeconds`), from 10 seconds to a day.
+  Any other `2xx` answer says that the work is done, as at any destination, and what
+  [Retries](retries.md) says about the other answers holds here too.
+- **A delivery that awaits an acknowledgement holds no place** among the requests at once to
+  its destination. To keep an expensive consumer from getting too much at a time, give the
+  destination a limit a minute, or let it answer `429` or `503` while it is busy.
+- **A test request has neither header.** It carries no delivery to acknowledge.
+
 ## When an attempt is cut off
 
 An attempt is cut off when Postfly cannot store what it came to: Postfly is stopped or crashes
@@ -303,7 +326,7 @@ web UI shows them, and a program can watch them with an API key.
 
 ```json
 {
-  "queue": {"pending": 12, "inFlight": 3, "retrying": 2},
+  "queue": {"pending": 12, "inFlight": 3, "awaitingAck": 4, "retrying": 2},
   "failed": {
     "total": 7,
     "byDestination": [
@@ -319,8 +342,9 @@ web UI shows them, and a program can watch them with an API key.
 ```
 
 - **`queue` counts the deliveries that are not at an end yet.** A `pending` one waits for its
-  first attempt, an `inFlight` one is being sent, and a `retrying` one waits for another
-  attempt after one that failed.
+  first attempt, an `inFlight` one is being sent, an `awaitingAck` one was taken by its
+  destination, which [acknowledges it later](#acknowledging-later), and a `retrying` one waits
+  for another attempt after one that failed.
 - **`failed` counts the deliveries that failed and were not sent again.** A failed delivery
   counts until a retry or a replay repeats it, or until its event is deleted as an
   [old one](configuration.md#old-events). If the repeat fails too, it is the one that counts.

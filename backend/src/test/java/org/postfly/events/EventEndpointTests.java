@@ -442,6 +442,7 @@ class EventEndpointTests {
                         "replayOf",
                         "attemptCount",
                         "nextAttemptAt",
+                        "ackDeadline",
                         "lastStatus",
                         "lastError",
                         "createdAt",

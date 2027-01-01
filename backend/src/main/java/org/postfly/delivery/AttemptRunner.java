@@ -1,12 +1,15 @@
 package org.postfly.delivery;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.DoubleSupplier;
 import org.postfly.common.InvalidInputException;
 import org.postfly.connections.Connection;
 import org.postfly.connections.RetryPolicy;
+import org.postfly.destinations.Destination;
+import org.postfly.instance.PublicUrl;
 import org.postfly.logging.LogContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,6 +33,7 @@ public class AttemptRunner {
     private final AttemptRecorder recorder;
     private final DeliveryMetrics metrics;
     private final Clock clock;
+    private final PublicUrl publicUrl;
     private final DoubleSupplier roll;
 
     @Autowired
@@ -38,13 +42,15 @@ public class AttemptRunner {
             DeliverySender sender,
             AttemptRecorder recorder,
             DeliveryMetrics metrics,
-            Clock clock) {
+            Clock clock,
+            PublicUrl publicUrl) {
         this(
                 deliveries,
                 sender,
                 recorder,
                 metrics,
                 clock,
+                publicUrl,
                 () -> ThreadLocalRandom.current().nextDouble());
     }
 
@@ -58,12 +64,14 @@ public class AttemptRunner {
             AttemptRecorder recorder,
             DeliveryMetrics metrics,
             Clock clock,
+            PublicUrl publicUrl,
             DoubleSupplier roll) {
         this.deliveries = deliveries;
         this.sender = sender;
         this.recorder = recorder;
         this.metrics = metrics;
         this.clock = clock;
+        this.publicUrl = publicUrl;
         this.roll = roll;
     }
 
@@ -83,10 +91,26 @@ public class AttemptRunner {
             return;
         }
         Delivery delivery = found.get();
+        Destination destination = delivery.getDestination();
         // The worker has put the other ids. The source is known once the event is loaded.
         LogContext.source(delivery.getEvent().getSource().getId());
-        AttemptResult result =
-                sender.send(delivery, delivery.getEvent(), delivery.getDestination());
+        Ack ack = null;
+        if (destination.isAsyncAck()) {
+            AckToken token = AckToken.create();
+            // Kept before the request goes out, so that an acknowledgement that comes at once
+            // finds it.
+            if (deliveries.holdAckToken(delivery.getId(), delivery.getAttemptCount(), token.hash())
+                    == 0) {
+                log.info(
+                        "Delivery {} is not sent, because the claim for attempt {} is no longer"
+                                + " held",
+                        delivery.getId(),
+                        delivery.getAttemptCount());
+                return;
+            }
+            ack = new Ack(publicUrl.value() + "/ack/" + delivery.getId(), token);
+        }
+        AttemptResult result = sender.send(delivery, delivery.getEvent(), destination, ack);
         metrics.attemptTook(result);
         DeliveryOutcome outcome =
                 RetryRules.decide(
@@ -94,7 +118,10 @@ public class AttemptRunner {
                         delivery.getAttemptCount(),
                         retryPolicy(delivery.getConnection()),
                         clock.instant(),
-                        roll.getAsDouble());
+                        roll.getAsDouble(),
+                        destination.isAsyncAck()
+                                ? Duration.ofSeconds(destination.getAckTimeoutSeconds())
+                                : null);
         AttemptRecorder.Recording recording = recorder.record(delivery, result, outcome);
         if (recording == AttemptRecorder.Recording.STORED) {
             metrics.entered(stateAfter(outcome), 1);
@@ -119,6 +146,7 @@ public class AttemptRunner {
             case DeliveryOutcome.Succeeded _ -> DeliveryState.SUCCEEDED;
             case DeliveryOutcome.Retry _ -> DeliveryState.RETRYING;
             case DeliveryOutcome.Failed _ -> DeliveryState.FAILED;
+            case DeliveryOutcome.AwaitingAck _ -> DeliveryState.AWAITING_ACK;
         };
     }
 

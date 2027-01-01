@@ -103,7 +103,14 @@ class BulkRetryEndpointTests {
         UUID throughTheSecond = api.failed(another.getId(), second);
         UUID toAnotherDestination = api.failed(event.getId(), elsewhere);
         List<UUID> notFailed = new ArrayList<>();
-        for (String state : List.of("PENDING", "IN_FLIGHT", "RETRYING", "SUCCEEDED", "FILTERED")) {
+        for (String state :
+                List.of(
+                        "PENDING",
+                        "IN_FLIGHT",
+                        "AWAITING_ACK",
+                        "RETRYING",
+                        "SUCCEEDED",
+                        "FILTERED")) {
             notFailed.add(api.delivery(data.event(source).getId(), connection, state));
         }
 
@@ -113,7 +120,7 @@ class BulkRetryEndpointTests {
                 .hasStatus(HttpStatus.OK)
                 .hasContentTypeCompatibleWith(MediaType.APPLICATION_JSON);
         assertThat(bodyOf(result)).isEqualTo(json.readTree("{\"retried\": 2}"));
-        assertThat(api.deliveries()).isEqualTo(3 + 5 + 2);
+        assertThat(api.deliveries()).isEqualTo(3 + 6 + 2);
         assertThat(api.repeatsOf(first)).hasSize(1);
         assertThat(api.repeatsOf(throughTheSecond)).hasSize(1);
         assertThat(api.repeatsOf(toAnotherDestination)).isEmpty();

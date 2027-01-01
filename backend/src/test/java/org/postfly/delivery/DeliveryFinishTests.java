@@ -126,6 +126,55 @@ class DeliveryFinishTests {
     }
 
     @Test
+    void acceptedDeliveryAwaitsTheAckUntilItsDeadlineAndIsNotDue() {
+        Delivery claimed = claim(pendingDelivery());
+        backdate(claimed.getId());
+
+        assertThat(deliveries.awaitAck(claimed.getId(), 1, 202, Duration.ofMinutes(30))).isTrue();
+
+        Delivery after = deliveries.findById(claimed.getId()).orElseThrow();
+        assertThat(after.getState()).isEqualTo(DeliveryState.AWAITING_ACK);
+        assertThat(after.getAckDeadline()).isEqualTo(databaseNow().plus(Duration.ofMinutes(30)));
+        assertThat(after.getLastStatus()).isEqualTo(202);
+        assertThat(after.getLastError()).isNull();
+        assertThat(after.getAttemptCount()).isEqualTo(1);
+        assertThat(after.getNextAttemptAt()).isNull();
+        assertThat(after.getLockedUntil()).isNull();
+        assertThat(after.getUpdatedAt()).isEqualTo(databaseNow());
+        assertThat(claimDue(10, MARGIN)).as("the ack is awaited, not another attempt").isEmpty();
+    }
+
+    @Test
+    void tokenOfAnAttemptIsHeldWhileItsClaimIs() {
+        Delivery claimed = claim(pendingDelivery());
+        byte[] hash = AckToken.create().hash();
+
+        assertThat(deliveries.holdAckToken(claimed.getId(), 1, hash)).isOne();
+
+        assertThat(data.deliveryRow(claimed.getId()).get("ack_token_hash")).isEqualTo(hash);
+        assertThat(deliveries.findById(claimed.getId()).orElseThrow().getState())
+                .as("nothing else changes")
+                .isEqualTo(DeliveryState.IN_FLIGHT);
+    }
+
+    @Test
+    void tokenOfAClaimThatIsNoLongerHeldIsNotKept() {
+        Delivery first = claim(pendingDelivery());
+        jdbc.sql("UPDATE deliveries SET state = 'RETRYING', next_attempt_at = now() WHERE id = ?")
+                .param(first.getId())
+                .update();
+        claimDue(10, MARGIN);
+        Map<String, Object> secondClaim = data.deliveryRow(first.getId());
+
+        assertThat(deliveries.holdAckToken(first.getId(), 1, AckToken.create().hash())).isZero();
+        assertThat(deliveries.holdAckToken(first.getId(), 3, AckToken.create().hash())).isZero();
+        assertThat(deliveries.holdAckToken(UUID.randomUUID(), 1, AckToken.create().hash()))
+                .isZero();
+
+        assertThat(data.deliveryRow(first.getId())).isEqualTo(secondClaim);
+    }
+
+    @Test
     void laterAttemptReplacesWhatTheOneBeforeLeft() {
         Delivery first = claim(pendingDelivery());
         deliveries.retryLater(first.getId(), 1, null, "Connection refused", Duration.ZERO);
@@ -164,6 +213,7 @@ class DeliveryFinishTests {
         assertThat(deliveries.succeed(first.getId(), 1, 200)).isFalse();
         assertThat(deliveries.retryLater(first.getId(), 1, 503, null, Duration.ZERO)).isFalse();
         assertThat(deliveries.fail(first.getId(), 1, 404, null)).isFalse();
+        assertThat(deliveries.awaitAck(first.getId(), 1, 202, Duration.ofMinutes(1))).isFalse();
 
         assertThat(data.deliveryRow(first.getId())).isEqualTo(secondClaim);
     }
@@ -181,7 +231,7 @@ class DeliveryFinishTests {
     @ParameterizedTest
     @EnumSource(
             value = DeliveryState.class,
-            names = {"PENDING", "RETRYING", "SUCCEEDED", "FAILED", "FILTERED"})
+            names = {"PENDING", "AWAITING_ACK", "RETRYING", "SUCCEEDED", "FAILED", "FILTERED"})
     void resultForADeliveryThatIsNotInFlightChangesNothing(DeliveryState state) {
         Delivery delivery = pendingDelivery();
         jdbc.sql("UPDATE deliveries SET state = ?, attempt_count = 1 WHERE id = ?")
@@ -192,6 +242,8 @@ class DeliveryFinishTests {
         assertThat(deliveries.succeed(delivery.getId(), 1, 200)).isFalse();
         assertThat(deliveries.retryLater(delivery.getId(), 1, 503, null, Duration.ZERO)).isFalse();
         assertThat(deliveries.fail(delivery.getId(), 1, 404, null)).isFalse();
+        assertThat(deliveries.awaitAck(delivery.getId(), 1, 202, Duration.ofMinutes(1))).isFalse();
+        assertThat(deliveries.holdAckToken(delivery.getId(), 1, AckToken.create().hash())).isZero();
 
         assertThat(data.deliveryRow(delivery.getId())).isEqualTo(before);
     }
@@ -214,6 +266,7 @@ class DeliveryFinishTests {
         assertThat(deliveries.succeed(unknown, 1, 200)).isFalse();
         assertThat(deliveries.retryLater(unknown, 1, 503, null, Duration.ZERO)).isFalse();
         assertThat(deliveries.fail(unknown, 1, 404, null)).isFalse();
+        assertThat(deliveries.awaitAck(unknown, 1, 202, Duration.ofMinutes(1))).isFalse();
     }
 
     @Test

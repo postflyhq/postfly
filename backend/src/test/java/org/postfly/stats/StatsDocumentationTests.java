@@ -97,7 +97,7 @@ class StatsDocumentationTests {
         JsonNode real =
                 json.valueToTree(
                         new Stats(
-                                new Queue(1, 2, 3),
+                                new Queue(1, 2, 3, 4),
                                 new Failed(
                                         4,
                                         List.of(

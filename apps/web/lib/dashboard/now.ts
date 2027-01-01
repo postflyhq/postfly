@@ -20,8 +20,9 @@ const eventsIn = (state: DeliveryState) => `/events${searchOf({ ...NO_FILTERS, s
 
 /**
  * The deliveries that are not at an end yet, and those that failed and that nothing repeats, as
- * `/api/stats` counts them: what is being sent right now first, then what waits for its first
- * attempt and what waits for another one, and what failed last.
+ * `/api/stats` counts them: what is being sent right now first, then what a destination took and
+ * is to acknowledge, what waits for its first attempt and what waits for another one, and what
+ * failed last.
  *
  * The failed ones lead to their page, which counts them as these do. The others lead to the
  * events that have a delivery in the state: an event can have several.
@@ -33,6 +34,12 @@ export function nowNumbers(stats: Stats): NowNumber[] {
       count: stats.queue.inFlight,
       caption: "Being sent right now",
       href: eventsIn("IN_FLIGHT"),
+    },
+    {
+      state: "AWAITING_ACK",
+      count: stats.queue.awaitingAck,
+      caption: "Taken, and to be acknowledged",
+      href: eventsIn("AWAITING_ACK"),
     },
     {
       state: "PENDING",

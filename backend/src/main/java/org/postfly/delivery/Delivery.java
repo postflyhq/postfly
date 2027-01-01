@@ -78,6 +78,15 @@ public class Delivery {
     /** What went wrong in the latest attempt, or {@code null}. */
     private String lastError;
 
+    /** Until when the acknowledgement may come, while the delivery awaits it. */
+    private Instant ackDeadline;
+
+    /**
+     * The SHA-256 of the token that the latest attempt carried, at a destination that acknowledges
+     * later. The token itself is never stored.
+     */
+    private byte[] ackTokenHash;
+
     private Instant createdAt;
 
     private Instant updatedAt;
@@ -130,6 +139,14 @@ public class Delivery {
 
     public String getLastError() {
         return lastError;
+    }
+
+    public Instant getAckDeadline() {
+        return ackDeadline;
+    }
+
+    public byte[] getAckTokenHash() {
+        return ackTokenHash;
     }
 
     public Instant getCreatedAt() {

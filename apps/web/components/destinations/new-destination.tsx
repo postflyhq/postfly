@@ -62,7 +62,7 @@ export function NewDestination() {
         headersError={twice === undefined ? undefined : twiceMessage(twice)}
       />
       {/* What the API says about something that no field on the screen stands for. */}
-      {error && !hasPlace(fieldOf(error), true) ? (
+      {error && !hasPlace(fieldOf(error), form, true) ? (
         <FieldError>{messageOf(error)}</FieldError>
       ) : null}
       <div className="flex flex-wrap gap-2">

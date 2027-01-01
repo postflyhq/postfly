@@ -29,6 +29,7 @@ import org.apache.hc.core5.http.io.entity.ByteArrayEntity;
 import org.apache.hc.core5.io.CloseMode;
 import org.apache.hc.core5.net.URIAuthority;
 import org.apache.hc.core5.util.Timeout;
+import org.jspecify.annotations.Nullable;
 import org.postfly.common.Header;
 import org.postfly.crypto.DecryptionException;
 import org.postfly.crypto.SecretCipher;
@@ -173,6 +174,17 @@ public class DeliverySender implements DestinationSender, AutoCloseable {
      *     Postfly itself, so that the retry rules always get to decide.
      */
     public AttemptResult send(Delivery claimed, Event event, Destination destination) {
+        return send(claimed, event, destination, null);
+    }
+
+    /**
+     * As {@link #send(Delivery, Event, Destination)}, with the headers of the acknowledgement, at a
+     * destination that acknowledges later.
+     *
+     * @param ack where the destination sends the acknowledgement, and the token of this attempt, or
+     *     {@code null} at a destination that answers at once
+     */
+    AttemptResult send(Delivery claimed, Event event, Destination destination, @Nullable Ack ack) {
         List<Header> ofPostfly = new ArrayList<>();
         ofPostfly.add(new Header(OutboundHeaders.EVENT_ID, event.getId().toString()));
         ofPostfly.add(new Header(OutboundHeaders.DELIVERY_ID, claimed.getId().toString()));
@@ -182,6 +194,10 @@ public class DeliverySender implements DestinationSender, AutoCloseable {
                 new Header(
                         OutboundHeaders.IDEMPOTENCY_KEY,
                         event.getId() + ":" + claimed.getConnection().getId()));
+        if (ack != null) {
+            ofPostfly.add(new Header(OutboundHeaders.ACK_URL, ack.url()));
+            ofPostfly.add(new Header(OutboundHeaders.ACK_TOKEN, ack.token().value()));
+        }
         return send(
                 "Delivery " + claimed.getId(),
                 event.getMethod(),

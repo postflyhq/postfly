@@ -64,6 +64,8 @@ class DestinationController {
             int timeoutMs,
             int maxConcurrency,
             @Nullable Integer rateLimitPerMinute,
+            boolean asyncAck,
+            int ackTimeoutSeconds,
             boolean paused,
             Instant createdAt,
             Instant updatedAt) {}
@@ -163,6 +165,8 @@ class DestinationController {
                 destination.getTimeoutMs(),
                 destination.getMaxConcurrency(),
                 destination.getRateLimitPerMinute(),
+                destination.isAsyncAck(),
+                destination.getAckTimeoutSeconds(),
                 destination.isPaused(),
                 destination.getCreatedAt(),
                 destination.getUpdatedAt());

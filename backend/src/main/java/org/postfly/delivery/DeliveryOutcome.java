@@ -17,4 +17,12 @@ public sealed interface DeliveryOutcome {
 
     /** The attempt failed and the delivery is not tried again. */
     record Failed() implements DeliveryOutcome {}
+
+    /**
+     * The destination took the delivery with 202 and acknowledges it later. What the delivery comes
+     * to is decided then.
+     *
+     * @param ackTimeout how long the destination has for the acknowledgement
+     */
+    record AwaitingAck(Duration ackTimeout) implements DeliveryOutcome {}
 }

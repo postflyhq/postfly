@@ -16,9 +16,10 @@ public record Stats(Queue queue, Failed failed) {
     /**
      * @param pending how many deliveries wait for their first attempt
      * @param inFlight how many are being sent right now
+     * @param awaitingAck how many their destination took with 202 and acknowledges later
      * @param retrying how many wait for another attempt, after one that failed
      */
-    public record Queue(long pending, long inFlight, long retrying) {}
+    public record Queue(long pending, long inFlight, long awaitingAck, long retrying) {}
 
     /**
      * @param total how many deliveries failed and were not sent again, at all destinations

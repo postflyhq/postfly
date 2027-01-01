@@ -151,6 +151,14 @@ function Outlook({ delivery, paused, now }: { delivery: Delivery; paused: boolea
   if (delivery.state === "IN_FLIGHT") {
     return <p>Being sent now.</p>
   }
+  if (delivery.state === "AWAITING_ACK" && delivery.ackDeadline) {
+    return (
+      <p>
+        The destination took it, and acknowledges it when its work is done, at the latest:{" "}
+        <Moment at={delivery.ackDeadline} now={now} />
+      </p>
+    )
+  }
   if (paused) {
     return <p>The destination is paused. Nothing is sent to it until it is resumed.</p>
   }

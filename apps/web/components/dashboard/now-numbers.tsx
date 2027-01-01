@@ -10,7 +10,7 @@ import { $api } from "@/lib/api/query"
 import { nowNumbers } from "@/lib/dashboard/now"
 
 /** The places of the numbers while they are on their way. */
-const PLACES = ["in-flight", "pending", "retrying", "failed"]
+const PLACES = ["in-flight", "awaiting-ack", "pending", "retrying", "failed"]
 
 /**
  * How many deliveries are in each state that asks for a look, as `/api/stats` counts them: a
@@ -29,7 +29,7 @@ export function NowNumbers() {
       <div
         role="status"
         aria-label="Loading the deliveries"
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5"
       >
         {PLACES.map((place) => (
           <Skeleton key={place} className="h-28 rounded-xl" />
@@ -38,7 +38,7 @@ export function NowNumbers() {
     )
   }
   return (
-    <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
       {nowNumbers(stats.data).map((number) => (
         <li key={number.state}>
           <Link

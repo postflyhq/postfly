@@ -2475,6 +2475,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "awaitingAck": {
+            "type": "integer",
+            "format": "int64"
+          },
           "retrying": {
             "type": "integer",
             "format": "int64"
@@ -2493,6 +2497,7 @@
           }
         },
         "required": [
+          "awaitingAck",
           "failed",
           "filtered",
           "inFlight",
@@ -2515,6 +2520,7 @@
         "enum": [
           "PENDING",
           "IN_FLIGHT",
+          "AWAITING_ACK",
           "RETRYING",
           "SUCCEEDED",
           "FAILED",
@@ -2560,6 +2566,13 @@
             ],
             "format": "date-time"
           },
+          "ackDeadline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "lastStatus": {
             "type": [
               "integer",
@@ -2589,6 +2602,7 @@
           }
         },
         "required": [
+          "ackDeadline",
           "attemptCount",
           "attempts",
           "connectionId",
@@ -2649,6 +2663,14 @@
             ],
             "maximum": 60000,
             "minimum": 1
+          },
+          "asyncAck": {
+            "type": "boolean"
+          },
+          "ackTimeoutSeconds": {
+            "type": "integer",
+            "maximum": 86400,
+            "minimum": 10
           },
           "paused": {
             "type": "boolean"
@@ -2715,6 +2737,13 @@
             ],
             "format": "int32"
           },
+          "asyncAck": {
+            "type": "boolean"
+          },
+          "ackTimeoutSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
           "paused": {
             "type": "boolean"
           },
@@ -2728,6 +2757,8 @@
           }
         },
         "required": [
+          "ackTimeoutSeconds",
+          "asyncAck",
           "createdAt",
           "headerNames",
           "id",
@@ -3182,6 +3213,20 @@
             "maximum": 60000,
             "minimum": 1
           },
+          "asyncAck": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "ackTimeoutSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "maximum": 86400,
+            "minimum": 10
+          },
           "paused": {
             "type": [
               "boolean",
@@ -3352,12 +3397,17 @@
             "type": "integer",
             "format": "int64"
           },
+          "awaitingAck": {
+            "type": "integer",
+            "format": "int64"
+          },
           "retrying": {
             "type": "integer",
             "format": "int64"
           }
         },
         "required": [
+          "awaitingAck",
           "inFlight",
           "pending",
           "retrying"

@@ -80,6 +80,9 @@ export const HEADERS_GUIDE = `${DOCS_URL}/deliveries#2-the-headers-of-the-destin
 /** Where the guides say when a delivery is sent, and what the limits of a destination hold. */
 export const SENDING_GUIDE = `${DOCS_URL}/deliveries#when-a-delivery-is-sent`
 
+/** Where the guides say how a destination takes a delivery and acknowledges it later. */
+export const ACK_GUIDE = `${DOCS_URL}/deliveries#acknowledging-later`
+
 /** Where the guides say what a test request to a destination is. */
 export const TEST_REQUEST_GUIDE = `${DOCS_URL}/deliveries#a-test-request`
 
@@ -107,6 +110,7 @@ export const GUIDES = [
   SIGNING_GUIDE,
   HEADERS_GUIDE,
   SENDING_GUIDE,
+  ACK_GUIDE,
   TEST_REQUEST_GUIDE,
   FILTERS_GUIDE,
   RETRY_POLICY_GUIDE,

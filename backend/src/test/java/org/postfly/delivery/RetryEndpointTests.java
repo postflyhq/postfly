@@ -270,7 +270,8 @@ class RetryEndpointTests {
     // A delivery that did not fail
 
     @ParameterizedTest
-    @ValueSource(strings = {"PENDING", "IN_FLIGHT", "RETRYING", "SUCCEEDED", "FILTERED"})
+    @ValueSource(
+            strings = {"PENDING", "IN_FLIGHT", "AWAITING_ACK", "RETRYING", "SUCCEEDED", "FILTERED"})
     void deliveryThatDidNotFailIsNotRetried(String state) {
         Connection connection = data.connection(source, destination("a"));
         UUID id = api.delivery(data.event(source).getId(), connection, state);

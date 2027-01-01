@@ -92,11 +92,15 @@ export interface Received {
   body: string
 }
 
-type Path = "/ok" | "/fail" | "/hold"
+/** What the destination of the tests answers at `/accept`, with 202. */
+export const ACCEPTED_ANSWER = "Taken, and to be acknowledged."
+
+type Path = "/ok" | "/fail" | "/hold" | "/accept"
 
 /**
  * A destination on this machine, for Postfly to deliver to. It answers by the path that it is
- * asked at: `/ok` with 200, `/fail` with 500, and `/hold` not at all until it is closed.
+ * asked at: `/ok` with 200, `/accept` with 202, as a destination that acknowledges later does,
+ * `/fail` with 500, and `/hold` not at all until it is closed.
  *
  * @param port the port to listen at, to start a destination again where it was. Any free one
  *     by default.
@@ -122,6 +126,8 @@ export async function startDestination(port = 0) {
             "Set-Cookie": COOKIE_OF_THE_ANSWER,
           })
           .end(OK_ANSWER)
+      } else if (request.url === "/accept") {
+        response.writeHead(202, { "Content-Type": "text/plain" }).end(ACCEPTED_ANSWER)
       } else {
         response.writeHead(500, { "Content-Type": "text/plain" }).end(FAIL_ANSWER)
       }

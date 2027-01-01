@@ -232,14 +232,27 @@ class DeliveryMetricsTests {
     }
 
     @Test
+    void deliveriesThatAwaitTheirAckAreCountedAndAreNotDue() {
+        Connection connection = data.connection(source, data.destination());
+        dueSince(delivery(connection), "AWAITING_ACK", "1 hour");
+        dueSince(delivery(connection), "AWAITING_ACK", "2 hours");
+        dueSince(delivery(connection), "IN_FLIGHT", "3 hours");
+
+        assertThat(gauge("postfly.deliveries.awaiting.ack")).isEqualTo(2);
+        assertThat(gauge("postfly.queue.due")).isZero();
+    }
+
+    @Test
     void queueThatCannotBeReadIsNotANumber() {
         DeliveryRepository broken = mock(DeliveryRepository.class);
+        when(broken.countAwaitingAck()).thenThrow(new DataAccessResourceFailureException("gone"));
         when(broken.countDue()).thenThrow(new DataAccessResourceFailureException("gone"));
         when(broken.secondsDueTheLongest())
                 .thenThrow(new DataAccessResourceFailureException("gone"));
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         new DeliveryMetrics(registry, broken, new TimeoutLimit(TimeoutLimit.DEFAULT_MS));
 
+        assertThat(registry.get("postfly.deliveries.awaiting.ack").gauge().value()).isNaN();
         assertThat(registry.get("postfly.queue.due").gauge().value()).isNaN();
         assertThat(registry.get("postfly.queue.oldest.due").gauge().value()).isNaN();
     }

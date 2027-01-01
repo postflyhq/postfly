@@ -8,6 +8,7 @@ const none: DeliveryCounts = {
   total: 0,
   pending: 0,
   inFlight: 0,
+  awaitingAck: 0,
   retrying: 0,
   succeeded: 0,
   failed: 0,
@@ -16,7 +17,13 @@ const none: DeliveryCounts = {
 const counts = (some: Partial<DeliveryCounts>): DeliveryCounts => {
   const all = { ...none, ...some }
   const total =
-    all.pending + all.inFlight + all.retrying + all.succeeded + all.failed + all.filtered
+    all.pending +
+    all.inFlight +
+    all.awaitingAck +
+    all.retrying +
+    all.succeeded +
+    all.failed +
+    all.filtered
   return { ...all, total }
 }
 const texts = (some: Partial<DeliveryCounts>) =>
@@ -80,14 +87,23 @@ describe("what the list says about the deliveries of an event", () => {
   test("names every state that the event has deliveries in, the worst first", () => {
     expect(
       deliveryNotes(
-        counts({ pending: 1, inFlight: 2, retrying: 3, succeeded: 4, failed: 5, filtered: 6 })
+        counts({
+          pending: 1,
+          inFlight: 2,
+          awaitingAck: 7,
+          retrying: 3,
+          succeeded: 4,
+          failed: 5,
+          filtered: 6,
+        })
       )
     ).toEqual([
       { state: "FAILED", text: "5 failed" },
       { state: "RETRYING", text: "3 retrying" },
       { state: "IN_FLIGHT", text: "2 in flight" },
+      { state: "AWAITING_ACK", text: "7 awaiting ack" },
       { state: "PENDING", text: "1 pending" },
-      { state: "SUCCEEDED", text: "4/15 succeeded" },
+      { state: "SUCCEEDED", text: "4/22 succeeded" },
       { state: "FILTERED", text: "6 filtered" },
     ])
   })
@@ -96,6 +112,7 @@ describe("what the list says about the deliveries of an event", () => {
     [{ failed: 1 }, ["1 failed"]],
     [{ retrying: 2 }, ["2 retrying"]],
     [{ inFlight: 1 }, ["1 in flight"]],
+    [{ awaitingAck: 2 }, ["2 awaiting ack"]],
     [{ pending: 3 }, ["3 pending"]],
     [{ filtered: 1 }, ["1 filtered"]],
   ])("says nothing about success where there is none: %j", (some, expected) => {

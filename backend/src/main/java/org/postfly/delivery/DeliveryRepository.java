@@ -75,6 +75,13 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
     long countInFlight();
 
     /**
+     * How many deliveries await the acknowledgement of their destination, through the partial index
+     * {@code deliveries_awaiting_ack}.
+     */
+    @Query("select count(d) from Delivery d where d.state = AWAITING_ACK")
+    long countAwaitingAck();
+
+    /**
      * How many deliveries are due: waiting, with their time come, to a destination that is not
      * paused. These are what {@link #claimDue} takes as the destinations have room, and by the same
      * clock, the database's. Through the index {@code deliveries_due}, so it costs by what waits.
@@ -623,6 +630,63 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
     default boolean fail(UUID id, int attemptNumber, Integer status, String error) {
         return finish(id, attemptNumber, DeliveryState.FAILED.name(), status, error, false, 0) > 0;
     }
+
+    /**
+     * Ends a claimed attempt at a destination that took the delivery with 202 and acknowledges it
+     * later: the delivery awaits the acknowledgement until the time is over. See {@link #succeed}
+     * for the return value.
+     *
+     * @param status the HTTP status of the destination's answer
+     * @param ackTimeout how long the destination has for the acknowledgement
+     */
+    default boolean awaitAck(UUID id, int attemptNumber, int status, Duration ackTimeout) {
+        return awaitAck(id, attemptNumber, status, ackTimeout.toMillis()) > 0;
+    }
+
+    /**
+     * The statement behind {@link #awaitAck(UUID, int, int, Duration)}, which is the one to call.
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value =
+                    """
+                    UPDATE deliveries
+                    SET state = 'AWAITING_ACK',
+                        ack_deadline = now() + :ackTimeoutMs * interval '1 millisecond',
+                        next_attempt_at = NULL,
+                        locked_until = NULL,
+                        last_status = :status,
+                        last_error = NULL,
+                        updated_at = now()
+                    WHERE id = :id
+                      AND state = 'IN_FLIGHT'
+                      AND attempt_count = :attemptNumber
+                    """,
+            nativeQuery = true)
+    int awaitAck(UUID id, int attemptNumber, int status, long ackTimeoutMs);
+
+    /**
+     * Keeps the hash of the token that a claimed attempt is about to carry, before the request is
+     * sent, so that the acknowledgement can be held against it. It replaces the hash of the attempt
+     * before, whose token then acknowledges nothing.
+     *
+     * @param attemptNumber the delivery's attempt count as the claim returned it
+     * @return {@code 1} while the claim is the caller's, {@code 0} when it is not: then do not send
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value =
+                    """
+                    UPDATE deliveries
+                    SET ack_token_hash = :hash
+                    WHERE id = :id
+                      AND state = 'IN_FLIGHT'
+                      AND attempt_count = :attemptNumber
+                    """,
+            nativeQuery = true)
+    int holdAckToken(UUID id, int attemptNumber, byte[] hash);
 
     /**
      * The statement behind {@link #succeed}, {@link #retryLater} and {@link #fail}, which are the

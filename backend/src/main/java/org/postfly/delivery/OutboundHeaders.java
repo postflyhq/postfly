@@ -34,6 +34,15 @@ final class OutboundHeaders {
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final String SIGNATURE = "Postfly-Signature";
 
+    /**
+     * At a destination that acknowledges later: where to send the acknowledgement of the delivery,
+     * {@code {POSTFLY_PUBLIC_URL}/ack/{deliveryId}}.
+     */
+    static final String ACK_URL = "Postfly-Ack-Url";
+
+    /** At a destination that acknowledges later: the token of the attempt, for the ack. */
+    static final String ACK_TOKEN = "Postfly-Ack-Token";
+
     /** On a test request, which carries no event. Its value is {@link #TEST_VALUE}. */
     static final String TEST = "Postfly-Test";
 
@@ -50,6 +59,8 @@ final class OutboundHeaders {
                     "postfly-attempt",
                     "idempotency-key",
                     "postfly-signature",
+                    "postfly-ack-url",
+                    "postfly-ack-token",
                     "postfly-test");
 
     /** These describe one connection and not the message (RFC 9110, section 7.6.1). */

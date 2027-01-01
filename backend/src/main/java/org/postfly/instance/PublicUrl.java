@@ -9,8 +9,9 @@ import java.util.Locale;
  * {@code /in/} and the slug of a source. Postfly cannot know it by itself. Behind a reverse proxy a
  * request arrives at another address than the one that its sender used.
  *
- * <p>Postfly only shows this address, so that the URL of a source can be copied whole. It sends
- * nothing to it and holds no request against it.
+ * <p>Postfly shows this address, so that the URL of a source can be copied whole, and tells it a
+ * destination that acknowledges later, as the start of where the acknowledgement goes. It sends
+ * nothing to it.
  */
 public final class PublicUrl {
 

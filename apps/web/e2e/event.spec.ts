@@ -800,6 +800,42 @@ test.describe("the deliveries of an event", () => {
     }
   })
 
+  test("say until when a destination that took a delivery has to acknowledge it", async ({
+    page,
+  }) => {
+    const request = page.request
+    const own = await startDestination()
+    try {
+      const source = await createSource(request)
+      const destination = await createDestination(request, own.url("/accept"), {
+        asyncAck: true,
+        ackTimeoutSeconds: 600,
+      })
+      await createConnection(request, source, destination)
+      const id = await sendWebhook(request, source)
+      await expect.poll(() => deliveryStates(request, id)).toEqual(["AWAITING_ACK"])
+      await page.clock.install()
+      const asked = eventRequests(page, id)
+
+      await page.goto(pathOf(id))
+
+      const event = eventPage(page)
+      await expect(event.state(1)).toHaveText("Awaiting ack")
+      await expect(event.delivery(1)).toContainText(
+        "The destination took it, and acknowledges it when its work is done, at the latest:"
+      )
+      await expect(event.attempts(1)).toContainText("202")
+      const [sent] = own.received("/accept")
+      expect(String(sent?.headers["postfly-ack-url"])).toMatch(/\/ack\/[0-9a-f-]{36}$/)
+      expect(String(sent?.headers["postfly-ack-token"])).toMatch(/^[A-Za-z0-9_-]{43}$/)
+      // Something happens to it by itself: the page looks again.
+      await page.clock.fastForward(5_500)
+      await expect.poll(() => asked.length).toBe(2)
+    } finally {
+      await own.close()
+    }
+  })
+
   test("are not asked for again and again when all are at an end", async ({ page }) => {
     await page.clock.install()
     const asked = eventRequests(page, stage.bareEvent)

@@ -19,12 +19,13 @@ import { GuideLink } from "@/components/guide-link"
 import { fieldOf, messageOf } from "@/lib/api/errors"
 import type { components } from "@/lib/api/schema"
 import {
+  ACK_TIMEOUT_SECONDS,
   type DestinationField,
   type DestinationForm,
   MAX_CONCURRENCY,
   TIMEOUT_MS,
 } from "@/lib/destinations/form"
-import { SENDING_GUIDE, SIGNING_GUIDE } from "@/lib/navigation"
+import { ACK_GUIDE, SENDING_GUIDE, SIGNING_GUIDE } from "@/lib/navigation"
 
 type Destination = components["schemas"]["DestinationView"]
 
@@ -205,6 +206,45 @@ export function DestinationFields({
         </FieldDescription>
         <FieldError>{about("rateLimitPerMinute")}</FieldError>
       </Field>
+
+      <Field data-invalid={refused === "asyncAck" || undefined}>
+        <label className="flex w-fit items-center gap-2 text-sm font-medium">
+          <Switch
+            checked={form.asyncAck}
+            onCheckedChange={(asyncAck) => set({ asyncAck })}
+            aria-invalid={refused === "asyncAck" || undefined}
+          />
+          Acknowledges later
+        </label>
+        <FieldDescription>
+          The destination answers 202 Accepted at once, and says later whether its work is done, at
+          the address that every request tells it. See{" "}
+          <GuideLink href={ACK_GUIDE}>acknowledging later</GuideLink>.
+        </FieldDescription>
+        <FieldError>{about("asyncAck")}</FieldError>
+      </Field>
+
+      {form.asyncAck ? (
+        <Field data-invalid={refused === "ackTimeoutSeconds" || undefined}>
+          <FieldLabel htmlFor={`${id}-ackTimeoutSeconds`}>
+            Time to acknowledge in seconds
+          </FieldLabel>
+          <Input
+            {...input("ackTimeoutSeconds")}
+            inputMode="numeric"
+            className="sm:w-64"
+            placeholder={String(ACK_TIMEOUT_SECONDS)}
+            value={form.ackTimeout}
+            onChange={(e) => set({ ackTimeout: e.target.value })}
+          />
+          <FieldDescription>
+            How long the destination has to acknowledge a delivery that it took. After that, the
+            delivery is tried again, as after a timeout.
+            {destination ? "" : ` ${ACK_TIMEOUT_SECONDS} (30 minutes) if this is empty.`}
+          </FieldDescription>
+          <FieldError>{about("ackTimeoutSeconds")}</FieldError>
+        </Field>
+      ) : null}
 
       {destination ? null : (
         <Field data-invalid={refused === "paused" || undefined}>

@@ -40,7 +40,7 @@ class WorkerConfigTests {
                                             new TimeoutLimit(TimeoutLimit.DEFAULT_MS)))
                     .withBean(
                             AttemptRunner.class,
-                            () -> new AttemptRunner(null, null, null, null, null, () -> 0.5));
+                            () -> new AttemptRunner(null, null, null, null, null, null, () -> 0.5));
 
     @Test
     void workerRunsWithTheApplicationAndStopsWithIt(CapturedOutput output) {

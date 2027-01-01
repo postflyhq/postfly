@@ -21,9 +21,9 @@ import tools.jackson.databind.JsonNode;
 final class DestinationApi {
 
     static final String FIELD_NOT_TAKEN =
-            "The request has a field that this URL does not take. It takes: headers,"
-                    + " maxConcurrency, name, paused, rateLimitPerMinute, signingSecret,"
-                    + " timeoutMs, url.";
+            "The request has a field that this URL does not take. It takes: ackTimeoutSeconds,"
+                    + " asyncAck, headers, maxConcurrency, name, paused, rateLimitPerMinute,"
+                    + " signingSecret, timeoutMs, url.";
 
     static final String NO_SUCH_DESTINATION = "There is no destination with this id.";
     static final String NOTHING_AT_THIS_URL = "The API has nothing at this URL.";
@@ -114,7 +114,8 @@ final class DestinationApi {
                         """
                         SELECT id, name, url, encode(headers_enc, 'hex') AS headers_enc,
                                encode(signing_secret_enc, 'hex') AS signing_secret_enc,
-                               timeout_ms, max_concurrency, rate_limit_per_minute, paused, created_at,
+                               timeout_ms, max_concurrency, rate_limit_per_minute, async_ack,
+                               ack_timeout_seconds, paused, created_at,
                                updated_at
                         FROM destinations
                         WHERE id = ?

@@ -15,6 +15,8 @@ export interface DestinationView {
   timeoutMs: number
   maxConcurrency: number
   rateLimitPerMinute: number | null
+  asyncAck: boolean
+  ackTimeoutSeconds: number
   paused: boolean
 }
 
@@ -104,6 +106,8 @@ export function destinationPages(page: Page) {
     timeout: main.getByLabel("Timeout in milliseconds"),
     concurrency: main.getByLabel("Deliveries at once"),
     rateLimit: main.getByLabel("Deliveries a minute"),
+    acknowledgesLater: main.getByRole("switch", { name: "Acknowledges later" }),
+    ackTimeout: main.getByLabel("Time to acknowledge in seconds"),
     startPaused: main.getByRole("switch", { name: "Start paused" }),
     /** One field with its label, what the page says about it and what the API said. */
     field,

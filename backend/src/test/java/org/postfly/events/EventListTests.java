@@ -189,6 +189,7 @@ class EventListTests {
                         "total",
                         "pending",
                         "inFlight",
+                        "awaitingAck",
                         "retrying",
                         "succeeded",
                         "failed",
@@ -270,6 +271,13 @@ class EventListTests {
                         "PENDING",
                         "IN_FLIGHT",
                         "IN_FLIGHT",
+                        "AWAITING_ACK",
+                        "AWAITING_ACK",
+                        "AWAITING_ACK",
+                        "AWAITING_ACK",
+                        "AWAITING_ACK",
+                        "AWAITING_ACK",
+                        "AWAITING_ACK",
                         "RETRYING",
                         "RETRYING",
                         "RETRYING",
@@ -300,15 +308,15 @@ class EventListTests {
                 .isEqualTo(
                         json.readTree(
                                 """
-                                {"total": 1, "pending": 0, "inFlight": 0, "retrying": 0,
-                                 "succeeded": 1, "failed": 0, "filtered": 0}
+                                {"total": 1, "pending": 0, "inFlight": 0, "awaitingAck": 0,
+                                 "retrying": 0, "succeeded": 1, "failed": 0, "filtered": 0}
                                 """));
         assertThat(items.get(1).get("deliveryCounts"))
                 .isEqualTo(
                         json.readTree(
                                 """
-                                {"total": 21, "pending": 1, "inFlight": 2, "retrying": 3,
-                                 "succeeded": 4, "failed": 5, "filtered": 6}
+                                {"total": 28, "pending": 1, "inFlight": 2, "awaitingAck": 7,
+                                 "retrying": 3, "succeeded": 4, "failed": 5, "filtered": 6}
                                 """));
         assertThat(items.get(2).get("deliveryCounts")).isEqualTo(json.readTree(NO_DELIVERIES));
     }
@@ -385,13 +393,29 @@ class EventListTests {
 
     /** What a list is asked for by is what an event shows its deliveries with. */
     @ParameterizedTest
-    @ValueSource(strings = {"PENDING", "IN_FLIGHT", "RETRYING", "SUCCEEDED", "FAILED", "FILTERED"})
+    @ValueSource(
+            strings = {
+                "PENDING",
+                "IN_FLIGHT",
+                "AWAITING_ACK",
+                "RETRYING",
+                "SUCCEEDED",
+                "FAILED",
+                "FILTERED"
+            })
     void stateOfAListIsTheStateThatADeliveryIsShownWith(String state) {
         Connection connection = data.connection(source, data.destination());
         UUID wanted = api.stored(source, NOON);
         api.delivery(wanted, connection, state);
         for (String other :
-                List.of("PENDING", "IN_FLIGHT", "RETRYING", "SUCCEEDED", "FAILED", "FILTERED")) {
+                List.of(
+                        "PENDING",
+                        "IN_FLIGHT",
+                        "AWAITING_ACK",
+                        "RETRYING",
+                        "SUCCEEDED",
+                        "FAILED",
+                        "FILTERED")) {
             if (!other.equals(state)) {
                 api.delivery(api.stored(source, NOON.plusSeconds(1)), connection, other);
             }
