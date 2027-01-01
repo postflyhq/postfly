@@ -276,6 +276,42 @@ class DeliveryWorkerTests {
                 "every delivery is delivered, long before the next look at the queue is due");
     }
 
+    /**
+     * A delivery that its destination has no room for is not claimed and put back: it waits in the
+     * queue as it was. So waiting uses up none of its attempts and writes none, however often the
+     * worker looks at the queue meanwhile.
+     */
+    @Test
+    void deliveryThatWaitsForRoomUsesUpNoAttempt() {
+        List<UUID> created = deliveriesTo(destination(1), 2);
+        List<UUID> begun = new CopyOnWriteArrayList<>();
+        CountDownLatch mayEnd = new CountDownLatch(1);
+        started(
+                8,
+                OFTEN,
+                claimed -> {
+                    begun.add(claimed.getId());
+                    awaitQuietly(mayEnd);
+                    succeed(claimed);
+                });
+        await(() -> begun.size() == 1, "the first delivery is being attempted");
+        UUID waiting = created.get(0).equals(begun.getFirst()) ? created.get(1) : created.get(0);
+        Map<String, Object> before = data.deliveryRow(waiting);
+
+        pause(300);
+        try {
+            assertThat(data.deliveryRow(waiting))
+                    .as("the worker looked at the queue about 15 times meanwhile")
+                    .isEqualTo(before);
+            assertThat(before).containsEntry("state", "PENDING").containsEntry("attempt_count", 0);
+            assertThat(attemptsOf(waiting)).isZero();
+        } finally {
+            mayEnd.countDown();
+        }
+        await(() -> count("state = 'SUCCEEDED'") == 2, "both are delivered");
+        assertThat(count("attempt_count = 1")).as("each with its first attempt").isEqualTo(2);
+    }
+
     @Test
     void instanceThatIsFullDoesNotAskTheQueue() throws Exception {
         deliveriesTo(destination(5), 3);
@@ -1023,6 +1059,13 @@ class DeliveryWorkerTests {
 
     private long count(String condition) {
         return jdbc.sql("SELECT count(*) FROM deliveries WHERE " + condition)
+                .query(Long.class)
+                .single();
+    }
+
+    private long attemptsOf(UUID deliveryId) {
+        return jdbc.sql("SELECT count(*) FROM delivery_attempts WHERE delivery_id = ?")
+                .param(deliveryId)
                 .query(Long.class)
                 .single();
     }
