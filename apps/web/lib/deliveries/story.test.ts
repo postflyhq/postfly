@@ -44,6 +44,9 @@ const attempt = (error: string | null): Delivery["attempts"][number] => ({
   responseHeaders: null,
   responseSnippet: null,
   error,
+  ackStatus: null,
+  ackedAt: null,
+  ackMessage: null,
 })
 
 describe("a delivery that is not at an end", () => {

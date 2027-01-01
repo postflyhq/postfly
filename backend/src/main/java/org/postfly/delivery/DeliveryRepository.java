@@ -722,6 +722,94 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
             long delayMs);
 
     /**
+     * A delivery with what an acknowledgement needs of it: the connection, whose retry policy says
+     * whether a delivery that failed is tried again.
+     */
+    @Query(
+            """
+            SELECT d FROM Delivery d
+            JOIN FETCH d.connection
+            WHERE d.id = :id
+            """)
+    Optional<Delivery> findForAck(UUID id);
+
+    /**
+     * Ends the wait of a delivery whose destination acknowledged it as done.
+     *
+     * <p>This and the two methods after it change the delivery only while it awaits the
+     * acknowledgement of this attempt, with this token: it awaits an acknowledgement, its attempt
+     * count is the one that the acknowledgement was read with, and the hash is the one of its
+     * token. They return whether they changed it. {@code false} means that something else ended the
+     * wait first: another acknowledgement, or the end of the time for it.
+     *
+     * @param attemptNumber the delivery's attempt count when the acknowledgement was read
+     * @param hash the SHA-256 of the token that the acknowledgement brought
+     */
+    default boolean ackSucceeded(UUID id, int attemptNumber, byte[] hash) {
+        return endWait(id, attemptNumber, hash, DeliveryState.SUCCEEDED.name(), null, false, 0) > 0;
+    }
+
+    /**
+     * Ends the wait of a delivery whose destination acknowledged it as failed and asked for another
+     * attempt: it is due again after the delay. See {@link #ackSucceeded} for the return value.
+     *
+     * @param error what the delivery says went wrong, in Postfly's words
+     */
+    default boolean ackRetry(
+            UUID id, int attemptNumber, byte[] hash, String error, Duration delay) {
+        return endWait(
+                        id,
+                        attemptNumber,
+                        hash,
+                        DeliveryState.RETRYING.name(),
+                        error,
+                        true,
+                        delay.toMillis())
+                > 0;
+    }
+
+    /**
+     * Ends the wait of a delivery whose destination acknowledged it as failed, for good. See {@link
+     * #ackSucceeded} for the return value.
+     *
+     * @param error what the delivery says went wrong, in Postfly's words
+     */
+    default boolean ackFailed(UUID id, int attemptNumber, byte[] hash, String error) {
+        return endWait(id, attemptNumber, hash, DeliveryState.FAILED.name(), error, false, 0) > 0;
+    }
+
+    /**
+     * The statement behind {@link #ackSucceeded}, {@link #ackRetry} and {@link #ackFailed}, which
+     * are the ones to call. The status of the answer that took the delivery stays.
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value =
+                    """
+                    UPDATE deliveries
+                    SET state = :state,
+                        ack_deadline = NULL,
+                        next_attempt_at =
+                          CASE WHEN :retry THEN now() + :delayMs * interval '1 millisecond' END,
+                        last_error = :error,
+                        updated_at = now()
+                    WHERE id = :id
+                      AND state = 'AWAITING_ACK'
+                      AND attempt_count = :attemptNumber
+                      AND ack_token_hash = :hash
+                    """,
+            nativeQuery = true)
+    int endWait(
+            UUID id,
+            int attemptNumber,
+            byte[] hash,
+            String state,
+            String error,
+            boolean retry,
+            long delayMs);
+
+    /**
      * Puts the deliveries back in the queue whose claim has run out: they are in flight, and the
      * time that {@link Delivery#getLockedUntil()} names is over, by the database's clock. Whoever
      * claimed such a delivery was stopped or failed before it stored a result.

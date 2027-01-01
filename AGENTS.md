@@ -147,15 +147,15 @@ Whole stack, built from the checkout:
   events are deleted), the oldest events (`LIMIT`), the deletion of the oldest entries of the
   audit log (`LIMIT`, `FOR UPDATE SKIP LOCKED`), the lock for creating the first user
   (`LOCK TABLE`), the note that a session was used (it must not fail when the session is gone),
-  the count of failed sign-ins for an email address (a sum over groups), the counts of the
-  activity (`width_bucket`, the parts of a period) and the two changes of an API key (written
-  back as an entity, the note of its use could undo its revocation). Don't turn one into
-  changes of an entity.
+  the note of an acknowledgement on its attempt (`noteAck`), the count of failed sign-ins for
+  an email address (a sum over groups), the counts of the activity (`width_bucket`, the parts
+  of a period) and the two changes of an API key (written back as an entity, the note of its
+  use could undo its revocation). Don't turn one into changes of an entity.
 - An entity that Hibernate never updates is `@Immutable`: `Event`, `Delivery`,
   `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry`, `InstanceSetting` and
   `McpConfirmation`. A delivery changes only through the statements in `DeliveryRepository`, a
   session only through those in `SessionRepository`, an API key only through those in
-  `ApiKeyRepository`.
+  `ApiKeyRepository`, and an attempt only by the note of its acknowledgement.
 - The limits of a destination hold in the claim (`DeliveryRepository.claimDue`), which takes no
   more of its deliveries than they leave room for: the deliveries under way at the instance
   (`max_concurrency`), and the ones that the instance claimed for it in the last 60 seconds
@@ -168,6 +168,17 @@ Whole stack, built from the checkout:
   stored before the request goes out (`holdAckToken`, guarded like the end of an attempt), and
   a claim that is no longer held sends nothing. A `202` leaves the delivery `AWAITING_ACK` until
   its `ack_deadline`. It holds no place of `max_concurrency`: that counts requests under way.
+- The acknowledgement is `POST /ack/{deliveryId}` (`AckService`), with the token in
+  `Authorization: Bearer`. It ends the wait by a statement guarded by the state, the attempt and
+  the hash (`endWait`), and notes it on the attempt, in one transaction. An id that no delivery
+  has, a wrong token and the token of an attempt before are all `401`, compared in constant
+  time, so that the address tells nothing about a delivery. The same acknowledgement again is
+  answered as the first one was, another one is `409`. It is no part of the API and not in its
+  document, and not in the audit log: the destination sends it, and its attempt has it. Its
+  errors are in `docs/deliveries.md`, and `AckEndpointTests` holds every refusal to that table.
+- The limit of acknowledgements (`AckLimit`, 600 a minute for an address, one of IPv6 by its
+  network, as `ClientAddress` counts the sign-ins) is kept in memory, at each instance. A
+  refusal asks nothing of the database.
 - The longest timeout of a destination is a setting (`TimeoutLimit`,
   `POSTFLY_DELIVERY_MAX_TIMEOUT_MS`), which the service, the schema of the API, the tool of the
   MCP server and the buckets of the histogram of the attempts take from the bean. A claim lasts
@@ -305,7 +316,7 @@ Whole stack, built from the checkout:
 
 ### API
 
-- Everything under `/api/**` answers an error in one form:
+- Everything under `/api/**` and `/ack/**` answers an error in one form:
   `{"error": {"code", "message", "details"}}` (`ApiError`). A controller throws
   `InvalidInputException` for a value that cannot be used and `ApiException` for anything else
   that is the caller's to fix. `ApiErrorResolver` writes the answer. The words of any other
@@ -315,7 +326,7 @@ Whole stack, built from the checkout:
   Spring Security's `csrf()` test helper: it swaps the token store of the application that all
   tests share for one that keeps tokens in a servlet session.
 - Nothing starts a servlet session (`HttpSession`). `SecurityConfig` has one set of rules for
-  each kind of URL: `/in/**`, `/api/**`, `/mcp` and everything else.
+  each kind of URL: `/in/**`, `/ack/**`, `/api/**`, `/mcp` and everything else.
 - A sign-in is a row in `sessions`. The browser has its token in the cookie `postfly_session`,
   the row has only the SHA-256 of the token. `SessionAuthenticationFilter` signs a request in
   by the cookie, for `/api/**` only. Nothing about a sign-in is kept in memory, so that it
@@ -523,7 +534,7 @@ Whole stack, built from the checkout:
   is not asked when a destination is saved: what it decides depends on the addresses that a
   host has when a request is sent.
 - What a reverse proxy says in `X-Forwarded-For` and `X-Forwarded-Proto` is read by
-  `ForwardedRequestFilter`, for `/api/**` only and only from the proxies in
+  `ForwardedRequestFilter`, for `/api/**` and `/ack/**` only, and only from the proxies in
   `POSTFLY_TRUSTED_PROXIES`. Code asks the request (`getRemoteAddr()`, `isSecure()`) and never
   reads these headers itself. The server's own handling of them stays off
   (`server.forward-headers-strategy: none`): it rewrites the headers of every request, and a

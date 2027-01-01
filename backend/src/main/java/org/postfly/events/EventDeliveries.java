@@ -27,6 +27,11 @@ public interface EventDeliveries {
     String ORIGIN_SCHEMA = "DeliveryOrigin";
 
     /**
+     * The name of what came of the acknowledgement that the destination of an attempt was to send.
+     */
+    String ACK_STATUS_SCHEMA = "AckStatus";
+
+    /**
      * The states that a delivery can be in, as the API names them, in the order of a delivery's
      * life.
      */
@@ -99,6 +104,10 @@ public interface EventDeliveries {
      * @param responseHeaders the headers of the answer, or {@code null} if there was none
      * @param responseSnippet the start of the answer's body, or {@code null}
      * @param error what went wrong when it was not a plain HTTP status, or {@code null}
+     * @param ackStatus what came of the acknowledgement that the destination was to send after
+     *     taking the delivery with 202, or {@code null} if it awaits none or it has not come yet
+     * @param ackedAt when the acknowledgement came, or when its time ran out, or {@code null}
+     * @param ackMessage what the acknowledgement said, or {@code null}
      */
     record AttemptView(
             UUID id,
@@ -108,5 +117,8 @@ public interface EventDeliveries {
             @Nullable Integer durationMs,
             @Nullable List<HeaderView> responseHeaders,
             @Nullable String responseSnippet,
-            @Nullable String error) {}
+            @Nullable String error,
+            @Schema(ref = ACK_STATUS_SCHEMA) @Nullable String ackStatus,
+            @Nullable Instant ackedAt,
+            @Nullable String ackMessage) {}
 }

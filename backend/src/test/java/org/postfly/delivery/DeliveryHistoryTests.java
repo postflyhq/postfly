@@ -300,6 +300,9 @@ class DeliveryHistoryTests {
                                         new HeaderView("Retry-After", "30", false),
                                         new HeaderView("content-type", "text/plain", false)),
                                 "try again later ✓",
+                                null,
+                                null,
+                                null,
                                 null));
     }
 

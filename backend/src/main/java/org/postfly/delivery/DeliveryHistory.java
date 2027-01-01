@@ -131,6 +131,9 @@ class DeliveryHistory implements EventDeliveries {
                 attempt.getDurationMs(),
                 redacted.shown(attempt.getResponseHeaders()),
                 attempt.getResponseSnippet(),
-                attempt.getError());
+                attempt.getError(),
+                attempt.getAckStatus(),
+                attempt.getAckedAt(),
+                attempt.getAckMessage());
     }
 }

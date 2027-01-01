@@ -3,9 +3,12 @@ package org.postfly.delivery;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface DeliveryAttemptRepository extends JpaRepository<DeliveryAttempt, UUID> {
 
@@ -60,4 +63,36 @@ public interface DeliveryAttemptRepository extends JpaRepository<DeliveryAttempt
                     """,
             nativeQuery = true)
     List<AttemptCount> countByResultInParts(Instant[] bounds, Instant since, Instant until);
+
+    /** One attempt of a delivery, by its number. */
+    @Query(
+            """
+            select a from DeliveryAttempt a
+            where a.delivery.id = :deliveryId and a.attemptNumber = :attemptNumber
+            """)
+    Optional<DeliveryAttempt> findByNumber(UUID deliveryId, int attemptNumber);
+
+    /**
+     * Notes on an attempt what came of the acknowledgement that its destination was to send: that
+     * it came, or that its time ran out. This is SQL, because an attempt is never changed as an
+     * entity, and this is the one thing that can be added to it.
+     *
+     * @param status the {@link AckStatus#value()} of what came of it
+     * @param message what the acknowledgement said, or {@code null}
+     * @return how many attempts got the note: {@code 1}, or {@code 0} if the attempt is gone
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value =
+                    """
+                    UPDATE delivery_attempts
+                    SET ack_status = :status,
+                        ack_message = :message,
+                        acked_at = now()
+                    WHERE delivery_id = :deliveryId
+                      AND attempt_number = :attemptNumber
+                    """,
+            nativeQuery = true)
+    int noteAck(UUID deliveryId, int attemptNumber, String status, String message);
 }

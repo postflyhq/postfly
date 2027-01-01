@@ -100,6 +100,7 @@ class SecretSweepTests {
     private static final String BODY_TEXT = "sweep-body-text-Sd1fG2hJ3kL4";
     private static final String ANSWER_COOKIE = "sweep-answer-cookie-Zx5cV6bN7mQ8";
     private static final String ANSWER_TEXT = "sweep-answer-text-We9rT0yU1iO2";
+    private static final String ACK_MESSAGE = "sweep-ack-message-Pl8kM7nJ6bH5";
 
     private static final String MCP = "/mcp";
 
@@ -462,6 +463,34 @@ class SecretSweepTests {
         admin(mvc.post().uri("/api/events/" + eventId + "/replay"));
         deliverWhatIsDue();
 
+        // Destination A acknowledges later, for one replay. The token of its attempt is sent to A
+        // alone, and what its acknowledgement says came from outside, as an answer does.
+        admin(json(mvc.patch().uri("/api/destinations/" + destinationA), "{\"asyncAck\": true}"));
+        stub.answer(answered(202), answered(202));
+        admin(mvc.post().uri("/api/events/" + eventId + "/replay"));
+        deliverWhatIsDue();
+        StubDestination.Request sentToA =
+                stub.requests().stream()
+                        .filter(request -> request.target().startsWith(A))
+                        .toList()
+                        .getLast();
+        String ackToken = sentToA.header("Postfly-Ack-Token");
+        secret("the token with which a destination acknowledges an attempt", ackToken).sentTo(A);
+        secret("the hash of that token", sha256(ackToken)).stored();
+        refused(
+                401,
+                ask(
+                        json(
+                                mvc.post().uri("/ack/" + sentToA.header("Postfly-Delivery-Id")),
+                                "{\"status\": \"succeeded\"}")));
+        ask(
+                json(
+                                mvc.post().uri("/ack/" + sentToA.header("Postfly-Delivery-Id")),
+                                "{\"status\": \"succeeded\", \"message\": \"%s\"}"
+                                        .formatted(ACK_MESSAGE))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + ackToken));
+        admin(json(mvc.patch().uri("/api/destinations/" + destinationA), "{\"asyncAck\": false}"));
+
         // What the web app shows of all this.
         answerText.shownBy(admin(mvc.get().uri("/api/events/" + eventId)), Part.BODY);
         bodyText.shownBy(admin(mvc.get().uri("/api/events/" + eventId + "/body")), Part.BODY);
@@ -787,7 +816,7 @@ class SecretSweepTests {
     void whatCameFromOutsideIsInTheAnswerOfAToolAsAnUntrustedPayloadAlone() {
         fill();
 
-        List<String> outside = List.of(BODY_TEXT, ANSWER_TEXT, "sweep-delivery-1");
+        List<String> outside = List.of(BODY_TEXT, ANSWER_TEXT, ACK_MESSAGE, "sweep-delivery-1");
         Set<String> inAPayload = new TreeSet<>();
         for (Map.Entry<Integer, ToolCall> call : toolCalls.entrySet()) {
             Exchange exchange = exchanges.get(call.getKey());
@@ -908,8 +937,11 @@ class SecretSweepTests {
             }
         }
         assertThat(attempts)
-                .as("two that failed, two retries, two of the replay, two of the agent's replay")
-                .isEqualTo(8);
+                .as(
+                        "two that failed, two retries, two of the replay, two of the agent's"
+                                + " replay, two of the replay to a destination that"
+                                + " acknowledges later")
+                .isEqualTo(10);
         JsonNode own = admin(mvc.get().uri("/api/events/" + ownHeaderEventId)).json();
         assertThat(own.get("verified").asBoolean()).as("it was signed in that header").isTrue();
         assertThat(hidden(own.get("headers"))).containsExactly(OWN_SIGNATURE_HEADER);
@@ -998,8 +1030,10 @@ class SecretSweepTests {
 
         assertThat(problems).isEmpty();
         assertThat(stub.requests())
-                .as("a test request, six deliveries and the two of the agent's replay")
-                .hasSize(9);
+                .as(
+                        "a test request, six deliveries, the two of the agent's replay and the"
+                                + " two of the replay to a destination that acknowledges later")
+                .hasSize(11);
     }
 
     // Requests

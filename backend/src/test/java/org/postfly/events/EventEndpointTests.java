@@ -476,7 +476,10 @@ class EventEndpointTests {
                         "durationMs",
                         "responseHeaders",
                         "responseSnippet",
-                        "error");
+                        "error",
+                        "ackStatus",
+                        "ackedAt",
+                        "ackMessage");
         assertThat(first.get("attemptNumber").intValue()).isEqualTo(1);
         assertThat(first.get("statusCode").intValue()).isEqualTo(500);
         assertThat(first.get("durationMs").isInt()).isTrue();

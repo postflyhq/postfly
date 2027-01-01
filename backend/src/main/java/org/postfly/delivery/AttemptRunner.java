@@ -150,7 +150,8 @@ public class AttemptRunner {
         };
     }
 
-    private static RetryPolicy retryPolicy(Connection connection) {
+    /** The retry policy of a connection, or the default one if it cannot be read. */
+    static RetryPolicy retryPolicy(Connection connection) {
         try {
             return RetryPolicy.parse(connection.getRetryPolicy());
         } catch (InvalidInputException e) {

@@ -424,6 +424,8 @@ export interface paths {
 export type webhooks = Record<string, never>
 export interface components {
   schemas: {
+    /** @enum {string} */
+    AckStatus: "succeeded" | "failed" | "expired"
     Activity: {
       period: string
       timeZone: string
@@ -464,6 +466,10 @@ export interface components {
       responseHeaders: components["schemas"]["HeaderView"][] | null
       responseSnippet: string | null
       error: string | null
+      ackStatus: components["schemas"]["AckStatus"] | null
+      /** Format: date-time */
+      ackedAt: string | null
+      ackMessage: string | null
     }
     Attempts: {
       /** Format: int64 */

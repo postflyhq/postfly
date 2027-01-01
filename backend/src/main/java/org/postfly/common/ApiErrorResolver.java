@@ -25,7 +25,8 @@ import org.springframework.web.util.UrlPathHelper;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
 /**
- * Answers every failure of a request to {@code /api/**} in the one form of {@link ApiError}. Other
+ * Answers every failure of a request to {@code /api/**} in the one form of {@link ApiError}, and of
+ * one to the MCP server and to the acknowledgements of the destinations ({@code /ack/**}). Other
  * paths are left alone.
  *
  * <p>A filter in front of the API that fails hands its failure to this class as well, so that the
@@ -104,7 +105,8 @@ public class ApiErrorResolver implements HandlerExceptionResolver {
         return path.equals("/api")
                 || path.startsWith("/api/")
                 || path.equals("/mcp")
-                || path.startsWith("/mcp/");
+                || path.startsWith("/mcp/")
+                || path.startsWith("/ack/");
     }
 
     private record Answer(HttpStatusCode status, HttpHeaders headers, ApiError error) {}

@@ -509,6 +509,7 @@ class OpenApiDocumentTests {
             expected.put(key + ".scopes", "ApiKeyScope");
         }
         expected.put("AuditEntryView.actorType", "AuditActorType");
+        expected.put("AttemptView.ackStatus", "AckStatus");
         expected.put("AuditEntryView.action", "AuditAction");
         expected.put("AuditEntryView.targetType", "AuditTargetType");
         expected.put("AuditEntryView.result", "AuditResult");

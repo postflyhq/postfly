@@ -1,16 +1,18 @@
-package org.postfly.auth;
+package org.postfly.common;
 
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Optional;
-import org.postfly.common.Cidr;
 
-/** The address that a request comes from, as the limit on sign-in attempts counts it. */
-final class ClientAddress {
+/**
+ * The address that a request comes from, as the limits of Postfly count it: the limit on sign-in
+ * attempts, and the one on acknowledgements.
+ */
+public final class ClientAddress {
 
     /** For a request whose address the server does not know. All of them count as one sender. */
-    static final String UNKNOWN = "unknown";
+    public static final String UNKNOWN = "unknown";
 
     /** An internet provider gives one customer this many leading bits of an IPv6 address. */
     private static final int BYTES_OF_AN_IPV6_NETWORK = 8;
@@ -26,7 +28,7 @@ final class ClientAddress {
      *
      * @param remoteAddress the address of the request, as the request gives it
      */
-    static String of(String remoteAddress) {
+    public static String of(String remoteAddress) {
         if (remoteAddress == null || remoteAddress.isBlank()) {
             return UNKNOWN;
         }

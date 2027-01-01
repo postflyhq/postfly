@@ -210,7 +210,8 @@ POSTFLY_TRUSTED_PROXIES has an entry that cannot be used: "caddy".
 ### What Postfly believes
 
 The setting counts for requests to the API (`/api/...`), which is what the web UI talks to,
-and only for those that come from a listed proxy.
+and for the acknowledgements of the destinations (`/ack/...`), and only for those that come
+from a listed proxy.
 
 - **`X-Forwarded-Proto`.** If it says `https`, the request counts as one that came over HTTPS.
   The cookies that Postfly sets are then marked `Secure`, and the browser sends them over
@@ -636,6 +637,7 @@ actuator.
 | `postfly_queue_due` | none | How many deliveries are due now. |
 | `postfly_queue_oldest_due_seconds` | none | For how long the delivery that waited the longest has been due. |
 | `postfly_deliveries_awaiting_ack` | none | How many deliveries their destination took and acknowledges later. |
+| `postfly_acks_total` | `result` | What came of the acknowledgements that destinations were to send. |
 | `postfly_delivery_deferrals_total` | `reason` | The looks at the queue at which a limit of a destination held its due deliveries back. |
 | `postfly_mcp_tool_calls_total` | `tool`, `result` | Calls of the tools of [the MCP server](#the-mcp-server), by what came of them. |
 
@@ -650,9 +652,9 @@ actuator.
   `pending`, or as `filtered` when the filter rules of its connection leave the event out; as
   `in_flight` when an attempt starts; and when the attempt ends, in the state that it leaves the
   delivery in. A delivery that awaits an acknowledgement is counted again when the
-  acknowledgement, or its deadline, ends the attempt.
-  A replay and a retry store new deliveries, which are counted the same way. A delivery whose
-  attempt was cut off is counted as `retrying` when it is taken back into the queue.
+  acknowledgement, or its deadline, ends the wait. A replay and a retry store new deliveries,
+  which are counted the same way. A delivery whose attempt was cut off is counted as
+  `retrying` when it is taken back into the queue.
 - **The counts are those of each instance since it started.** An instance counts what it did
   itself, so add the instances up: `sum(rate(postfly_deliveries_total{state="failed"}[5m]))`.
 - **The histogram has the attempts that reached out to their destination,** from the request
@@ -672,6 +674,10 @@ actuator.
   back, and counts one for each destination that has deliveries due and is at a limit, and two
   when it is at both. A count that keeps growing names a destination that gets more than its
   limits let through.
+- **The `result` of an acknowledgement is `succeeded`, `failed` or `expired`:** the destination
+  said that its work was done, or that it failed, or its time ran out first (see
+  [Acknowledging later](deliveries.md#acknowledging-later)). An acknowledgement that is sent
+  again is not counted again, and neither is one that Postfly refused.
 - **`tool` is the name of a tool,** and every tool is counted from `0`. The `result` of a call
   of a tool is `ok`, `invalid`, `denied`, `limited` or `error`: the tool did what it was asked;
   it refused what it was given, such as an id that names nothing; the key lacks the scope that

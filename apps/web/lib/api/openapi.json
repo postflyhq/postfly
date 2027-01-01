@@ -1875,6 +1875,14 @@
   },
   "components": {
     "schemas": {
+      "AckStatus": {
+        "type": "string",
+        "enum": [
+          "succeeded",
+          "failed",
+          "expired"
+        ]
+      },
       "Activity": {
         "type": "object",
         "properties": {
@@ -2010,9 +2018,35 @@
               "string",
               "null"
             ]
+          },
+          "ackStatus": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AckStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ackedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "ackMessage": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
+          "ackMessage",
+          "ackStatus",
+          "ackedAt",
           "attemptNumber",
           "attemptedAt",
           "durationMs",

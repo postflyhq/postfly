@@ -35,6 +35,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  *       whole queue. One that cannot be read is NaN.
  *   <li>{@code postfly.deliveries.awaiting.ack}: how many deliveries their destination took with
  *       202 and acknowledges later, asked of the database in the same way.
+ *   <li>{@code postfly.acks}, a counter by {@code result}: what came of the acknowledgements that
+ *       destinations were to send, at this instance: {@code succeeded} and {@code failed}, as they
+ *       said, and {@code expired}, when the time for one ran out. An acknowledgement that is sent
+ *       again is not counted again, and neither is one that Postfly refused.
  * </ul>
  */
 @Component
@@ -61,6 +65,7 @@ public class DeliveryMetrics {
 
     private final Map<DeliveryState, Counter> entered = new EnumMap<>(DeliveryState.class);
     private final Map<String, Counter> deferrals = new HashMap<>();
+    private final Map<AckStatus, Counter> acks = new EnumMap<>(AckStatus.class);
     private final Timer duration;
 
     DeliveryMetrics(
@@ -81,6 +86,16 @@ public class DeliveryMetrics {
                                     "How often a limit of a destination held back deliveries that"
                                             + " were due, at this instance")
                             .tag("reason", limit)
+                            .register(meters));
+        }
+        for (AckStatus status : AckStatus.values()) {
+            acks.put(
+                    status,
+                    Counter.builder("postfly.acks")
+                            .description(
+                                    "What came of the acknowledgements that destinations were to"
+                                            + " send, at this instance")
+                            .tag("result", status.value())
                             .register(meters));
         }
         duration =
@@ -111,7 +126,19 @@ public class DeliveryMetrics {
         if (count <= 0) {
             return;
         }
-        Counter counter = entered.get(state);
+        afterCommit(entered.get(state), count);
+    }
+
+    /**
+     * Counts what came of an acknowledgement that a destination was to send: that it came, as done
+     * or as failed, or that its time ran out. When the transaction that notes it commits, as {@link
+     * #entered}.
+     */
+    void acked(AckStatus status) {
+        afterCommit(acks.get(status), 1);
+    }
+
+    private static void afterCommit(Counter counter, int count) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(
                     new TransactionSynchronization() {

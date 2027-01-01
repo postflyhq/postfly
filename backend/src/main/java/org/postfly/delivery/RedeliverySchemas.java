@@ -16,8 +16,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * What the OpenAPI document says about the deliveries that no class stands for: the states and the
- * origins that a delivery can have, and the fields of the requests that send again, which {@link
- * RedeliveryService} reads one by one.
+ * origins that a delivery can have, what came of the acknowledgement of an attempt, and the fields
+ * of the requests that send again, which {@link RedeliveryService} reads one by one.
  */
 @Component
 class RedeliverySchemas implements ApiSchemas {
@@ -35,6 +35,8 @@ class RedeliverySchemas implements ApiSchemas {
                 oneOf(Arrays.stream(DeliveryState.values()).map(Enum::name).toList()),
                 EventDeliveries.ORIGIN_SCHEMA,
                 oneOf(Arrays.stream(DeliveryOrigin.values()).map(DeliveryOrigin::dbValue).toList()),
+                EventDeliveries.ACK_STATUS_SCHEMA,
+                oneOf(Arrays.stream(AckStatus.values()).map(AckStatus::value).toList()),
                 REPLAY,
                 // Without the list, or with null, the replay goes through every enabled connection.
                 fields().optional(RedeliveryService.CONNECTION_IDS, orNull(listOf(id()))).schema(),

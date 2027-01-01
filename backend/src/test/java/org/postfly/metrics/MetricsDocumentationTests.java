@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.postfly.IntegrationTest;
 import org.postfly.TestData;
+import org.postfly.delivery.AckStatus;
 import org.postfly.delivery.DeliveryState;
 import org.postfly.mcp.ToolCallMetrics;
 import org.postfly.mcp.ToolCalls;
@@ -98,7 +99,7 @@ class MetricsDocumentationTests {
         }
 
         assertThat(table).isEqualTo(scrape.labelsByMetric());
-        assertThat(table).hasSize(8);
+        assertThat(table).hasSize(9);
     }
 
     @Test
@@ -117,6 +118,11 @@ class MetricsDocumentationTests {
                 .containsExactlyInAnyOrderElementsOf(inBackticksAfter("`result` is"));
         assertThat(scrape.valuesOf("postfly_delivery_deferrals_total", "reason"))
                 .containsExactlyInAnyOrderElementsOf(inBackticksAfter("`reason` is"));
+        assertThat(scrape.valuesOf("postfly_acks_total", "result"))
+                .containsExactlyInAnyOrderElementsOf(
+                        inBackticksAfter("The `result` of an acknowledgement is"))
+                .containsExactlyInAnyOrderElementsOf(
+                        Arrays.stream(AckStatus.values()).map(AckStatus::value).toList());
         List<String> results = inBackticksAfter("The `result` of a call of a tool is");
         assertThat(results).containsExactlyInAnyOrderElementsOf(ToolCallMetrics.results());
         assertThat(scrape.valuesOf("postfly_mcp_tool_calls_total", "result"))

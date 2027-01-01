@@ -21,6 +21,8 @@ final class DeliveryRows {
      * @param state one of the states of the API, such as {@code FAILED}
      * @param origin why the delivery exists: {@code ingest}, {@code replay} or {@code manual_retry}
      * @param replayOf the id of the delivery that this one repeats, or {@code null}
+     * @param ackDeadline until when its destination may acknowledge it, while it awaits that, or
+     *     {@code null}
      * @param lastError what went wrong in the latest attempt, in Postfly's words, or {@code null}
      * @param attempts the attempts, the first one first
      */
@@ -33,6 +35,7 @@ final class DeliveryRows {
             @Nullable UUID replayOf,
             int attemptCount,
             @Nullable Instant nextAttemptAt,
+            @Nullable Instant ackDeadline,
             @Nullable Integer lastStatus,
             @Nullable String lastError,
             Instant createdAt,
@@ -43,6 +46,10 @@ final class DeliveryRows {
      * @param statusCode the HTTP status of the answer, or {@code null} if there was none
      * @param durationMs how long the attempt took, or {@code null} if no request was sent
      * @param error what went wrong when it was not a plain HTTP status, in Postfly's words
+     * @param ackStatus what came of the acknowledgement that the destination was to send after
+     *     taking the delivery with 202: {@code succeeded}, {@code failed} or {@code expired}, or
+     *     {@code null}
+     * @param ackedAt when the acknowledgement came, or when its time ran out, or {@code null}
      * @param untrustedPayload what the destination answered, or {@code null} if it did not answer
      */
     record AttemptRow(
@@ -51,6 +58,8 @@ final class DeliveryRows {
             @Nullable Integer statusCode,
             @Nullable Integer durationMs,
             @Nullable String error,
+            @Nullable String ackStatus,
+            @Nullable Instant ackedAt,
             @Nullable Answered untrustedPayload) {}
 
     /**
@@ -59,8 +68,12 @@ final class DeliveryRows {
      * @param responseHeaders the headers of the answer, those that carry a secret without their
      *     values
      * @param responseSnippet the start of the body of the answer, or {@code null}
+     * @param ackMessage what its acknowledgement said, later, or {@code null}
      */
-    record Answered(List<HeaderView> responseHeaders, @Nullable String responseSnippet) {}
+    record Answered(
+            List<HeaderView> responseHeaders,
+            @Nullable String responseSnippet,
+            @Nullable String ackMessage) {}
 
     static DeliveryRow rowOf(DeliveryView delivery) {
         return new DeliveryRow(
@@ -72,6 +85,7 @@ final class DeliveryRows {
                 delivery.replayOf(),
                 delivery.attemptCount(),
                 delivery.nextAttemptAt(),
+                delivery.ackDeadline(),
                 delivery.lastStatus(),
                 delivery.lastError(),
                 delivery.createdAt(),
@@ -80,19 +94,25 @@ final class DeliveryRows {
     }
 
     static AttemptRow rowOf(AttemptView attempt) {
-        boolean answered = attempt.responseHeaders() != null || attempt.responseSnippet() != null;
+        boolean answered =
+                attempt.responseHeaders() != null
+                        || attempt.responseSnippet() != null
+                        || attempt.ackMessage() != null;
         return new AttemptRow(
                 attempt.attemptNumber(),
                 attempt.attemptedAt(),
                 attempt.statusCode(),
                 attempt.durationMs(),
                 attempt.error(),
+                attempt.ackStatus(),
+                attempt.ackedAt(),
                 answered
                         ? new Answered(
                                 attempt.responseHeaders() == null
                                         ? List.of()
                                         : attempt.responseHeaders(),
-                                attempt.responseSnippet())
+                                attempt.responseSnippet(),
+                                attempt.ackMessage())
                         : null);
     }
 }

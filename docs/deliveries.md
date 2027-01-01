@@ -260,6 +260,52 @@ in the web UI, `asyncAck` in [the API](api.md#the-fields-of-a-destination).
   destination a limit a minute, or let it answer `429` or `503` while it is busy.
 - **A test request has neither header.** It carries no delivery to acknowledge.
 
+### Sending the acknowledgement
+
+The acknowledgement is a `POST` to the address of `Postfly-Ack-Url`, with the token of
+`Postfly-Ack-Token` in the header `Authorization`, and a JSON body:
+
+```sh
+curl -X POST "$ACK_URL" \
+  -H "Authorization: Bearer $ACK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "failed", "message": "The model did not answer.", "retry": true}'
+```
+
+| Field | What it is |
+|---|---|
+| `status` | `succeeded` or `failed`: how the work went. |
+| `message` | What the destination has to say about it, up to 500 characters. It can be left out. |
+| `retry` | With `failed`, `true` asks for another attempt. It is `false` when it is left out. |
+
+- **`succeeded` delivers the delivery.** `failed` fails it, and with `"retry": true` it is tried
+  again on the schedule of its connection, see [Retries](retries.md), unless that was its last
+  attempt. Its error says that the destination acknowledged it as failed.
+- **The answer is `200`, with the delivery as it is now:** `{"id": "...", "state": "SUCCEEDED"}`.
+- **The acknowledgement is noted on the attempt** that took the delivery, with its message,
+  which the web UI shows as text. It is not in the audit log.
+- **The same acknowledgement can be sent again,** with the same status and message, when its
+  answer got lost. It is answered as the first one was and changes nothing.
+- **A token is good for one attempt.** The next attempt has a new one, and the token of the
+  attempt before acknowledges nothing.
+- **An acknowledgement that comes before Postfly has the answer `202`** waits for it, up to 10
+  seconds.
+
+Postfly answers what it cannot take with an error in the form of [the API](api.md#errors):
+
+| Status | `code` | What happened |
+|---|---|---|
+| `400` | `invalid_input` | A field cannot be used. `details.field` names it. |
+| `400` | `invalid_body` | The body is not a JSON object. |
+| `401` | `unauthenticated` | The token is not the one of the latest attempt of this delivery. Postfly does not say whether the delivery is there. |
+| `409` | `not_awaiting_ack` | The delivery awaits no acknowledgement, and this one is not the one that it got. `details.state` is its state. |
+| `413` | `body_too_large` | The body is larger than 1 MiB. |
+| `415` | `unsupported_media_type` | The body is not sent as JSON (`Content-Type`). |
+| `429` | `rate_limited` | More than 600 acknowledgements came from the address in a minute. `Retry-After` says in how many seconds to send it again. |
+
+Behind a reverse proxy, the address is the one that the proxy names, see
+[Behind a reverse proxy](configuration.md#behind-a-reverse-proxy).
+
 ## When an attempt is cut off
 
 An attempt is cut off when Postfly cannot store what it came to: Postfly is stopped or crashes

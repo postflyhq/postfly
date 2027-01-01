@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.UuidGenerator;
+import org.postfly.common.ClientAddress;
 
 /**
  * A sign-in that failed, or one whose password is being checked right now. {@link SignInAttempts}
