@@ -160,6 +160,35 @@ class AiDocumentationTests {
         assertThat(example.get("dailyLimit").intValue()).isEqualTo(AiSettings.DEFAULT_DAILY_LIMIT);
     }
 
+    @Test
+    void guideToTheApiShowsWhatATestAnswersAndWhatItSends() throws IOException {
+        Matcher shown =
+                Pattern.compile("### A test of the model\\n.*?```json\\n(.*?)```", Pattern.DOTALL)
+                        .matcher(Files.readString(API));
+        assertThat(shown.find()).as("the guide shows an answer").isTrue();
+        JsonNode example = JsonMapper.shared().readTree(shown.group(1));
+
+        assertThat(example.propertyNames())
+                .containsExactlyElementsOf(
+                        Arrays.stream(AiTestView.class.getRecordComponents())
+                                .map(component -> component.getName())
+                                .toList());
+        JsonNode sent = example.get("sent");
+        assertThat(sent.propertyNames())
+                .containsExactlyElementsOf(
+                        Arrays.stream(AiDisclosure.class.getRecordComponents())
+                                .map(component -> component.getName())
+                                .toList());
+        // What a test sends, and the start of its instructions.
+        assertThat(sent.get("prompt").stringValue()).isEqualTo(AiTestController.SYSTEM.name());
+        assertThat(sent.get("user").stringValue()).isEqualTo(AiTestController.MESSAGE);
+        String system = sent.get("system").stringValue();
+        assertThat(system).endsWith(" …");
+        assertThat(AiTestController.SYSTEM.text())
+                .startsWith(system.substring(0, system.length() - 2));
+        assertThat(AiTestController.MESSAGE).contains(example.get("reply").stringValue());
+    }
+
     private static String row(String variable, String byItself) {
         return "\n| `%s` | %s | ".formatted(variable, byItself);
     }

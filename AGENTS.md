@@ -327,6 +327,10 @@ Whole stack, built from the checkout:
   `InvalidInputException` for a value that cannot be used and `ApiException` for anything else
   that is the caller's to fix. `ApiErrorResolver` writes the answer. The words of any other
   exception never go into a response.
+- A fault of Postfly is a `500`, which is logged with its trace and noted as `error`
+  (`AuditFaults`). An `ApiException` with a `502`, `503` or `504` says that a server that Postfly
+  asked failed, such as the provider of a model (`AiErrors`): what asked it logs and notes that,
+  in words of its own, and it is neither logged nor noted as a fault.
 - A request that changes something needs the CSRF token: the value of the cookie `XSRF-TOKEN`,
   sent back in the header `X-XSRF-TOKEN`. A test sends both, as the web app does. Don't use
   Spring Security's `csrf()` test helper: it swaps the token store of the application that all
@@ -634,6 +638,17 @@ Whole stack, built from the checkout:
   (`AiMeters`).
 - `GET /api/ai/status` answers while the features are off too, and asks no model. It shows the
   host of the base URL alone (`baseUrlHost`): a gateway can have a token in the path.
+- A request of the API that asks the model names `ai.request` (`@Audited`), so that a refusal is
+  noted as the question would be. It answers `409` (`ai_disabled`) while the features are off,
+  and an `AiException` as `AiErrors` says: a limit of Postfly is `429`, and a provider that failed
+  `502`, `503` or `504`. `POST /api/ai/test` asks for a word, with no data of a webhook, and
+  answers what went to the model (`AiDisclosure`), which is made of the prompt that went and never
+  built again.
+- `@AiIntegrationTest` is an application with the features on, with a database of its own, whose
+  model is a fake of the API of OpenAI on this machine (`ModelFake`). Its tests share the limit of
+  a feature, 20 questions a minute, so each asks as seldom as it can. `AiSecretsTests` sends a
+  webhook and an answer with a secret of every kind through the redaction to the fake, and looks
+  for each secret in what the fake got.
 - What goes to a model of a webhook or of the answer of a destination goes through `Redactor`
   (`org.postfly.ai.redact`) and nothing else. No header that carries a secret goes: those of
   `POSTFLY_REDACTED_HEADERS`, those in which the source checks its signature, and every one whose

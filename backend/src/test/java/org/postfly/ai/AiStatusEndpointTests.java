@@ -15,10 +15,13 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.postfly.ApiAnswers;
 import org.postfly.IntegrationTest;
 import org.postfly.TestAdmin;
 import org.postfly.TestData;
+import org.postfly.audit.AuditEntryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.JsonNode;
@@ -32,6 +35,8 @@ class AiStatusEndpointTests {
     @Autowired private TestData data;
 
     @Autowired private AiUsageRepository usage;
+
+    @Autowired private AuditEntryRepository entries;
 
     @Autowired private Clock clock;
 
@@ -127,5 +132,20 @@ class AiStatusEndpointTests {
 
         assertThat(inTokyo.getAiStatus().requestsToday()).isEqualTo(4);
         assertThat(inOhio.getAiStatus().requestsToday()).isEqualTo(4);
+    }
+
+    /** While the features are off, a test asks nothing and counts nothing. */
+    @Test
+    void testWhileTheFeaturesAreOffAsksNothing() {
+        MvcTestResult result =
+                TestAdmin.signedIn(mvc.post().uri("/api/ai/test"), session).exchange();
+
+        ApiAnswers.assertError(
+                result,
+                HttpStatus.CONFLICT,
+                "ai_disabled",
+                "The AI features are off. POSTFLY_AI_ENABLED turns them on.");
+        assertThat(usage.count()).isZero();
+        assertThat(entries.findAll()).noneMatch(entry -> entry.getAction().equals("ai.request"));
     }
 }

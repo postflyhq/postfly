@@ -6,7 +6,8 @@ import org.springframework.http.HttpStatus;
 /**
  * The API cannot do what a request asks for, and the reason is the request or the state of things,
  * not a fault. The message is written for the person who made the request: it says what is wrong,
- * and it is safe to show.
+ * and it is safe to show. It is the caller's to fix, or a server that Postfly asked for it failed,
+ * such as the provider of a model.
  *
  * <p>For a value that cannot be used there is {@link InvalidInputException}.
  */
@@ -18,7 +19,8 @@ public class ApiException extends RuntimeException {
     private final Map<String, String> headers;
 
     /**
-     * @param status the status of the response, a 4xx one
+     * @param status the status of the response: a 4xx one, or a 502, 503 or 504 for a server that
+     *     Postfly asked and that failed
      * @param code the kind of error, as {@link ApiError} describes it
      */
     public ApiException(HttpStatus status, String code, String message) {

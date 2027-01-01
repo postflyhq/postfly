@@ -54,6 +54,47 @@
         ]
       }
     },
+    "/api/ai/test": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "testAiConnection",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTestView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error. Every error of the API has this form, whatever its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "csrfToken": []
+          },
+          {
+            "apiKey": [
+              "write"
+            ]
+          }
+        ]
+      }
+    },
     "/api/api-keys": {
       "get": {
         "tags": [
@@ -1945,6 +1986,25 @@
           "timeZone"
         ]
       },
+      "AiDisclosure": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string"
+          },
+          "system": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "system",
+          "user"
+        ]
+      },
       "AiProvider": {
         "type": "string",
         "enum": [
@@ -2016,6 +2076,51 @@
           "provider",
           "redactPaths",
           "requestsToday"
+        ]
+      },
+      "AiTestView": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inputTokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "outputTokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "reply": {
+            "type": "string"
+          },
+          "sent": {
+            "$ref": "#/components/schemas/AiDisclosure"
+          }
+        },
+        "required": [
+          "durationMs",
+          "inputTokens",
+          "model",
+          "outputTokens",
+          "reply",
+          "requests",
+          "sent"
         ]
       },
       "ApiError": {

@@ -79,7 +79,9 @@ public class ApiErrorResolver implements HandlerExceptionResolver {
             return new ModelAndView();
         }
         Answer answer = answerTo(exception);
-        if (answer.status().is5xxServerError()) {
+        // An ApiException with such a status says that a server that Postfly asked failed: what
+        // asked it logs that, in words of its own.
+        if (answer.status().is5xxServerError() && !(exception instanceof ApiException)) {
             logFault(request, exception);
         }
         if (!response.isCommitted()) {

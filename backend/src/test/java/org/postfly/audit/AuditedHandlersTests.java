@@ -57,15 +57,10 @@ class AuditedHandlersTests {
 
         assertThat(problems).isEmpty();
         assertThat(named)
-                .as(
-                        "every action but a read, a call of a tool and a question to the model is"
-                                + " the action of a handler")
+                .as("every action but a read and a call of a tool is the action of a handler")
                 .isEqualTo(
                         EnumSet.complementOf(
-                                EnumSet.of(
-                                        AuditAction.READ,
-                                        AuditAction.MCP_TOOL_CALL,
-                                        AuditAction.AI_REQUEST)));
+                                EnumSet.of(AuditAction.READ, AuditAction.MCP_TOOL_CALL)));
         assertThat(changing).isGreaterThan(20);
     }
 }

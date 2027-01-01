@@ -71,6 +71,13 @@ import tools.jackson.databind.node.ObjectNode;
 @ExtendWith(OutputCaptureExtension.class)
 class SecretSweepTests {
 
+    /**
+     * The operations that do their work only while the AI features are on, which they are not here.
+     * They are asked and refused, and AiTestEndpointTests and AiSecretsTests ask them where the
+     * features are on.
+     */
+    private static final Set<String> WITH_THE_AI_FEATURES_ON = Set.of("testAiConnection");
+
     private static final String PASSWORD = "sweep-password-Vy4nQ8sK2mXw";
     private static final String WRONG_PASSWORD = "sweep-wrong-password-Jd7hT1bN5cRz";
 
@@ -502,6 +509,8 @@ class SecretSweepTests {
         admin(mvc.get().uri("/api/stats/activity?period=7d&timeZone=Europe/Berlin"));
         admin(mvc.get().uri("/api/instance"));
         admin(mvc.get().uri("/api/ai/status"));
+        // The AI features are off here: AiSecretsTests sends to the model where they are on.
+        refused(409, admin(mvc.post().uri("/api/ai/test")));
         admin(mvc.get().uri("/api/audit-log"));
         admin(mvc.get().uri("/api/audit-log?event=" + eventId));
         withKey(mvc.get().uri("/api/audit-log?result=denied&limit=1"), key);
@@ -644,8 +653,10 @@ class SecretSweepTests {
         fill();
         empty();
 
+        Set<String> asked = new TreeSet<>();
         Set<String> answered = new TreeSet<>();
         for (Exchange exchange : exchanges) {
+            operationOf(exchange).ifPresent(operation -> asked.add(operation.id()));
             if (exchange.status() / 100 == 2) {
                 operationOf(exchange).ifPresent(operation -> answered.add(operation.id()));
             }
@@ -653,6 +664,8 @@ class SecretSweepTests {
         Set<String> all = new TreeSet<>();
         ServedDocument.operationsOf(document).forEach(operation -> all.add(operation.id()));
 
+        assertThat(asked).isEqualTo(all);
+        all.removeAll(WITH_THE_AI_FEATURES_ON);
         assertThat(answered).isEqualTo(all);
         assertThat(all).hasSizeGreaterThan(30);
     }
@@ -749,6 +762,7 @@ class SecretSweepTests {
         }
 
         assertThat(problems).isEmpty();
+        changes.removeAll(WITH_THE_AI_FEATURES_ON);
         assertThat(noted).as("the changes that are noted").isEqualTo(changes);
         assertThat(changes).hasSizeGreaterThan(20);
     }

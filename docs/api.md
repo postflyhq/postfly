@@ -216,13 +216,24 @@ Every error of the API has one form:
 | `409` | `no_enabled_connection` | A replay of an event whose source has no enabled connection. |
 | `409` | `delivery_not_failed` | A retry of a delivery that did not fail. |
 | `409` | `delivery_already_repeated` | A retry of a delivery that was sent again already. |
+| `409` | `ai_disabled` | A request of [an AI feature](#ai) while the AI features are off. |
 | `413` | `body_too_large` | The body has more than 1 MiB. |
 | `415` | `unsupported_media_type` | The body is not sent as JSON (`Content-Type`). |
 | `429` | `too_many_sign_in_attempts` | Too many sign-ins have failed. `details.retryAfterSeconds` says how long to wait. |
+| `429` | `ai_feature_limit` | An AI feature asked the model more than 20 times in a minute. `details.retryAfterSeconds` says how long to wait. |
+| `429` | `ai_daily_limit` | The requests of the day to the model went, as many as `POSTFLY_AI_DAILY_REQUEST_LIMIT` lets go. `details.retryAfterSeconds` is the time until the day of UTC is over. |
 | `500` | `internal_error` | Postfly failed. Its log says how. The answer does not. |
+| `502` | `ai_unreachable` | The provider of the model could not be reached. |
+| `502` | `ai_refused` | The provider answered with an error, such as for a key that it does not take. `details.status` is its status. |
+| `502` | `ai_invalid_answer` | The model answered with no JSON, or not with the JSON that the feature asked for, and again when it was asked once more. |
+| `503` | `ai_rate_limited` | The provider has too many requests. `details.status` is its status, and `details.retryAfterSeconds` the wait that it asked for, if it did. |
+| `504` | `ai_timeout` | The model did not answer within `POSTFLY_AI_TIMEOUT_MS`. |
 
 A request that the server cannot read at all, such as one with a URL of more than 8,000
 characters, is answered before the API sees it, and not in this form.
+
+A `502`, `503` or `504` says that the provider of the model failed, and not Postfly. The message
+is Postfly's, never the words of the provider, which can repeat a part of its key.
 
 ## Sources
 
@@ -488,6 +499,7 @@ A page has up to `limit` events: 50 by itself, 200 at most.
 | Request | What it does |
 |---|---|
 | `GET /api/ai/status` | Says whether the AI features are on, and with what. |
+| `POST /api/ai/test` | Asks the model a tiny question, to see that it answers. |
 
 ```json
 {
@@ -517,6 +529,41 @@ A page has up to `limit` events: 50 by itself, 200 at most.
   `POSTFLY_AI_INCLUDE_VALUES` says. While it is `false`, their shape goes alone.
 - `redactPaths` are the places in the JSON of a body whose values never go, as
   `POSTFLY_AI_REDACT_PATHS` names them.
+
+### A test of the model
+
+`POST /api/ai/test` takes no fields. It asks the model for a word, with no data of a webhook, and
+answers what came back:
+
+```json
+{
+  "model": "gpt-5-mini-2025-08-07",
+  "durationMs": 812,
+  "requests": 1,
+  "inputTokens": 61,
+  "outputTokens": 9,
+  "reply": "pong",
+  "sent": {
+    "prompt": "test.v1",
+    "system": "You check that Postfly, a webhook gateway, can reach you. Answer with …",
+    "user": "Answer with the word pong."
+  }
+}
+```
+
+- A test costs a request of the daily limit, so it takes the scope `write`. While the AI features
+  are off, it is answered `409` with `ai_disabled`, and when the model gives no answer, with one
+  of the errors `ai_` of [Errors](#errors).
+- `model` is the model that answered, as the provider names it, which can be more exact than
+  `POSTFLY_AI_MODEL`.
+- `durationMs` is how long it took. `requests` is `2` when the first answer could not be used
+  and the model was asked once more, as every AI feature does.
+- `inputTokens` and `outputTokens` are what the provider counted, of both requests, or `null`
+  if it did not say.
+- `reply` is the word that the model answered, at most 100 characters of it.
+- `sent` is what went to the model, as it went: `prompt` names the instructions and their
+  version, `system` is their text, and `user` is the message. The web UI shows it as "What's
+  sent to the model".
 
 ## The audit log
 

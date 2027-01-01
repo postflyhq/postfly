@@ -10,6 +10,8 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.postfly.audit.AuditAction;
 import org.postfly.audit.AuditLog;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
@@ -23,6 +25,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * the limit of the MCP server refuses is.
  */
 final class AiRequests implements AiGuards {
+
+    private static final Logger log = LoggerFactory.getLogger(AiRequests.class);
 
     private final AiSettings settings;
     private final AiFeatureLimit featureLimit;
@@ -101,6 +105,12 @@ final class AiRequests implements AiGuards {
         if (outcome.ok()) {
             audit.ok(AuditLog.caller(), AuditAction.AI_REQUEST, null, details);
         } else {
+            // In Postfly's words alone: those of the provider can repeat a part of the key.
+            log.warn(
+                    "A question of the AI feature {} to the model got no answer: {}{}",
+                    feature.value(),
+                    outcome.result(),
+                    status == null ? "" : " (status " + status + ")");
             audit.error(AuditLog.caller(), AuditAction.AI_REQUEST, null, details);
         }
     }
