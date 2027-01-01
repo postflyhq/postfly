@@ -225,7 +225,8 @@ class McpServerTests {
         assumeTrue(ApiGuide.read().isPresent(), "docs/api.md is not next to the backend folder");
         try (var client = McpClients.handshake(port, key)) {
             client.callTool(callOf(OverviewTool.NAME, Map.of()));
-            client.callTool(callOf(GetEventTool.NAME, Map.of("id", UUID.randomUUID().toString())));
+            client.callTool(
+                    callOf(GetEventTool.NAME, Map.of("eventId", UUID.randomUUID().toString())));
         }
 
         Set<String> names = new TreeSet<>();

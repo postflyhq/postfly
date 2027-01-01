@@ -19,7 +19,7 @@ class GetDeliveryTool implements McpTool {
 
     static final String NAME = "get_delivery";
 
-    static final String ID = "id";
+    static final String DELIVERY_ID = "deliveryId";
 
     private static final Spec SPEC =
             new Spec(
@@ -34,7 +34,7 @@ class GetDeliveryTool implements McpTool {
                     """,
                     ApiKeyScope.READ,
                     Hints.READ_ONLY,
-                    object(fields(ID, id("The id of the delivery.")), ID));
+                    object(fields(DELIVERY_ID, id("The id of the delivery.")), DELIVERY_ID));
 
     private final DeliveryLookup deliveries;
     private final DestinationService destinations;
@@ -58,7 +58,7 @@ class GetDeliveryTool implements McpTool {
     @Override
     public Answer call(JsonNode given) {
         DeliveryLookup.Found found =
-                deliveries.find(Arguments.of(given, SPEC.inputSchema()).requiredId(ID));
+                deliveries.find(Arguments.of(given, SPEC.inputSchema()).requiredId(DELIVERY_ID));
         DeliveryRow delivery = DeliveryRows.rowOf(found.delivery());
         String name =
                 destinations.find(delivery.destinationId()).map(Destination::getName).orElse(null);

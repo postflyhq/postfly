@@ -28,7 +28,7 @@ class ExplainFailureTool implements McpTool {
 
     static final String NAME = "explain_failure";
 
-    static final String DELIVERY = "delivery";
+    static final String DELIVERY_ID = "deliveryId";
 
     /** The outcome of an attempt that got no answer and has no words of its own. */
     static final String NO_ANSWER = "no answer";
@@ -46,7 +46,7 @@ class ExplainFailureTool implements McpTool {
                     """,
                     ApiKeyScope.READ,
                     Hints.READ_ONLY,
-                    object(fields(DELIVERY, id("The id of the delivery.")), DELIVERY));
+                    object(fields(DELIVERY_ID, id("The id of the delivery.")), DELIVERY_ID));
 
     private final DeliveryLookup deliveries;
     private final DestinationService destinations;
@@ -88,7 +88,7 @@ class ExplainFailureTool implements McpTool {
     @Override
     public Answer call(JsonNode given) {
         DeliveryLookup.Found found =
-                deliveries.find(Arguments.of(given, SPEC.inputSchema()).requiredId(DELIVERY));
+                deliveries.find(Arguments.of(given, SPEC.inputSchema()).requiredId(DELIVERY_ID));
         DeliveryView delivery = found.delivery();
         String name =
                 destinations.find(delivery.destinationId()).map(Destination::getName).orElse(null);

@@ -32,7 +32,7 @@ class GetEventTool implements McpTool {
 
     static final String NAME = "get_event";
 
-    static final String ID = "id";
+    static final String EVENT_ID = "eventId";
 
     /** The setting of how much of a body a tool shows. */
     static final String MAX_BODY_BYTES = "POSTFLY_MCP_MAX_BODY_BYTES";
@@ -50,7 +50,7 @@ class GetEventTool implements McpTool {
                     """,
                     ApiKeyScope.READ,
                     Hints.READ_ONLY,
-                    object(fields(ID, id("The id of the event.")), ID));
+                    object(fields(EVENT_ID, id("The id of the event.")), EVENT_ID));
 
     private final EventService events;
     private final RedactedHeaders redacted;
@@ -113,7 +113,7 @@ class GetEventTool implements McpTool {
 
     @Override
     public Answer call(JsonNode given) {
-        UUID id = Arguments.of(given, SPEC.inputSchema()).requiredId(ID);
+        UUID id = Arguments.of(given, SPEC.inputSchema()).requiredId(EVENT_ID);
         EventService.Detail detail = events.find(id).orElseThrow(GetEventTool::noSuchEvent);
         // Empty if the event was deleted since the line above.
         EventBody body = events.body(id).orElseThrow(GetEventTool::noSuchEvent);

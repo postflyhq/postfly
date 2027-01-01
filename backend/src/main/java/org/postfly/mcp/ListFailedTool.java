@@ -34,7 +34,7 @@ class ListFailedTool implements McpTool {
 
     static final String NAME = "list_failed_deliveries";
 
-    static final String DESTINATION = "destination";
+    static final String DESTINATION_ID = "destinationId";
     static final String LIMIT = "limit";
 
     static final int DEFAULT_LIMIT = 5;
@@ -57,7 +57,7 @@ class ListFailedTool implements McpTool {
                     Hints.READ_ONLY,
                     object(
                             fields(
-                                    DESTINATION,
+                                    DESTINATION_ID,
                                     id("The id of a destination, for its failed deliveries only."),
                                     LIMIT,
                                     wholeNumber(
@@ -117,7 +117,7 @@ class ListFailedTool implements McpTool {
     @Override
     public Answer call(JsonNode given) {
         Arguments arguments = Arguments.of(given, SPEC.inputSchema());
-        UUID only = arguments.id(DESTINATION);
+        UUID only = arguments.id(DESTINATION_ID);
         int limit = arguments.wholeNumber(LIMIT, 1, MAX_LIMIT, DEFAULT_LIMIT);
         if (only != null && destinations.find(only).isEmpty()) {
             throw new ApiException(

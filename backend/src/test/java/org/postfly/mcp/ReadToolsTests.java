@@ -97,7 +97,7 @@ class ReadToolsTests {
         Event ofTheShop = data.event(shop);
         failed(second, connection, Instant.now(), List.of(attempt(500, null)));
 
-        assertThat(idsOf(call(SearchEventsTool.NAME, Map.of("source", billing.getId()))))
+        assertThat(idsOf(call(SearchEventsTool.NAME, Map.of("sourceId", billing.getId()))))
                 .containsExactly(second.getId().toString(), first.getId().toString());
         assertThat(idsOf(call(SearchEventsTool.NAME, Map.of("state", "FAILED"))))
                 .containsExactly(second.getId().toString());
@@ -137,7 +137,7 @@ class ReadToolsTests {
                 .isEqualTo("invalid_input");
         assertThat(error(SearchEventsTool.NAME, Map.of("q", "a\u0000b")))
                 .isEqualTo("invalid_input");
-        assertThat(error(SearchEventsTool.NAME, Map.of("source", "not-an-id")))
+        assertThat(error(SearchEventsTool.NAME, Map.of("sourceId", "not-an-id")))
                 .isEqualTo("invalid_input");
         // Refused by its schema before the tool.
         McpSchema.CallToolResult tooMany =
@@ -166,7 +166,7 @@ class ReadToolsTests {
                         Instant.now(),
                         List.of(attempt(503, "{\"retry\": \"later\"}")));
 
-        JsonNode result = call(GetEventTool.NAME, Map.of("id", event.getId()));
+        JsonNode result = call(GetEventTool.NAME, Map.of("eventId", event.getId()));
 
         assertThat(result.get("id").asString()).isEqualTo(event.getId().toString());
         assertThat(result.get("sourceId").asString()).isEqualTo(billing.getId().toString());
@@ -207,7 +207,8 @@ class ReadToolsTests {
         Event event = data.event(billing, "POST", List.of(), body);
 
         JsonNode shown =
-                call(GetEventTool.NAME, Map.of("id", event.getId())).at("/untrustedPayload/body");
+                call(GetEventTool.NAME, Map.of("eventId", event.getId()))
+                        .at("/untrustedPayload/body");
 
         assertThat(shown.get("encoding").asString()).isEqualTo("text");
         assertThat(shown.get("content").asString()).isEqualTo("a".repeat(8191));
@@ -222,7 +223,8 @@ class ReadToolsTests {
         Event event = data.event(billing, "POST", List.of(), body);
 
         JsonNode shown =
-                call(GetEventTool.NAME, Map.of("id", event.getId())).at("/untrustedPayload/body");
+                call(GetEventTool.NAME, Map.of("eventId", event.getId()))
+                        .at("/untrustedPayload/body");
 
         assertThat(shown.get("encoding").asString()).isEqualTo("base64");
         assertThat(Base64.getDecoder().decode(shown.get("content").asString())).isEqualTo(body);
@@ -231,13 +233,13 @@ class ReadToolsTests {
 
     @Test
     void eventOrDeliveryThatThereIsNotIsNotFound() {
-        assertThat(error(GetEventTool.NAME, Map.of("id", UUID.randomUUID())))
+        assertThat(error(GetEventTool.NAME, Map.of("eventId", UUID.randomUUID())))
                 .isEqualTo("not_found");
-        assertThat(error(GetDeliveryTool.NAME, Map.of("id", UUID.randomUUID())))
+        assertThat(error(GetDeliveryTool.NAME, Map.of("deliveryId", UUID.randomUUID())))
                 .isEqualTo("not_found");
-        assertThat(error(ExplainFailureTool.NAME, Map.of("delivery", UUID.randomUUID())))
+        assertThat(error(ExplainFailureTool.NAME, Map.of("deliveryId", UUID.randomUUID())))
                 .isEqualTo("not_found");
-        assertThat(error(ListFailedTool.NAME, Map.of("destination", UUID.randomUUID())))
+        assertThat(error(ListFailedTool.NAME, Map.of("destinationId", UUID.randomUUID())))
                 .isEqualTo("not_found");
     }
 
@@ -254,7 +256,7 @@ class ReadToolsTests {
                         Instant.now(),
                         List.of(attempt(500, "no"), attempt(null, "Connection refused")));
 
-        JsonNode result = call(GetDeliveryTool.NAME, Map.of("id", delivery));
+        JsonNode result = call(GetDeliveryTool.NAME, Map.of("deliveryId", delivery));
 
         assertThat(result.get("eventId").asString()).isEqualTo(event.getId().toString());
         assertThat(result.get("destinationName").asString()).isEqualTo(ledger.getName());
@@ -280,7 +282,7 @@ class ReadToolsTests {
                                 attempt(null, "Connection refused")));
 
         McpSchema.CallToolResult result =
-                client.callTool(request(ExplainFailureTool.NAME, Map.of("delivery", delivery)));
+                client.callTool(request(ExplainFailureTool.NAME, Map.of("deliveryId", delivery)));
 
         assertThat(result.isError()).isFalse();
         assertThat(((McpSchema.TextContent) result.content().getFirst()).text())
@@ -337,7 +339,7 @@ class ReadToolsTests {
                 .extracting(row -> row.get("id").asString())
                 .containsExactly(atTheLedger.get(2).toString(), atTheLedger.get(1).toString());
 
-        JsonNode atCrm = call(ListFailedTool.NAME, Map.of("destination", crm.getId()));
+        JsonNode atCrm = call(ListFailedTool.NAME, Map.of("destinationId", crm.getId()));
         assertThat(atCrm.get("total").asLong()).isZero();
         assertThat(atCrm.get("byDestination")).isEmpty();
     }
@@ -369,7 +371,7 @@ class ReadToolsTests {
         io.modelcontextprotocol.modern.McpSchema.CallToolResult result =
                 McpClients.latest(port, key)
                         .tool(GetEventTool.NAME)
-                        .arguments(Map.of("id", event.getId().toString()))
+                        .arguments(Map.of("eventId", event.getId().toString()))
                         .call();
 
         assertThat(result.isError()).isFalse();

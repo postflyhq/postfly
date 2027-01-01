@@ -30,7 +30,7 @@ class SearchEventsTool implements McpTool {
 
     static final String NAME = "search_events";
 
-    static final String SOURCE = "source";
+    static final String SOURCE_ID = "sourceId";
     static final String STATE = "state";
     static final String FROM = "from";
     static final String TO = "to";
@@ -71,7 +71,7 @@ class SearchEventsTool implements McpTool {
                         Hints.READ_ONLY,
                         object(
                                 fields(
-                                        SOURCE,
+                                        SOURCE_ID,
                                         id("The id of a source, for its events only."),
                                         STATE,
                                         oneOf(
@@ -132,7 +132,7 @@ class SearchEventsTool implements McpTool {
         EventService.Page page =
                 events.page(
                         new EventService.Query(
-                                arguments.id(SOURCE),
+                                arguments.id(SOURCE_ID),
                                 arguments.oneOf(STATE, states, null),
                                 arguments.time(FROM),
                                 arguments.time(TO),
