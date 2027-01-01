@@ -176,7 +176,11 @@ the result, and has the numbers of the last measured run.
   affect on every pull request, as above.
 
 To add signature verification for another provider, follow
-[docs/adding-a-verifier.md](docs/adding-a-verifier.md).
+[docs/adding-a-verifier.md](docs/adding-a-verifier.md). A coding agent can do the work with the
+skill in [skills/add-postfly-provider](skills/add-postfly-provider/SKILL.md): give it the name of
+the provider and the URL of its webhook documentation. You stay the author of the pull request:
+read and check everything that the agent wrote before you send it, above all the facts that it
+took from the documentation and where the signature of its fixture comes from.
 
 ## Making a release
 

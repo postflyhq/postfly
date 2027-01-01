@@ -122,7 +122,9 @@ Whole stack, built from the checkout:
 - When unsure about a provider's signature format, a library version or an API, check the
   current official documentation instead of guessing. Use the latest stable versions.
 - A new provider verifier follows `docs/adding-a-verifier.md`. Keep that guide accurate when
-  the verifier interface or its test helpers change.
+  the verifier interface or its test helpers change. An agent that adds one follows the skill
+  `skills/add-postfly-provider`, which goes by that guide: keep the two in step. The contributor
+  reads and checks everything that the agent writes before it is sent.
 
 ### Persistence
 
@@ -560,6 +562,9 @@ Whole stack, built from the checkout:
   to use it (`SkillsTests`). A skill is installed alone, away from the repository: it links its
   own files by their paths, and a guide by its page on postfly.org, which `SkillsTests` follows
   to the file and the heading of the guide.
+- `skills/add-postfly-provider` is for contributors: it adds a verifier for a provider, from
+  the name of the provider and the URL of its documentation, by `docs/adding-a-verifier.md`,
+  and writes the description of the pull request from its template (`assets/pull-request.md`).
 - `skills/postfly` is for those who use Postfly: connecting to it, setting up a provider,
   writing a receiver, and finding out why webhooks fail. Its table of tools is held to the MCP
   server (`McpSkillTests`) and its headers to what Postfly sends (`ReceiverExamplesTests`).
