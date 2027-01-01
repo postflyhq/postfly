@@ -176,7 +176,15 @@ class OverviewTool implements McpTool {
                         overview.failed().total());
     }
 
+    /** A count of things in words: {@code 1 source}, {@code 2 sources}, {@code 0 deliveries}. */
     static String count(long count, String thing) {
-        return count + " " + thing + (count == 1 ? "" : "s");
+        if (count == 1) {
+            return count + " " + thing;
+        }
+        return count
+                + " "
+                + (thing.endsWith("y")
+                        ? thing.substring(0, thing.length() - 1) + "ies"
+                        : thing + "s");
     }
 }

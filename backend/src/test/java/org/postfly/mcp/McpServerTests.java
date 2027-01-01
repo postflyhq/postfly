@@ -15,9 +15,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.postfly.ApiGuide;
 import org.postfly.IntegrationTest;
 import org.postfly.TestAdmin;
@@ -26,6 +28,8 @@ import org.postfly.audit.AuditAction;
 import org.postfly.sources.Source;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -38,6 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
  * in, which address a browser page may be at, and a call of a tool with what it notes.
  */
 @IntegrationTest
+@ExtendWith(OutputCaptureExtension.class)
 class McpServerTests {
 
     /** The request of a client of the latest revision that lists the tools. */
@@ -220,6 +225,7 @@ class McpServerTests {
         assumeTrue(ApiGuide.read().isPresent(), "docs/api.md is not next to the backend folder");
         try (var client = McpClients.handshake(port, key)) {
             client.callTool(callOf(OverviewTool.NAME, Map.of()));
+            client.callTool(callOf(GetEventTool.NAME, Map.of("id", UUID.randomUUID().toString())));
         }
 
         Set<String> names = new TreeSet<>();
@@ -227,7 +233,7 @@ class McpServerTests {
                 jdbc.sql("SELECT details::text FROM audit_log").query(String.class).list()) {
             names.addAll(JsonMapper.shared().readTree(text).propertyNames());
         }
-        assertThat(names).contains("tool", "arguments", "durationMs");
+        assertThat(names).contains("tool", "arguments", "durationMs", "toolError");
         assertThat(
                         ApiGuide.literals(
                                 ApiGuide.read()
@@ -239,10 +245,12 @@ class McpServerTests {
 
     /**
      * A call whose arguments do not fit the schema of its tool is refused before the tool, as the
-     * API refuses a request that it cannot use: it is neither noted nor counted.
+     * API refuses a request that it cannot use: it is neither noted nor counted, and the log does
+     * not repeat it.
      */
     @Test
-    void argumentsThatDoNotFitTheToolAreRefusedBeforeIt() throws UnsupportedEncodingException {
+    void argumentsThatDoNotFitTheToolAreRefusedBeforeIt(CapturedOutput output)
+            throws UnsupportedEncodingException {
         double before = calls(OverviewTool.NAME, "invalid") + calls(OverviewTool.NAME, "ok");
         Map<String, Object> arguments = Map.of("a secret as a name", 1);
         try (var client = McpClients.handshake(port, key)) {
@@ -259,6 +267,7 @@ class McpServerTests {
         assertThat(jdbc.sql("SELECT count(*) FROM audit_log").query(Long.class).single()).isZero();
         assertThat(calls(OverviewTool.NAME, "invalid") + calls(OverviewTool.NAME, "ok"))
                 .isEqualTo(before);
+        assertThat(output.getAll()).doesNotContain("a secret as a name");
     }
 
     @Test

@@ -33,6 +33,7 @@ In a checkout of the repository that is `deploy/.env`.
 | `POSTFLY_DESTINATIONS_ALLOW_PRIVATE` | `true` | Whether Postfly sends to addresses that are not on the public internet. See below. |
 | `POSTFLY_DESTINATIONS_ALLOWLIST` | empty | If set, the only hosts and addresses that Postfly sends to. See below. |
 | `POSTFLY_MCP_ENABLED` | `true` | Whether Postfly serves its MCP server at `/mcp`, for AI agents. See below. |
+| `POSTFLY_MCP_MAX_BODY_BYTES` | `8192` | How many bytes of the body of a webhook a tool of the MCP server shows, at most. See below. |
 | `POSTFLY_METRICS_TOKEN` | empty | Token with which Prometheus reads the metrics. Without it, they are closed. See below. |
 | `POSTFLY_LOG_FORMAT` | `text` | Form of the log: `text`, or `json` for a JSON object on each line. See below. |
 
@@ -576,6 +577,11 @@ AI agent, such as Claude Code, reads and changes what Postfly has, with an API k
 no sign-in of the web UI, and a key that may only read sees only the tools that read. A browser
 page gets in only from the public URL itself. An agent that calls more than 120 tools in a
 minute, with one key at one instance, is told to wait.
+
+A tool that shows a webhook shows the start of its body, up to `POSTFLY_MCP_MAX_BODY_BYTES`
+bytes, and says whether it cut the rest. With `0` it shows none of it. What a webhook brought
+is under `untrustedPayload` in the answer of a tool, so that the agent reads it as data: anyone
+who knows the URL of a source can send one.
 
 With `POSTFLY_MCP_ENABLED=false`, Postfly has no MCP server, and the API takes its keys as
 before.

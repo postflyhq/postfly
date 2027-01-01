@@ -12,7 +12,7 @@ import java.util.UUID;
  * @param parts the parts of the period, the earliest first. The last one has the moment of the
  *     request in it, and ends after it.
  */
-record Activity(String period, String timeZone, List<Part> parts) {
+public record Activity(String period, String timeZone, List<Part> parts) {
 
     /**
      * @param start when the part begins
@@ -22,10 +22,10 @@ record Activity(String period, String timeZone, List<Part> parts) {
      * @param attempts how many attempts to send a delivery were made in the part, by what they came
      *     to
      */
-    record Part(Instant start, Instant end, List<SourceEvents> events, Attempts attempts) {}
+    public record Part(Instant start, Instant end, List<SourceEvents> events, Attempts attempts) {}
 
     /** How many webhooks the source stored in a part. */
-    record SourceEvents(UUID sourceId, long count) {}
+    public record SourceEvents(UUID sourceId, long count) {}
 
     /**
      * @param succeeded the attempts that the destination answered with a 2xx status. Each one ended
@@ -34,7 +34,7 @@ record Activity(String period, String timeZone, List<Part> parts) {
      * @param noAnswer the attempts that got no answer: a timeout, a refused connection, an address
      *     that Postfly does not send to
      */
-    record Attempts(long succeeded, long otherStatus, long noAnswer) {
+    public record Attempts(long succeeded, long otherStatus, long noAnswer) {
 
         static final Attempts NONE = new Attempts(0, 0, 0);
     }

@@ -427,8 +427,8 @@ Whole stack, built from the checkout:
   `deliveries_failed`), and costs by what waits or failed. A number that takes reading every
   delivery, such as how many succeeded, does not go there: the web UI asks again and again.
   What counts as failed is what a bulk retry retries, a failed delivery that nothing repeats
-  (`countFailedByDestination`, `retryFailed` and `lockEventsOfFailed` of `DeliveryRepository`
-  go by one condition).
+  (`countFailedByDestination`, `findLatestFailed`, `retryFailed` and `lockEventsOfFailed` of
+  `DeliveryRepository` go by one condition).
 - The activity (`/api/stats/activity`) counts the webhooks and the attempts of a period, in
   parts that begin at the hours and the days of the time zone that the request names
   (`Period`). It is counted when it is asked for and never kept, like the stats. Each count
@@ -516,14 +516,18 @@ Whole stack, built from the checkout:
 - A tool does what a request of the API does, through the same service, and gives it its
   arguments as `JsonFields`, so that it checks what the API checks. Its schema has tight bounds,
   and the SDK holds the arguments to it before the tool runs: a call that does not fit is
-  neither noted nor counted, as a request that the API cannot use.
+  neither noted nor counted, as a request that the API cannot use, and the log of the SDK that
+  would repeat it is off (`ToolInputValidator` in `application.yml`).
 - The limit of calls (`ToolCallLimit`, 120 a minute for a key) is kept in memory, at each
   instance: it keeps an agent in a loop from keeping the database busy, and guards nothing. A
   call that it refuses is not noted.
 - A tool answers a summary in a line and the result as structured content. No result has a
-  secret, and what a webhook brought is under `untrustedPayload`, so that an agent reads it as
-  data. The calls are counted in `postfly_mcp_tool_calls_total`, by tool and result
-  (`ToolCallMetrics`).
+  secret. What came from outside Postfly is under `untrustedPayload`, so that an agent reads it
+  as data: the path, the query, the headers and the body of a webhook, and what a destination
+  answered (`DeliveryRows`). A summary and the rest of a result have none of it. A body is cut
+  at `POSTFLY_MCP_MAX_BODY_BYTES`, before a character and never inside one, and is in Base64
+  where it is no UTF-8 (`ShownBody`). The calls are counted in `postfly_mcp_tool_calls_total`,
+  by tool and result (`ToolCallMetrics`).
 
 ### OpenAPI
 

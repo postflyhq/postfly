@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -126,6 +127,21 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
             order by count(d) desc, d.destination.id
             """)
     List<FailedCount> countFailedByDestination();
+
+    /**
+     * The deliveries to a destination that failed and were not sent again, the one that failed last
+     * first: those that {@link #countFailedByDestination} counts, through the partial index of the
+     * failed ones.
+     */
+    @Query(
+            """
+            select d from Delivery d
+            where d.destination.id = :destinationId
+              and d.state = FAILED
+              and not exists (select 1 from Delivery r where r.replayOf = d)
+            order by d.updatedAt desc, d.id desc
+            """)
+    List<Delivery> findLatestFailed(UUID destinationId, Limit limit);
 
     /**
      * Stores a new delivery. A pending delivery is due at once, by the database's clock, which is
