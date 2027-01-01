@@ -4,25 +4,13 @@ import { PauseIcon, PlayIcon, SearchIcon, XIcon } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@workspace/ui/components/select"
 
+import { type FilterChoice as Choice, Filter } from "@/components/filter"
 import type { components } from "@/lib/api/schema"
 import { DELIVERY_STATES, STATE_LABELS } from "@/lib/deliveries/states"
 import { type EventFilters, isNarrowed, NO_FILTERS, RANGES } from "@/lib/events/filters"
 
 type Source = components["schemas"]["SourceView"]
-
-/** One of the things to choose from. `null` stands for "do not narrow by this". */
-interface Choice {
-  label: string
-  value: string | null
-}
 
 const STATES: Choice[] = [
   { label: "Any state", value: null },
@@ -47,34 +35,6 @@ function sourceChoices(sources: Source[] | undefined, chosen: string | null): Ch
     // Never the id itself: a name that is on its way is not worth a line of digits.
     ...(missing ? [{ label: sources ? "Unknown source" : "…", value: chosen }] : []),
   ]
-}
-
-/** A filter with a few values to choose from. */
-function Filter({
-  label,
-  choices,
-  value,
-  onChange,
-}: {
-  label: string
-  choices: Choice[]
-  value: string | null
-  onChange: (value: string | null) => void
-}) {
-  return (
-    <Select items={choices} value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label={label} size="sm" className="max-w-56">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {choices.map((choice) => (
-          <SelectItem key={choice.value ?? ""} value={choice.value}>
-            {choice.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
 }
 
 /**

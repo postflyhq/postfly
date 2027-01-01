@@ -22,7 +22,7 @@ test.describe("the list of API keys", () => {
     const used = await createKey(request)
     const revoked = await createKey(request)
     await send(request, "DELETE", `/api/api-keys/${revoked.id}`)
-    const unused = await createKey(request)
+    const unused = await createKey(request, unique("Key"), ["read", "write"])
     expect(await statusWith(request, used.key)).toBe(200)
     const listed = await allKeys(request)
     await page.goto(PATH)
@@ -35,29 +35,31 @@ test.describe("the list of API keys", () => {
 
     await expect(settings.cell(unused.name, 1)).toHaveText(`${unused.prefix}…`)
     expect(unused.key.startsWith(unused.prefix)).toBe(true)
-    await expect(settings.cell(unused.name, 2)).toHaveText("Active")
-    await expect(settings.cell(unused.name, 3).locator("time")).toHaveAttribute(
+    await expect(settings.cell(unused.name, 2)).toHaveText("Read and write")
+    await expect(settings.cell(unused.name, 3)).toHaveText("Active")
+    await expect(settings.cell(unused.name, 4).locator("time")).toHaveAttribute(
       "datetime",
       unused.createdAt
     )
-    await expect(settings.cell(unused.name, 4)).toHaveText("Never")
+    await expect(settings.cell(unused.name, 5)).toHaveText("Never")
     await expect(settings.revoke(unused.name)).toBeVisible()
 
     const usedAt = listed.find((key) => key.id === used.id)?.lastUsedAt
     expect(usedAt).not.toBeNull()
-    await expect(settings.cell(used.name, 4).locator("time")).toHaveAttribute(
+    await expect(settings.cell(used.name, 2)).toHaveText("Read only")
+    await expect(settings.cell(used.name, 5).locator("time")).toHaveAttribute(
       "datetime",
       usedAt ?? ""
     )
     // Created when it was created, whenever it was used.
-    await expect(settings.cell(used.name, 3).locator("time")).toHaveAttribute(
+    await expect(settings.cell(used.name, 4).locator("time")).toHaveAttribute(
       "datetime",
       used.createdAt
     )
 
     const revokedAt = listed.find((key) => key.id === revoked.id)?.revokedAt ?? ""
-    await expect(settings.cell(revoked.name, 2)).toContainText("Revoked")
-    await expect(settings.cell(revoked.name, 2).locator("time")).toHaveAttribute(
+    await expect(settings.cell(revoked.name, 3)).toContainText("Revoked")
+    await expect(settings.cell(revoked.name, 3).locator("time")).toHaveAttribute(
       "datetime",
       revokedAt
     )
@@ -131,6 +133,19 @@ test.describe("the list of API keys", () => {
       await settings.tableBox.evaluate((box) => box.scrollWidth <= box.clientWidth),
       "the table scrolls sideways"
     ).toBe(true)
+
+    // The form of a new key, with what it may do.
+    await settings.create.click()
+
+    await expect(settings.access).toBeVisible()
+    expect(
+      await settings.dialog.evaluate(
+        (dialog) =>
+          dialog.scrollWidth <= dialog.clientWidth &&
+          dialog.getBoundingClientRect().right <= window.innerWidth
+      ),
+      "the form is wider than the phone"
+    ).toBe(true)
   })
 })
 
@@ -145,6 +160,9 @@ test.describe("a new API key", () => {
 
     await settings.create.click()
     await expect(settings.dialog.getByRole("heading")).toHaveText("Create an API key")
+    await expect(settings.access).toBeVisible()
+    await expect(settings.choice("Read only")).toBeChecked()
+    await expect(settings.choice("Read and write")).not.toBeChecked()
     await settings.name.fill(name)
     await settings.send.click()
 
@@ -155,7 +173,7 @@ test.describe("a new API key", () => {
     )
     const key = (await settings.newKey.textContent()) ?? ""
     expect(key).toMatch(A_KEY)
-    expect(sent()).toEqual([{ name }])
+    expect(sent()).toEqual([{ name, scopes: ["read"] }])
     expect(await statusWith(page.request, key)).toBe(200)
     // In the list behind the question, by its start alone.
     await expect(settings.rowBehind(name)).toContainText(key.slice(0, 8))
@@ -164,7 +182,8 @@ test.describe("a new API key", () => {
     await settings.done.click()
 
     await expect(settings.dialog).toHaveCount(0)
-    await expect(settings.cell(name, 2)).toHaveText("Active")
+    await expect(settings.cell(name, 2)).toHaveText("Read only")
+    await expect(settings.cell(name, 3)).toHaveText("Active")
     expect(await page.content()).not.toContain(key)
 
     // The next question is a new one: an empty form, without the answer to the last.
@@ -175,6 +194,36 @@ test.describe("a new API key", () => {
     await expect(settings.newKey).toHaveCount(0)
     expect(await page.content()).not.toContain(key)
     expect(sent()).toHaveLength(1)
+  })
+
+  test("may read and write when that is chosen", async ({ page }) => {
+    const name = unique("Deploy script")
+    const sent = bodiesTo(page, "/api/api-keys", "POST")
+    await page.goto(PATH)
+    const settings = settingsPage(page)
+
+    await settings.create.click()
+    await settings.name.fill(name)
+    await settings.choice("Read and write").click()
+
+    await expect(settings.choice("Read and write")).toBeChecked()
+    await expect(settings.choice("Read only")).not.toBeChecked()
+
+    await settings.send.click()
+
+    await expect(settings.newKey).toBeVisible()
+    expect(sent()).toEqual([{ name, scopes: ["read", "write"] }])
+    const made = (await allKeys(page.request)).find((key) => key.name === name)
+    expect(made?.scopes).toEqual(["read", "write"])
+
+    await settings.done.click()
+
+    await expect(settings.cell(name, 2)).toHaveText("Read and write")
+
+    // The next question starts with a key that only reads again.
+    await settings.create.click()
+
+    await expect(settings.choice("Read only")).toBeChecked()
   })
 
   test("is in the memory of the page while it is shown, and no longer", async ({ page }) => {
@@ -263,6 +312,23 @@ test.describe("a new API key", () => {
 
     await expect(settings.refused).toHaveText("Refused for the test.")
     await expect(settings.nameField).not.toHaveAttribute("data-invalid", "true")
+    await expect(settings.accessField).not.toHaveAttribute("data-invalid", "true")
+  })
+
+  test("gets the words of the API at what it may do", async ({ page }) => {
+    await refuse(page, "**/api/api-keys", "POST", "Refused for the test.", "scopes")
+    await page.goto(PATH)
+    const settings = settingsPage(page)
+
+    await settings.create.click()
+    await settings.name.fill(unique("Key"))
+    await settings.send.click()
+
+    await expect(settings.accessField).toContainText("Refused for the test.")
+    await expect(settings.accessField).toHaveAttribute("data-invalid", "true")
+    await expect(settings.choice("Read only")).toHaveAttribute("aria-invalid", "true")
+    await expect(settings.refused).toHaveCount(1)
+    await expect(settings.nameField).not.toHaveAttribute("data-invalid", "true")
   })
 
   test("keeps its button off while the answer is on its way", async ({ page }) => {
@@ -307,7 +373,7 @@ test.describe("a revocation", () => {
 
     await expect(settings.toast).toContainText(`${key.name} is revoked.`)
     await expect(settings.alert).toHaveCount(0)
-    await expect(settings.cell(key.name, 2)).toContainText("Revoked")
+    await expect(settings.cell(key.name, 3)).toContainText("Revoked")
     await expect(settings.revoke(key.name)).toHaveCount(0)
     expect(await statusWith(page.request, key.key)).toBe(401)
   })

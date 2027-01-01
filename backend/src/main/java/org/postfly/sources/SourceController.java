@@ -7,6 +7,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.Audited;
 import org.postfly.common.ApiError;
 import org.postfly.common.ApiException;
 import org.postfly.common.JsonFields;
@@ -105,6 +107,7 @@ class SourceController {
 
     /** Creates a source. Its webhooks go to {@code /in/{slug}} from then on. */
     @PostMapping
+    @Audited(AuditAction.SOURCE_CREATE)
     @ResponseStatus(HttpStatus.CREATED)
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(schema = @Schema(ref = SourceSchemas.NEW)))
@@ -119,6 +122,7 @@ class SourceController {
 
     /** Changes the fields that the request names, and leaves the others as they are. */
     @PatchMapping("/{id}")
+    @Audited(AuditAction.SOURCE_UPDATE)
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(schema = @Schema(ref = SourceSchemas.CHANGE)))
     SourceView changeSource(@PathVariable UUID id, @RequestBody JsonNode body) {
@@ -128,6 +132,7 @@ class SourceController {
 
     /** Deletes the source with its connections, its events and their deliveries. */
     @DeleteMapping("/{id}")
+    @Audited(AuditAction.SOURCE_DELETE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteSource(@PathVariable UUID id) {
         if (!sources.delete(id)) {
@@ -141,6 +146,7 @@ class SourceController {
      * the provider makes the secret, as Stripe does, the source is given that one with a change.
      */
     @PostMapping("/{id}/rotate-secret")
+    @Audited(AuditAction.SOURCE_ROTATE_SECRET)
     SourceWithSecretView rotateSourceSecret(
             @PathVariable UUID id,
             @Parameter(hidden = true) @RequestBody(required = false) JsonNode body) {

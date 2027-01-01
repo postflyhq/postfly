@@ -29,6 +29,7 @@ public final class ApiGuide {
             Pattern.compile("^\\| `(\\d{3})` \\| `([a-z_]+)` \\|", Pattern.MULTILINE);
     private static final Pattern ROW = Pattern.compile("^\\| `([^`]+)` \\| (.*) \\|$");
     private static final Pattern HEADING = Pattern.compile("^(#{1,6}) ", Pattern.MULTILINE);
+    private static final Pattern LITERAL = Pattern.compile("`([^`]+)`");
 
     private final String text;
 
@@ -121,7 +122,8 @@ public final class ApiGuide {
             Matcher row = ROW.matcher(line);
             if (row.find()) {
                 List<String> cells = new ArrayList<>();
-                for (String cell : row.group(2).split(" \\| ")) {
+                // An empty cell is one too: a row ends with "| |".
+                for (String cell : (row.group(2) + " ").split(" \\| ", -1)) {
                     cells.add(cell.strip());
                 }
                 rows.put(row.group(1), cells);
@@ -131,6 +133,16 @@ public final class ApiGuide {
             }
         }
         return rows;
+    }
+
+    /** What a text of the guide has in backticks, such as the values in a cell of a table. */
+    public static Set<String> literals(String text) {
+        Set<String> literals = new TreeSet<>();
+        Matcher literal = LITERAL.matcher(text);
+        while (literal.find()) {
+            literals.add(literal.group(1));
+        }
+        return literals;
     }
 
     /**

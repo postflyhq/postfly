@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.BiFunction;
 import org.junit.jupiter.api.AfterEach;
@@ -20,9 +21,12 @@ import org.junit.jupiter.api.Test;
 import org.postfly.IntegrationTest;
 import org.postfly.TestAdmin;
 import org.postfly.TestData;
+import org.postfly.audit.AuditEntries;
+import org.postfly.audit.AuditedRequests;
 import org.postfly.openapi.ServedDocument;
 import org.postfly.openapi.ServedDocument.Operation;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -30,6 +34,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -45,6 +50,9 @@ class ApiAccessDocumentTests {
     private static final String CSRF_TOKEN = "csrfToken";
     private static final String API_KEY = "apiKey";
 
+    private static final String READ = "read";
+    private static final String WRITE = "write";
+
     private static final Set<String> SESSION_AND_TOKEN = Set.of(SESSION, CSRF_TOKEN);
 
     private static final String SOME_ID = "0193a6b2-7c1e-7000-8000-000000000001";
@@ -57,10 +65,17 @@ class ApiAccessDocumentTests {
 
     @Autowired private AdminAccounts accounts;
 
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping handlers;
+
+    private AuditEntries audit;
+
     @BeforeEach
     @AfterEach
     void cleanUp() {
         data.deleteEverything();
+        audit = new AuditEntries(jdbc);
     }
 
     @Test
@@ -101,16 +116,79 @@ class ApiAccessDocumentTests {
                 data.deleteEverything();
                 Cookie session = TestAdmin.setUp(mvc);
                 String key = TestAdmin.createKey(mvc, session);
+                audit.added();
 
                 MvcTestResult result = ask(operation, shown, session, key);
 
                 assertThat(outcomeOf(result))
                         .as("%s, asked with %s", operation.line(), shown)
                         .isEqualTo(expected(operation, shown));
+                checkWhatIsNoted(operation, shown, result);
                 asked++;
             }
         }
         assertThat(asked).isEqualTo(operations.size() * 8).isGreaterThan(250);
+    }
+
+    /**
+     * A key with one scope, asked for every operation: it gets in where the document names its
+     * scope or none, and is told which scope it lacks everywhere else that a key may ask.
+     */
+    @Test
+    void everyOperationTakesAKeyWithTheScopeThatTheDocumentNames() {
+        List<Operation> operations = ServedDocument.operationsOf(document());
+        Map<String, Set<String>> refused = new TreeMap<>();
+        int asked = 0;
+        for (Operation operation : operations) {
+            for (String scope : List.of(READ, WRITE)) {
+                data.deleteEverything();
+                Cookie session = TestAdmin.setUp(mvc);
+                String key = TestAdmin.createKey(mvc, session, scope);
+                audit.added();
+
+                MvcTestResult result = ask(operation, Set.of(API_KEY), session, key);
+                String outcome = outcomeOf(result);
+
+                assertThat(outcome)
+                        .as("%s, asked with a key that may %s", operation.line(), scope)
+                        .isEqualTo(expectedOfAKeyThatMay(operation, scope));
+                if (outcome.equals("403 insufficient_scope")) {
+                    refused.computeIfAbsent(scope, any -> new TreeSet<>()).add(operation.line());
+                }
+                checkWhatIsNoted(operation, Set.of(API_KEY), result);
+                asked++;
+            }
+        }
+        assertThat(asked).isEqualTo(operations.size() * 2);
+        assertThat(refused.get(READ))
+                .as("a key that may read changes nothing")
+                .hasSizeGreaterThan(15);
+        assertThat(refused.get(WRITE))
+                .as("a key that may write reads nothing")
+                .hasSizeGreaterThan(10);
+    }
+
+    /**
+     * A key that may read can ask every read, and a key that may write every change, apart from
+     * where anyone may ask and what takes a user. The API has no change that only reads.
+     */
+    @Test
+    void keyNeedsTheScopeReadToReadAndTheScopeWriteToChange() {
+        for (Operation operation : ServedDocument.operationsOf(document())) {
+            Map<String, List<String>> ways = scopesOf(operation);
+            if (!ways.containsKey(API_KEY)) {
+                continue;
+            }
+            List<String> expected;
+            if (List.of(SecurityConfig.PUBLIC_API).contains(operation.path())) {
+                expected = List.of();
+            } else if (operation.method().equals("GET")) {
+                expected = List.of(READ);
+            } else {
+                expected = List.of(WRITE);
+            }
+            assertThat(ways.get(API_KEY)).as(operation.line()).isEqualTo(expected);
+        }
     }
 
     /**
@@ -325,6 +403,62 @@ class ApiAccessDocumentTests {
         return request.exchange();
     }
 
+    /**
+     * What the audit log got from the request, which is what Postfly knows of it: a refusal of a
+     * caller that it let in, and a change that was done. A request whose caller is not known is not
+     * noted, and neither is a sign-out with nobody to sign out.
+     */
+    private void checkWhatIsNoted(Operation operation, Set<String> shown, MvcTestResult result) {
+        int status = result.getResponse().getStatus();
+        String outcome = outcomeOf(result);
+        boolean byKey = shown.contains(API_KEY);
+        String expected;
+        if (status == 403 && !outcome.equals("403 csrf_token_invalid")) {
+            expected = "denied";
+        } else if (status / 100 == 2
+                && !operation.method().equals("GET")
+                && (!operation.id().equals("logout") || shown.contains(SESSION) && !byKey)) {
+            expected = "ok";
+        } else {
+            expected = null;
+        }
+        List<AuditEntries.Noted> noted = audit.added();
+        String what = "what %s, asked with %s, noted".formatted(operation.line(), shown);
+        if (expected == null) {
+            assertThat(noted).as(what).isEmpty();
+            return;
+        }
+        assertThat(noted).as(what).hasSize(1);
+        AuditEntries.Noted entry = noted.getFirst();
+        assertThat(entry.result()).as(what).isEqualTo(expected);
+        assertThat(entry.action())
+                .as(what)
+                .isEqualTo(AuditEntries.actionOf(handlers, operation.id()));
+        assertThat(entry.actorType()).as(what).isEqualTo(byKey ? "api_key" : "user");
+        assertThat(entry.actorId())
+                .as(what)
+                .isEqualTo(
+                        jdbc.sql(
+                                        byKey
+                                                ? "SELECT id::text FROM api_keys"
+                                                : "SELECT id::text FROM users")
+                                .query(String.class)
+                                .single());
+        if (expected.equals("denied")) {
+            assertThat(entry.details().get(AuditedRequests.OPERATION).stringValue())
+                    .as(what)
+                    .isEqualTo(operation.id());
+            JsonNode scope = entry.details().get("scope");
+            assertThat(scope == null ? null : scope.stringValue())
+                    .as(what)
+                    .isEqualTo(
+                            outcome.equals("403 insufficient_scope")
+                                    ? ApiScopes.neededBy(operation.method(), operation.path())
+                                            .value()
+                                    : null);
+        }
+    }
+
     /** Whether the request got in, and if not, the code of the answer that turned it away. */
     private static String outcomeOf(MvcTestResult result) {
         int status = result.getResponse().getStatus();
@@ -356,6 +490,34 @@ class ApiAccessDocumentTests {
             return "403 csrf_token_invalid";
         }
         return ways.stream().anyMatch(shown::containsAll) ? "in" : "401 unauthenticated";
+    }
+
+    /**
+     * What the document says about a request with a key that has this scope alone. A request with a
+     * key is answered by its key alone, so a session next to it would count for nothing.
+     */
+    private static String expectedOfAKeyThatMay(Operation operation, String scope) {
+        if (waysIn(operation).isEmpty()) {
+            return "in";
+        }
+        List<String> needed = scopesOf(operation).get(API_KEY);
+        if (needed == null) {
+            return "403 forbidden";
+        }
+        return needed.isEmpty() || needed.contains(scope) ? "in" : "403 insufficient_scope";
+    }
+
+    /** The scopes that each way in names, by the name of the way that names a key. */
+    private static Map<String, List<String>> scopesOf(Operation operation) {
+        Map<String, List<String>> scopes = new TreeMap<>();
+        for (JsonNode way : operation.says().get("security")) {
+            for (Map.Entry<String, JsonNode> part : way.properties()) {
+                List<String> names = new ArrayList<>();
+                part.getValue().forEach(name -> names.add(name.stringValue()));
+                scopes.put(part.getKey(), names);
+            }
+        }
+        return scopes;
     }
 
     private static List<Set<String>> waysIn(Operation operation) {

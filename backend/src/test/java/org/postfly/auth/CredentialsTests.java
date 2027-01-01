@@ -54,7 +54,7 @@ class CredentialsTests {
     @ParameterizedTest
     @ValueSource(strings = {"ana@example.test", "Ana@Example.TEST", "  ana@example.test "})
     void addressAndPasswordOfAUserGiveThatUser(String email) {
-        assertThat(credentials.check(email, PASSWORD))
+        assertThat(credentials.check(email, PASSWORD).user())
                 .hasValueSatisfying(user -> assertThat(user.getId()).isEqualTo(ana.getId()));
     }
 
@@ -68,7 +68,25 @@ class CredentialsTests {
         "ana@example.tes, correct horse battery staple",
     })
     void wrongPasswordOrUnknownAddressGivesNobody(String email, String password) {
-        assertThat(credentials.check(email, password)).isEmpty();
+        assertThat(credentials.check(email, password).user()).isEmpty();
+    }
+
+    /** For the audit log, which notes a sign-in that failed with the account that it named. */
+    @Test
+    void wrongPasswordNamesTheAccountOfTheAddress() {
+        Credentials.Checked checked = credentials.check("Ana@Example.TEST", "not the password");
+
+        assertThat(checked.matches()).isFalse();
+        assertThat(checked.account()).isNotNull();
+        assertThat(checked.account().getId()).isEqualTo(ana.getId());
+    }
+
+    @Test
+    void unknownAddressNamesNoAccount() {
+        Credentials.Checked checked = credentials.check("eve@example.test", PASSWORD);
+
+        assertThat(checked.matches()).isFalse();
+        assertThat(checked.account()).isNull();
     }
 
     /**
@@ -148,8 +166,9 @@ class CredentialsTests {
         Credentials watchedCredentials = new Credentials(users, watched, accounts);
         clearInvocations(watched);
 
-        assertThat(watchedCredentials.check(EMAIL, "x".repeat(129))).isEmpty();
-        assertThat(watchedCredentials.check("eve@example.test", "x".repeat(100_000))).isEmpty();
+        assertThat(watchedCredentials.check(EMAIL, "x".repeat(129)).user()).isEmpty();
+        assertThat(watchedCredentials.check("eve@example.test", "x".repeat(100_000)).user())
+                .isEmpty();
 
         verify(watched, never()).matches(any(), any());
     }
@@ -160,7 +179,7 @@ class CredentialsTests {
         Credentials watchedCredentials = new Credentials(users, watched, accounts);
         clearInvocations(watched);
 
-        assertThat(watchedCredentials.check(EMAIL, "x".repeat(128))).isEmpty();
+        assertThat(watchedCredentials.check(EMAIL, "x".repeat(128)).user()).isEmpty();
 
         verify(watched, times(1)).matches(any(), any());
     }
@@ -171,12 +190,12 @@ class CredentialsTests {
         String cheaper = PasswordHasher.argon2id(4096, 1).encode(PASSWORD);
         setHash(cheaper);
 
-        assertThat(credentials.check(EMAIL, PASSWORD)).isPresent();
+        assertThat(credentials.check(EMAIL, PASSWORD).user()).isPresent();
 
         String renewed = storedHash();
         assertThat(renewed).startsWith(CURRENT_COST).isNotEqualTo(cheaper);
         assertThat(passwords.matches(PASSWORD, renewed)).isTrue();
-        assertThat(credentials.check(EMAIL, PASSWORD)).isPresent();
+        assertThat(credentials.check(EMAIL, PASSWORD).user()).isPresent();
     }
 
     @Test
@@ -184,7 +203,7 @@ class CredentialsTests {
         String cheaper = PasswordHasher.argon2id(4096, 1).encode(PASSWORD);
         setHash(cheaper);
 
-        assertThat(credentials.check(EMAIL, "not the password of ana")).isEmpty();
+        assertThat(credentials.check(EMAIL, "not the password of ana").user()).isEmpty();
 
         assertThat(storedHash()).isEqualTo(cheaper);
     }
@@ -196,7 +215,7 @@ class CredentialsTests {
         Credentials watchedCredentials = new Credentials(users, watched, accounts);
         clearInvocations(watched);
 
-        assertThat(watchedCredentials.check(EMAIL, PASSWORD)).isPresent();
+        assertThat(watchedCredentials.check(EMAIL, PASSWORD).user()).isPresent();
 
         assertThat(storedHash()).isEqualTo(before);
         verify(watched, never()).encode(any());

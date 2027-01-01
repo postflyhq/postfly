@@ -5,6 +5,8 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.UUID;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.Audited;
 import org.postfly.common.ApiError;
 import org.postfly.common.ApiException;
 import org.postfly.common.JsonFields;
@@ -53,6 +55,7 @@ class RedeliveryController {
      * that {@code connectionIds} names. A request without a body replays through all of them.
      */
     @PostMapping("/events/{id}/replay")
+    @Audited(AuditAction.EVENT_REPLAY)
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(schema = @Schema(ref = RedeliverySchemas.REPLAY)))
     Replayed replayEvent(@PathVariable UUID id, @RequestBody(required = false) JsonNode body) {
@@ -65,6 +68,7 @@ class RedeliveryController {
 
     /** Retries a failed delivery, and answers the new delivery. */
     @PostMapping("/deliveries/{id}/retry")
+    @Audited(AuditAction.DELIVERY_RETRY)
     DeliveryView retryDelivery(
             @PathVariable UUID id,
             @Parameter(hidden = true) @RequestBody(required = false) JsonNode body) {
@@ -77,6 +81,7 @@ class RedeliveryController {
      * them or those that failed from the moment {@code from} on and before the moment {@code to}.
      */
     @PostMapping("/deliveries/bulk-retry")
+    @Audited(AuditAction.DELIVERY_BULK_RETRY)
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(schema = @Schema(ref = RedeliverySchemas.BULK_RETRY)))
     BulkRetried retryFailedDeliveries(@RequestBody JsonNode body) {

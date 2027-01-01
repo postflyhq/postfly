@@ -133,6 +133,125 @@
         ]
       }
     },
+    "/api/audit-log": {
+      "get": {
+        "tags": [
+          "audit-log"
+        ],
+        "operationId": "listAuditLog",
+        "parameters": [
+          {
+            "name": "actorType",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/AuditActorType"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/AuditAction"
+            }
+          },
+          {
+            "name": "targetType",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/AuditTargetType"
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/AuditResult"
+            }
+          },
+          {
+            "name": "event",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEntryList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error. Every error of the API has this form, whatever its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
+          }
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "tags": [
@@ -342,7 +461,9 @@
             "session": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       },
@@ -389,7 +510,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       }
@@ -438,7 +561,9 @@
             "session": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       },
@@ -479,7 +604,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       },
@@ -537,7 +664,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       }
@@ -586,7 +715,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       }
@@ -636,7 +767,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       }
@@ -674,7 +807,9 @@
             "session": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       },
@@ -721,7 +856,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       }
@@ -770,7 +907,9 @@
             "session": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       },
@@ -811,7 +950,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       },
@@ -869,7 +1010,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       }
@@ -919,7 +1062,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       }
@@ -969,7 +1114,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       }
@@ -1019,7 +1166,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       }
@@ -1114,7 +1263,9 @@
             "session": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       }
@@ -1163,7 +1314,9 @@
             "session": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       }
@@ -1213,7 +1366,9 @@
             "session": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       }
@@ -1272,7 +1427,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       }
@@ -1310,7 +1467,9 @@
             "session": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       }
@@ -1348,7 +1507,9 @@
             "session": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       },
@@ -1395,7 +1556,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       }
@@ -1444,7 +1607,9 @@
             "session": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       },
@@ -1485,7 +1650,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       },
@@ -1543,7 +1710,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       }
@@ -1593,7 +1762,9 @@
             "csrfToken": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "write"
+            ]
           }
         ]
       }
@@ -1631,7 +1802,9 @@
             "session": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       }
@@ -1692,7 +1865,9 @@
             "session": []
           },
           {
-            "apiKey": []
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       }
@@ -1750,6 +1925,13 @@
         },
         "required": [
           "error"
+        ]
+      },
+      "ApiKeyScope": {
+        "type": "string",
+        "enum": [
+          "read",
+          "write"
         ]
       },
       "AtDestination": {
@@ -1861,6 +2043,202 @@
           "noAnswer",
           "otherStatus",
           "succeeded"
+        ]
+      },
+      "AuditAction": {
+        "type": "string",
+        "enum": [
+          "user.setup",
+          "user.sign_in",
+          "user.sign_out",
+          "api_key.create",
+          "api_key.revoke",
+          "source.create",
+          "source.update",
+          "source.rotate_secret",
+          "source.delete",
+          "destination.create",
+          "destination.update",
+          "destination.pause",
+          "destination.resume",
+          "destination.test",
+          "destination.delete",
+          "connection.create",
+          "connection.update",
+          "connection.delete",
+          "event.replay",
+          "delivery.retry",
+          "delivery.bulk_retry",
+          "read"
+        ]
+      },
+      "AuditActorType": {
+        "type": "string",
+        "enum": [
+          "user",
+          "api_key",
+          "system"
+        ]
+      },
+      "AuditDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 2147483647,
+            "minimum": 0
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "retryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "destinationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "statusCode": {
+            "type": "integer",
+            "maximum": 599,
+            "minimum": 100
+          }
+        }
+      },
+      "AuditEntryList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntryView"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "AuditEntryView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actorType": {
+            "$ref": "#/components/schemas/AuditActorType"
+          },
+          "actorId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "actorLabel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "action": {
+            "$ref": "#/components/schemas/AuditAction"
+          },
+          "targetType": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuditTargetType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targetId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "result": {
+            "$ref": "#/components/schemas/AuditResult"
+          },
+          "details": {
+            "$ref": "#/components/schemas/AuditDetails"
+          }
+        },
+        "required": [
+          "action",
+          "actorId",
+          "actorLabel",
+          "actorType",
+          "at",
+          "details",
+          "id",
+          "result",
+          "targetId",
+          "targetType"
+        ]
+      },
+      "AuditResult": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "denied",
+          "error"
+        ]
+      },
+      "AuditTargetType": {
+        "type": "string",
+        "enum": [
+          "user",
+          "api_key",
+          "source",
+          "destination",
+          "connection",
+          "event",
+          "delivery"
         ]
       },
       "BulkRetried": {
@@ -2015,6 +2393,12 @@
           "prefix": {
             "type": "string"
           },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiKeyScope"
+            }
+          },
           "key": {
             "type": "string"
           },
@@ -2044,7 +2428,8 @@
           "lastUsedAt",
           "name",
           "prefix",
-          "revokedAt"
+          "revokedAt",
+          "scopes"
         ]
       },
       "DedupeMode": {
@@ -2621,6 +3006,12 @@
           "prefix": {
             "type": "string"
           },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiKeyScope"
+            }
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -2646,7 +3037,8 @@
           "lastUsedAt",
           "name",
           "prefix",
-          "revokedAt"
+          "revokedAt",
+          "scopes"
         ]
       },
       "NewConnection": {
@@ -2761,6 +3153,16 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "default": [
+              "read"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ApiKeyScope"
+            },
+            "minItems": 1
           }
         },
         "required": [
@@ -3295,7 +3697,7 @@
       },
       "apiKey": {
         "type": "http",
-        "description": "An API key, for a program. A request with a key is answered by its key alone.",
+        "description": "An API key, for a program. A request with a key is answered by its key alone. An operation names the scope that the key needs: read or write.",
         "scheme": "bearer"
       }
     }

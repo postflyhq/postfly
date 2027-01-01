@@ -6,8 +6,11 @@ import static org.mockito.Mockito.when;
 
 import jakarta.servlet.FilterChain;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.postfly.audit.AuditLog;
+import org.postfly.audit.AuditedRequests;
 import org.postfly.common.ApiErrorResolver;
 import org.postfly.common.ApiErrorWriter;
 import org.springframework.http.HttpHeaders;
@@ -17,6 +20,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.csrf.DefaultCsrfToken;
@@ -29,7 +33,10 @@ class ApiRefusalsTests {
     private static final String SECRET = "s3cret-that-must-stay-out";
 
     private final ApiRefusals refusals =
-            new ApiRefusals(new ApiErrorWriter(JsonMapper.builder().build()));
+            new ApiRefusals(
+                    new ApiErrorWriter(JsonMapper.builder().build()),
+                    mock(AuditLog.class),
+                    mock(AuditedRequests.class));
     private final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/x");
     private final MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -116,6 +123,28 @@ class ApiRefusalsTests {
                                 + " this. It takes a user who is signed in.\",\"details\":{}}}");
     }
 
+    /**
+     * The holder of a key learns which scope the key lacks, in words and as RFC 6750 says it, so
+     * that a program can tell this refusal from the others.
+     */
+    @Test
+    void denialForAScopeThatTheKeyLacksNamesTheScope() throws Exception {
+        AuthorizationDeniedException denial =
+                new AuthorizationDeniedException(
+                        "Access Denied", new ApiScopes.MissingScope(ApiKeyScope.WRITE));
+
+        asARequestThatAnApiKeyLetIn((req, res) -> refusals.handle(request, response, denial));
+
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(response.getHeader(HttpHeaders.WWW_AUTHENTICATE))
+                .isEqualTo("Bearer error=\"insufficient_scope\", scope=\"write\"");
+        assertThat(response.getContentAsString())
+                .isEqualTo(
+                        "{\"error\":{\"code\":\"insufficient_scope\",\"message\":\"This API key"
+                                + " may not do this. It takes a key with the scope write.\","
+                                + "\"details\":{\"scope\":\"write\"}}}");
+    }
+
     /** A refusal for the CSRF token is about the token, whoever sent the request. */
     @Test
     void csrfRefusalStaysOneAlsoForARequestThatAnApiKeyLetIn() throws Exception {
@@ -128,7 +157,14 @@ class ApiRefusalsTests {
     /** Runs the rest the way it runs for a request that an API key let in. */
     private void asARequestThatAnApiKeyLetIn(FilterChain rest) throws Exception {
         ApiKeys keys = mock(ApiKeys.class);
-        when(keys.find("a-key")).thenReturn(Optional.of(new ApiKeyHolder(UUID.randomUUID(), "ci")));
+        when(keys.find("a-key"))
+                .thenReturn(
+                        Optional.of(
+                                new ApiKeyHolder(
+                                        UUID.randomUUID(),
+                                        "ci",
+                                        "pf_aB3aB3aB",
+                                        Set.of(ApiKeyScope.READ))));
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer a-key");
         ApiKeyAuthenticationFilter keyFilter =
                 new ApiKeyAuthenticationFilter(

@@ -1,0 +1,64 @@
+package org.postfly.audit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.postfly.IntegrationTest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+/**
+ * The handlers of the API, as the audit log knows them: every one that changes something names its
+ * action, and no other does.
+ */
+@IntegrationTest
+class AuditedHandlersTests {
+
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping handlers;
+
+    @Test
+    void everyHandlerThatChangesSomethingNamesItsOwnAction() {
+        List<String> problems = new ArrayList<>();
+        Set<AuditAction> named = EnumSet.noneOf(AuditAction.class);
+        int changing = 0;
+        for (Map.Entry<RequestMappingInfo, HandlerMethod> entry :
+                handlers.getHandlerMethods().entrySet()) {
+            if (entry.getKey().getPathPatternsCondition().getPatternValues().stream()
+                    .noneMatch(path -> path.startsWith("/api/"))) {
+                continue;
+            }
+            Set<RequestMethod> methods = entry.getKey().getMethodsCondition().getMethods();
+            Audited audited = entry.getValue().getMethodAnnotation(Audited.class);
+            String handler = entry.getValue().getMethod().getName();
+            if (methods.equals(Set.of(RequestMethod.GET))) {
+                if (audited != null) {
+                    problems.add(handler + " only reads, and names an action");
+                }
+                continue;
+            }
+            changing++;
+            if (audited == null) {
+                problems.add(handler + " names no action");
+            } else if (!named.add(audited.value()) || audited.value() == AuditAction.READ) {
+                problems.add(handler + " names " + audited.value() + ", which is not its own");
+            }
+        }
+
+        assertThat(problems).isEmpty();
+        assertThat(named)
+                .as("every action but the one of a read is the action of a handler")
+                .isEqualTo(EnumSet.complementOf(EnumSet.of(AuditAction.READ)));
+        assertThat(changing).isGreaterThan(20);
+    }
+}

@@ -82,6 +82,8 @@ postfly:
   retention:
     # How many days Postfly keeps an event. Older events are deleted, with their deliveries.
     days: ${POSTFLY_RETENTION_DAYS:90}
+    # How many days Postfly keeps an entry of the audit log. Older entries are deleted.
+    audit-days: ${POSTFLY_AUDIT_RETENTION_DAYS:90}
     # The time of day at which they are deleted, every day, in UTC. The instances that send
     # deliveries delete them; one with POSTFLY_WORKER_ENABLED=false does not.
     time: "${POSTFLY_RETENTION_TIME:03:00}"

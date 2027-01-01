@@ -40,6 +40,27 @@ export const FAILED_DELIVERIES_PATH = "/failed-deliveries"
 /** Where the user menu leads to for the API keys. */
 export const API_KEYS_PATH = "/settings#api-keys"
 
+/** The page of the audit log: what was done through the API. */
+export const ACTIVITY_PATH = "/settings/activity"
+
+/** A page of the settings, which the tabs at their top lead to. */
+export type SettingsTab = { title: string; href: string }
+
+/** The pages of the settings, in the order of their tabs. */
+export const SETTINGS_TABS: readonly SettingsTab[] = [
+  { title: "General", href: SETTINGS_NAV.href },
+  { title: "Activity", href: ACTIVITY_PATH },
+]
+
+/**
+ * The tab of the settings that a visitor at `pathname` is at, or `undefined` below none. A
+ * tab is at its own page alone: the settings themselves are above the other pages of theirs.
+ */
+export function settingsTabAt(pathname: string): SettingsTab | undefined {
+  const path = pathname.endsWith("/") ? pathname.slice(0, -1) : pathname
+  return SETTINGS_TABS.find((tab) => tab.href === path)
+}
+
 /** The guides, on the website, which publishes them from the main branch of the repository. */
 export const DOCS_URL = "https://postfly.org/docs"
 
@@ -178,6 +199,7 @@ export type Crumb = { title: string; href?: string; named?: Named }
  */
 const BELOW: Record<string, (params: URLSearchParams) => Crumb> = {
   [EVENT_PATH]: (params) => ({ title: shortId(params.get("id") ?? "") || "Event" }),
+  [ACTIVITY_PATH]: () => ({ title: "Activity" }),
   [NEW_SOURCE_PATH]: () => ({ title: "New source" }),
   [SOURCE_PATH]: (params) => {
     const id = params.get("id") ?? ""

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.postfly.IntegrationTest;
+import org.postfly.audit.AuditLog;
 import org.postfly.auth.AdminAccounts.PasswordReset;
 import org.postfly.common.InvalidInputException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,8 @@ class AdminAccountsTests {
     private static final String EMAIL = "ana@example.test";
     private static final String PASSWORD = "correct horse battery staple";
     private static final String NEW_PASSWORD = "a new password for ana";
+
+    @Autowired private AuditLog audit;
 
     @Autowired private AdminAccounts accounts;
 
@@ -98,7 +101,7 @@ class AdminAccountsTests {
         accounts.createFirst(EMAIL, PASSWORD);
         PasswordEncoder watched = mock(PasswordEncoder.class, delegatesTo(passwords));
 
-        new AdminAccounts(users, sessions, watched)
+        new AdminAccounts(users, sessions, watched, audit)
                 .createFirst("eve@example.test", "the password of eve");
 
         verify(watched, never()).encode(any());
@@ -115,7 +118,7 @@ class AdminAccountsTests {
     void adminIsNotCreatedFromWhatCannotBeUsed(
             String email, String password, String field, String message) {
         PasswordEncoder watched = mock(PasswordEncoder.class, delegatesTo(passwords));
-        AdminAccounts watchedAccounts = new AdminAccounts(users, sessions, watched);
+        AdminAccounts watchedAccounts = new AdminAccounts(users, sessions, watched, audit);
 
         assertThatThrownBy(() -> watchedAccounts.createFirst(email, password))
                 .isInstanceOfSatisfying(
@@ -157,7 +160,9 @@ class AdminAccountsTests {
         String hash = users.findByEmail(EMAIL).orElseThrow().getPasswordHash();
         PasswordEncoder watched = mock(PasswordEncoder.class, delegatesTo(passwords));
 
-        assertThat(new AdminAccounts(users, sessions, watched).resetPassword(EMAIL, PASSWORD))
+        assertThat(
+                        new AdminAccounts(users, sessions, watched, audit)
+                                .resetPassword(EMAIL, PASSWORD))
                 .isEqualTo(PasswordReset.UNCHANGED);
 
         entityManager.flush();

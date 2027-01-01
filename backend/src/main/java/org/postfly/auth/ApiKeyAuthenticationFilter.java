@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -45,14 +46,14 @@ final class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
     static final String INVALID_KEY_MESSAGE = "The API key is not valid. It may have been revoked.";
 
-    /** What a request with a key may do is decided by this, apart from the role of a user. */
+    /**
+     * What a request with a key may do is decided by this, apart from the role of a user, and by
+     * the scopes of the key, which are authorities too ({@link ApiKeyScope#authority}).
+     */
     static final String ROLE = "ROLE_API_KEY";
 
     /** The challenge of a {@code 401} for a key that is wrong, as RFC 6750 words it. */
     static final String INVALID_TOKEN_CHALLENGE = "Bearer error=\"invalid_token\"";
-
-    private static final List<SimpleGrantedAuthority> API_KEY =
-            List.of(new SimpleGrantedAuthority(ROLE));
 
     /** The name of the scheme in any case, then nothing, or spaces and what was sent as the key. */
     private static final Pattern BEARER =
@@ -125,8 +126,13 @@ final class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
     private void letIn(
             ApiKeyHolder holder, HttpServletRequest request, HttpServletResponse response) {
+        List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+        authorities.add(new SimpleGrantedAuthority(ROLE));
+        for (ApiKeyScope scope : holder.scopes()) {
+            authorities.add(new SimpleGrantedAuthority(scope.authority()));
+        }
         Authentication authentication =
-                UsernamePasswordAuthenticationToken.authenticated(holder, null, API_KEY);
+                UsernamePasswordAuthenticationToken.authenticated(holder, null, authorities);
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);

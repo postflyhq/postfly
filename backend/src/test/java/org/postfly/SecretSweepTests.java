@@ -1,6 +1,7 @@
 package org.postfly;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
@@ -13,13 +14,18 @@ import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.AuditEntries;
+import org.postfly.audit.AuditEntries.Noted;
 import org.postfly.common.Header;
 import org.postfly.delivery.AttemptRunner;
 import org.postfly.delivery.Delivery;
@@ -27,6 +33,7 @@ import org.postfly.delivery.DeliveryRepository;
 import org.postfly.openapi.ServedDocument;
 import org.postfly.openapi.ServedDocument.Operation;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -37,6 +44,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -53,6 +61,9 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>An operation that the API gets is added to {@link #fill} or {@link #empty}. Until then, {@link
  * #everyOperationOfTheApiIsAskedAndAnswersWhatItIsThereFor} fails.
+ *
+ * <p>On the way, it notes what the audit log got from every request. A change is noted once, and so
+ * is a refusal of somebody whom Postfly knows. The audit log keeps none of the secrets.
  */
 @IntegrationTest
 @ExtendWith(OutputCaptureExtension.class)
@@ -103,6 +114,10 @@ class SecretSweepTests {
 
     @Autowired private AttemptRunner runner;
 
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping handlers;
+
     @Value("${postfly.encryption-key}")
     private String encryptionKey;
 
@@ -113,10 +128,12 @@ class SecretSweepTests {
     private final List<Exchange> exchanges = new ArrayList<>();
     private final List<Secret> secrets = new ArrayList<>();
     private final Set<Integer> meantToBeRefused = new HashSet<>();
+    private AuditEntries audit;
 
     private JsonNode document;
     private Cookie session;
     private String key;
+    private String keyId;
     private String slug;
     private String sourceId;
     private String otherSourceId;
@@ -132,6 +149,7 @@ class SecretSweepTests {
     @AfterEach
     void startOver() {
         data.deleteEverything();
+        audit = new AuditEntries(jdbc);
     }
 
     @AfterEach
@@ -146,9 +164,18 @@ class SecretSweepTests {
         BODY
     }
 
-    /** A request that the test sent to Postfly, and what Postfly answered. */
+    /**
+     * A request that the test sent to Postfly, what Postfly answered, and the entries that the
+     * audit log got on the way.
+     */
     private record Exchange(
-            int number, String method, String path, int status, String headers, String body) {
+            int number,
+            String method,
+            String path,
+            int status,
+            String headers,
+            String body,
+            List<Noted> noted) {
 
         String part(Part part) {
             return part == Part.HEADERS ? headers : body;
@@ -253,6 +280,7 @@ class SecretSweepTests {
         // Keys: one that stays, one that is revoked, and one that never was.
         Exchange created = admin(json(mvc.post().uri("/api/api-keys"), "{\"name\": \"deploy\"}"));
         key = created.json().get("key").asString();
+        keyId = idOf(created);
         secret("an API key", key).shownBy(created, Part.BODY);
         secret("the hash of the API key", sha256(key)).stored();
         Exchange old = admin(json(mvc.post().uri("/api/api-keys"), "{\"name\": \"old\"}"));
@@ -303,6 +331,12 @@ class SecretSweepTests {
         ownHeaderSlug = own.json().get("slug").asString();
         secret("the slug of that source", ownHeaderSlug).forTheAdmin().stored();
         admin(mvc.get().uri("/api/sources"));
+        // The key may only read.
+        refused(
+                403,
+                withKey(
+                        json(mvc.patch().uri("/api/sources/" + sourceId), "{\"name\": \"Mine\"}"),
+                        key));
         admin(mvc.get().uri("/api/sources/" + sourceId));
         admin(mvc.get().uri("/api/sources/" + otherSourceId));
         admin(mvc.get().uri("/api/sources/" + ownHeaderSourceId));
@@ -421,6 +455,9 @@ class SecretSweepTests {
         admin(mvc.get().uri("/api/stats"));
         admin(mvc.get().uri("/api/stats/activity?period=7d&timeZone=Europe/Berlin"));
         admin(mvc.get().uri("/api/instance"));
+        admin(mvc.get().uri("/api/audit-log"));
+        admin(mvc.get().uri("/api/audit-log?event=" + eventId));
+        withKey(mvc.get().uri("/api/audit-log?result=denied&limit=1"), key);
         answerText.shownBy(withKey(mvc.get().uri("/api/events/" + eventId), key), Part.BODY);
         admin(mvc.get().uri("/api/events/" + ownHeaderEventId));
         withKey(mvc.get().uri("/api/events/" + ownHeaderEventId), key);
@@ -482,6 +519,137 @@ class SecretSweepTests {
 
         assertThat(answered).isEqualTo(all);
         assertThat(all).hasSizeGreaterThan(30);
+    }
+
+    /**
+     * Every request that changes something and is done is noted once, by whom it was done and with
+     * the action of its handler. A refusal is noted once when Postfly knows who was refused, and so
+     * is a sign-in that failed. Nothing else is noted.
+     */
+    @Test
+    void auditLogNotesEveryChangeOnceAndEveryRefusalOfSomebodyItKnows() {
+        fill();
+        empty();
+
+        String admin = jdbc.sql("SELECT id::text FROM users").query(String.class).single();
+        Set<String> changes = new TreeSet<>();
+        Set<String> noted = new TreeSet<>();
+        List<String> problems = new ArrayList<>();
+        for (Exchange exchange : exchanges) {
+            Optional<Operation> operation = operationOf(exchange);
+            boolean changing = operation.isPresent() && !exchange.method().equals("GET");
+            boolean done = exchange.status() / 100 == 2;
+            boolean signInFailed =
+                    exchange.path().equals("/api/auth/login") && exchange.status() == 401;
+            String expected;
+            if (changing && done) {
+                expected = "ok";
+            } else if (exchange.status() == 403 || signInFailed) {
+                expected = "denied";
+            } else {
+                expected = null;
+            }
+            if (changing) {
+                changes.add(operation.get().id());
+            }
+            if (expected == null) {
+                if (!exchange.noted().isEmpty()) {
+                    problems.add("%s is noted: %s".formatted(exchange.line(), exchange.noted()));
+                }
+                continue;
+            }
+            if (exchange.noted().size() != 1) {
+                problems.add(
+                        "%s is noted %d times: %s"
+                                .formatted(
+                                        exchange.line(),
+                                        exchange.noted().size(),
+                                        exchange.noted()));
+                continue;
+            }
+            Noted entry = exchange.noted().getFirst();
+            String action = AuditEntries.actionOf(handlers, operation.orElseThrow().id());
+            if (!entry.result().equals(expected) || !entry.action().equals(action)) {
+                problems.add(
+                        "%s is noted as %s %s, not as %s %s"
+                                .formatted(
+                                        exchange.line(),
+                                        entry.action(),
+                                        entry.result(),
+                                        action,
+                                        expected));
+            }
+            // The refusals are of the key, everything else is of the admin.
+            boolean ofTheKey = exchange.status() == 403;
+            if (!entry.actorType().equals(ofTheKey ? "api_key" : "user")
+                    || !Objects.equals(entry.actorId(), ofTheKey ? keyId : admin)) {
+                problems.add("%s is noted as done by %s".formatted(exchange.line(), entry.row()));
+            }
+            if (expected.equals("ok")) {
+                noted.add(operation.get().id());
+            }
+        }
+
+        assertThat(problems).isEmpty();
+        assertThat(noted).as("the changes that are noted").isEqualTo(changes);
+        assertThat(changes).hasSizeGreaterThan(20);
+    }
+
+    /**
+     * What the details of an entry have is what the guide to the API says that they have: for a
+     * change, the names in the row of its action, and for a refusal, the operation and the scope.
+     */
+    @Test
+    void detailsOfAnEntryAreTheOnesThatTheGuideHasForItsAction() {
+        assumeTrue(ApiGuide.read().isPresent(), "docs/api.md is not next to the backend folder");
+        Map<String, Set<String>> inTheGuide = new TreeMap<>();
+        ApiGuide.read()
+                .orElseThrow()
+                .meanings("### Actions")
+                .forEach((action, details) -> inTheGuide.put(action, ApiGuide.literals(details)));
+        fill();
+        empty();
+
+        Map<String, Set<String>> seen = new TreeMap<>();
+        for (Exchange exchange : exchanges) {
+            for (Noted entry : exchange.noted()) {
+                Set<String> names = new TreeSet<>(entry.details().propertyNames());
+                Set<String> said =
+                        entry.result().equals("ok")
+                                ? inTheGuide.get(entry.action())
+                                : Set.of("operation", "scope");
+                assertThat(said).as(entry.row()).isNotNull().containsAll(names);
+                if (entry.result().equals("ok")) {
+                    seen.computeIfAbsent(entry.action(), action -> new TreeSet<>()).addAll(names);
+                }
+            }
+        }
+
+        // A request that only reads is noted when it is refused, and never as done.
+        inTheGuide.remove(AuditAction.READ.value());
+        assertThat(seen).as("the details of each change").isEqualTo(inTheGuide);
+    }
+
+    /**
+     * The audit log keeps ids, counts and names. No secret goes there, and nothing of a webhook.
+     */
+    @Test
+    void auditLogKeepsNoSecret() {
+        fill();
+        empty();
+
+        String kept =
+                String.join(
+                        "\n",
+                        jdbc.sql("SELECT row_to_json(a)::text FROM audit_log a")
+                                .query(String.class)
+                                .list());
+
+        assertThat(kept.lines()).hasSizeGreaterThan(30);
+        for (Secret secret : secrets) {
+            assertThat(kept).as(secret.what).doesNotContain(secret.value, hex(secret.value));
+        }
+        assertThat(kept).as("the headers of the webhook").doesNotContain("sweep-delivery-1");
     }
 
     @Test
@@ -678,7 +846,8 @@ class SecretSweepTests {
                         sent.getRequestURI(),
                         response.getStatus(),
                         headers.toString(),
-                        ApiAnswers.textOf(result));
+                        ApiAnswers.textOf(result),
+                        audit.added());
         exchanges.add(exchange);
         return exchange;
     }

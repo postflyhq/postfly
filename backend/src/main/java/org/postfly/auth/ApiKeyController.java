@@ -1,12 +1,17 @@
 package org.postfly.auth;
 
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.Audited;
 import org.postfly.common.ApiError;
 import org.postfly.common.ApiException;
+import org.postfly.common.JsonFields;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -17,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The API keys of the instance. Only a signed-in user gets here, never a request with an API key
@@ -34,15 +40,12 @@ class ApiKeyController {
         this.keys = keys;
     }
 
-    /** What a new key takes, and nothing else. */
-    @Schema(additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
-    record NewKey(String name) {}
-
     /**
      * A key as the API shows it: without the key itself, which nobody can have again, and without
      * its hash.
      *
      * @param prefix the first characters of the key, to tell it from the others
+     * @param scopes what the key may do
      * @param lastUsedAt when it was last used, to about a minute, or {@code null}
      * @param revokedAt when it was revoked, or {@code null} if it is in use
      */
@@ -50,6 +53,7 @@ class ApiKeyController {
             UUID id,
             String name,
             String prefix,
+            @ArraySchema(schema = @Schema(ref = AuthSchemas.SCOPE)) List<String> scopes,
             Instant createdAt,
             @Nullable Instant lastUsedAt,
             @Nullable Instant revokedAt) {
@@ -59,6 +63,7 @@ class ApiKeyController {
                     key.getId(),
                     key.getName(),
                     key.getPrefix(),
+                    scopesOf(key),
                     key.getCreatedAt(),
                     key.getLastUsedAt(),
                     key.getRevokedAt());
@@ -74,6 +79,7 @@ class ApiKeyController {
             UUID id,
             String name,
             String prefix,
+            @ArraySchema(schema = @Schema(ref = AuthSchemas.SCOPE)) List<String> scopes,
             String key,
             Instant createdAt,
             @Nullable Instant lastUsedAt,
@@ -82,8 +88,8 @@ class ApiKeyController {
         /** Without the key, so that it cannot get into a log by accident. */
         @Override
         public String toString() {
-            return "CreatedKeyView[id=%s, name=%s, prefix=%s, key=(not shown)]"
-                    .formatted(id, name, prefix);
+            return "CreatedKeyView[id=%s, name=%s, prefix=%s, scopes=%s, key=(not shown)]"
+                    .formatted(id, name, prefix, scopes);
         }
     }
 
@@ -97,19 +103,32 @@ class ApiKeyController {
 
     /** Creates a key. The answer shows it, this once. */
     @PostMapping
+    @Audited(AuditAction.API_KEY_CREATE)
     @ResponseStatus(HttpStatus.CREATED)
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            content = @Content(schema = @Schema(ref = AuthSchemas.NEW_KEY)))
     CreatedKeyView createApiKey(
-            @RequestBody NewKey wanted, @AuthenticationPrincipal SignedIn signedIn) {
-        ApiKeys.Created created = keys.create(wanted.name(), signedIn.userId());
+            @RequestBody JsonNode body, @AuthenticationPrincipal SignedIn signedIn) {
+        ApiKeys.Created created =
+                keys.create(JsonFields.of(body, ApiKeys.FIELDS), signedIn.userId());
         ApiKey key = created.key();
         return new CreatedKeyView(
                 key.getId(),
                 key.getName(),
                 key.getPrefix(),
+                scopesOf(key),
                 created.secret(),
                 key.getCreatedAt(),
                 key.getLastUsedAt(),
                 key.getRevokedAt());
+    }
+
+    /** The names of the scopes of a key, in the order of {@link ApiKeyScope#ALL}. */
+    private static List<String> scopesOf(ApiKey key) {
+        return ApiKeyScope.ALL.stream()
+                .filter(key.getScopes()::contains)
+                .map(ApiKeyScope::value)
+                .toList();
     }
 
     /**
@@ -117,6 +136,7 @@ class ApiKeyController {
      * key twice is fine.
      */
     @DeleteMapping("/{id}")
+    @Audited(AuditAction.API_KEY_REVOKE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void revokeApiKey(@PathVariable UUID id) {
         if (!keys.revoke(id)) {

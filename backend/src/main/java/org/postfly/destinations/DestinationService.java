@@ -1,10 +1,14 @@
 package org.postfly.destinations;
 
 import java.sql.SQLException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.AuditLog;
 import org.postfly.common.ApiError;
 import org.postfly.common.ApiException;
 import org.postfly.common.EnteredSecret;
@@ -94,16 +98,19 @@ public class DestinationService {
     private final DestinationSender sender;
     private final SecretCipher cipher;
     private final TransactionTemplate transaction;
+    private final AuditLog audit;
 
     DestinationService(
             DestinationRepository destinations,
             DestinationSender sender,
             SecretCipher cipher,
-            TransactionTemplate transaction) {
+            TransactionTemplate transaction,
+            AuditLog audit) {
         this.destinations = destinations;
         this.sender = sender;
         this.cipher = cipher;
         this.transaction = transaction;
+        this.audit = audit;
     }
 
     /**
@@ -123,7 +130,12 @@ public class DestinationService {
         }
         Destination destination = new Destination(null, null);
         apply(fields, destination);
-        Destination created = destinations.saveAndFlush(destination);
+        Destination created =
+                transaction.execute(tx -> {
+                    Destination saved = destinations.saveAndFlush(destination);
+                    audit.ok(AuditAction.DESTINATION_CREATE, saved.getId());
+                    return saved;
+                });
         log.info("A destination was created (id {})", created.getId());
         return created;
     }
@@ -144,7 +156,12 @@ public class DestinationService {
                                 .lockById(id)
                                 .map(destination -> {
                                     apply(fields, destination);
-                                    return destinations.saveAndFlush(destination);
+                                    Destination saved = destinations.saveAndFlush(destination);
+                                    audit.ok(
+                                            AuditAction.DESTINATION_UPDATE,
+                                            id,
+                                            AuditLog.changed(fields));
+                                    return saved;
                                 }));
         if (changed.isPresent() && !fields.names().isEmpty()) {
             // Which fields, but not what they are now: they can be secrets.
@@ -170,7 +187,13 @@ public class DestinationService {
                                 .map(found -> {
                                     changed[0] = found.isPaused() != paused;
                                     found.setPaused(paused);
-                                    return destinations.saveAndFlush(found);
+                                    Destination saved = destinations.saveAndFlush(found);
+                                    audit.ok(
+                                            paused
+                                                    ? AuditAction.DESTINATION_PAUSE
+                                                    : AuditAction.DESTINATION_RESUME,
+                                            id);
+                                    return saved;
                                 }));
         if (changed[0]) {
             log.info("A destination was {} (id {})", paused ? "paused" : "resumed", id);
@@ -187,7 +210,14 @@ public class DestinationService {
     public boolean delete(UUID id) {
         boolean deleted;
         try {
-            deleted = destinations.deleteWithId(id) > 0;
+            deleted =
+                    transaction.execute(tx -> {
+                        boolean gone = destinations.deleteWithId(id) > 0;
+                        if (gone) {
+                            audit.ok(AuditAction.DESTINATION_DELETE, id);
+                        }
+                        return gone;
+                    });
         } catch (DataIntegrityViolationException e) {
             if (isStillReferenced(e)) {
                 throw new ApiException(HttpStatus.CONFLICT, IN_USE, IN_USE_MESSAGE);
@@ -217,9 +247,16 @@ public class DestinationService {
     public Optional<TestResult> test(UUID id) {
         // Read without a transaction: the request is sent while no database connection is held.
         Optional<TestResult> result = find(id).map(sender::sendTest);
-        if (result.isPresent()) {
+        result.ifPresent(sent -> {
             log.info("A test request was sent to a destination (id {})", id);
-        }
+            // Whether it worked, and not what came back: the words can have the host in them.
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put(AuditLog.SUCCEEDED, sent.succeeded());
+            if (sent.statusCode() != null) {
+                details.put(AuditLog.STATUS_CODE, sent.statusCode());
+            }
+            audit.ok(AuditAction.DESTINATION_TEST, id, details);
+        });
         return result;
     }
 

@@ -126,8 +126,9 @@ class ApiParametersTests {
                 asked++;
             }
         }
-        // Seven of the list of events, two of the list of connections and two of the activity.
-        assertThat(asked).isEqualTo(11);
+        // Seven of the list of events, two of the list of connections, two of the activity and ten
+        // of the audit log.
+        assertThat(asked).isEqualTo(21);
     }
 
     // Nothing is done for a request that is refused

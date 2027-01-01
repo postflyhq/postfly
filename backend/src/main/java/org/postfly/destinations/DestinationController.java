@@ -7,6 +7,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.Audited;
 import org.postfly.common.JsonFields;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -72,6 +74,7 @@ class DestinationController {
     }
 
     @PostMapping
+    @Audited(AuditAction.DESTINATION_CREATE)
     @ResponseStatus(HttpStatus.CREATED)
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(schema = @Schema(ref = DestinationSchemas.NEW)))
@@ -86,6 +89,7 @@ class DestinationController {
 
     /** Changes the fields that the request names, and leaves the others as they are. */
     @PatchMapping("/{id}")
+    @Audited(AuditAction.DESTINATION_UPDATE)
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
             content = @Content(schema = @Schema(ref = DestinationSchemas.CHANGE)))
     DestinationView changeDestination(@PathVariable UUID id, @RequestBody JsonNode body) {
@@ -96,6 +100,7 @@ class DestinationController {
 
     /** Deletes a destination that no connection uses. */
     @DeleteMapping("/{id}")
+    @Audited(AuditAction.DESTINATION_DELETE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteDestination(@PathVariable UUID id) {
         if (!destinations.delete(id)) {
@@ -107,6 +112,7 @@ class DestinationController {
      * Holds the deliveries to the destination back. Pausing a paused destination changes nothing.
      */
     @PostMapping("/{id}/pause")
+    @Audited(AuditAction.DESTINATION_PAUSE)
     DestinationView pauseDestination(
             @PathVariable UUID id,
             @Parameter(hidden = true) @RequestBody(required = false) JsonNode body) {
@@ -115,6 +121,7 @@ class DestinationController {
 
     /** Lets the deliveries to the destination go again, the ones that waited first. */
     @PostMapping("/{id}/resume")
+    @Audited(AuditAction.DESTINATION_RESUME)
     DestinationView resumeDestination(
             @PathVariable UUID id,
             @Parameter(hidden = true) @RequestBody(required = false) JsonNode body) {
@@ -126,6 +133,7 @@ class DestinationController {
      * 200} whenever the test was made, whatever the destination said: that is in the answer.
      */
     @PostMapping("/{id}/test")
+    @Audited(AuditAction.DESTINATION_TEST)
     TestResult testDestination(
             @PathVariable UUID id,
             @Parameter(hidden = true) @RequestBody(required = false) JsonNode body) {

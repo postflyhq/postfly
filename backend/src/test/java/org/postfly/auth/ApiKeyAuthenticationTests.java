@@ -10,6 +10,7 @@ import java.net.http.HttpResponse;
 import java.sql.Connection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
@@ -85,7 +86,8 @@ class ApiKeyAuthenticationTests {
         data.deleteEverything();
         session = TestAdmin.setUp(mvc);
         UUID admin = jdbc.sql("SELECT id FROM users").query(UUID.class).single();
-        ApiKeys.Created created = keys.create("ci", admin);
+        ApiKeys.Created created =
+                keys.create("ci", Set.of(ApiKeyScope.READ, ApiKeyScope.WRITE), admin);
         keyId = created.key().getId();
         key = created.secret();
     }

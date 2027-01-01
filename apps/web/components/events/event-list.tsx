@@ -6,20 +6,13 @@ import Link from "next/link"
 import { useMemo, useState } from "react"
 
 import { Button, buttonVariants } from "@workspace/ui/components/button"
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@workspace/ui/components/empty"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { DataTable } from "@/components/data-table"
 import { EVENT_COLUMNS, type EventRow } from "@/components/events/event-columns"
 import { EventToolbar } from "@/components/events/event-toolbar"
+import { Nothing } from "@/components/nothing"
 import { useEventFilters } from "@/hooks/use-event-filters"
 import { useMinute } from "@/hooks/use-minute"
 import { apiProblem, messageOf } from "@/lib/api/errors"
@@ -209,29 +202,5 @@ export function EventList() {
         </>
       )}
     </div>
-  )
-}
-
-/** What stands in the place of the list when it has no rows. */
-function Nothing({
-  icon,
-  title,
-  description,
-  children,
-}: {
-  icon: React.ReactNode
-  title: string
-  description: string
-  children: React.ReactNode
-}) {
-  return (
-    <Empty className="border">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">{icon}</EmptyMedia>
-        <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{description}</EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>{children}</EmptyContent>
-    </Empty>
   )
 }

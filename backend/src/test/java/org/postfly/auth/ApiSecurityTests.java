@@ -107,7 +107,7 @@ class ApiSecurityTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"/api/does-not-exist", "/api/auth", "/api/auth/session/more", "/api"})
-    @WithMockUser
+    @WithMockUser(roles = "ADMIN")
     void urlThatTheApiDoesNotHaveIs404ForSomeoneSignedIn(String uri) {
         assertThat(mvc.get().uri(uri))
                 .hasStatus(HttpStatus.NOT_FOUND)
@@ -124,7 +124,7 @@ class ApiSecurityTests {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "ADMIN")
     void changeAtAUrlThatTheApiDoesNotHaveIs404ForSomeoneSignedIn() {
         assertThat(request("POST", "/api/does-not-exist"))
                 .hasStatus(HttpStatus.NOT_FOUND)

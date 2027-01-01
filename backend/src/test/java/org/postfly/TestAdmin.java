@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.servlet.http.Cookie;
 import java.io.UnsupportedEncodingException;
+import java.util.Arrays;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -44,16 +45,29 @@ public final class TestAdmin {
     }
 
     /**
-     * Creates an API key, as the admin does in the web app.
+     * Creates an API key that may read and write, as the admin does in the web app.
      *
      * @param session the cookie of the admin's session, as {@link #setUp} returns it
      * @return the key, to send as {@code Authorization: Bearer <key>}
      */
     public static String createKey(MockMvcTester mvc, Cookie session) {
+        return createKey(mvc, session, "read", "write");
+    }
+
+    /**
+     * Creates an API key with these scopes.
+     *
+     * @param scopes what the key may do, as the API names it: {@code read}, {@code write}
+     * @return the key, to send as {@code Authorization: Bearer <key>}
+     */
+    public static String createKey(MockMvcTester mvc, Cookie session, String... scopes) {
+        String names = String.join(", ", Arrays.stream(scopes).map(s -> '"' + s + '"').toList());
         MvcTestResult result =
                 signedIn(mvc.post().uri("/api/api-keys"), session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\": \"a key of the tests\"}")
+                        .content(
+                                "{\"name\": \"a key of the tests\", \"scopes\": [%s]}"
+                                        .formatted(names))
                         .exchange();
         assertThat(result).as("the admin can create a key").hasStatus(HttpStatus.CREATED);
         try {

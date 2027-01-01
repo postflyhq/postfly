@@ -8,8 +8,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * The settings of how long events are kept, which every instance checks when it starts, and the job
- * that deletes older events, which the instances that send deliveries run.
+ * The settings of how long events and the entries of the audit log are kept, which every instance
+ * checks when it starts, and the job that deletes older ones, which the instances that send
+ * deliveries run.
  */
 @Configuration(proxyBeanMethods = false)
 class RetentionConfig {
@@ -17,8 +18,9 @@ class RetentionConfig {
     @Bean
     RetentionSettings retentionSettings(
             @Value("${postfly.retention.days:90}") int days,
+            @Value("${postfly.retention.audit-days:90}") int auditDays,
             @Value("${postfly.retention.time:03:00}") String time) {
-        return RetentionSettings.of(days, time);
+        return RetentionSettings.of(days, auditDays, time);
     }
 
     /**

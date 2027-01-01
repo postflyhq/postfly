@@ -23,6 +23,7 @@ import org.postfly.PostflyApplication;
 import org.postfly.SecondPostfly;
 import org.postfly.TestAdmin;
 import org.postfly.TestData;
+import org.postfly.audit.AuditLog;
 import org.postfly.common.InvalidInputException;
 import org.postfly.common.JsonFields;
 import org.postfly.destinations.Destination;
@@ -47,6 +48,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @IntegrationTest
 class ConnectionServiceTests {
+
+    @Autowired private AuditLog audit;
 
     @Autowired private ConnectionService service;
 
@@ -95,7 +98,8 @@ class ConnectionServiceTests {
         SourceRepository claimsItExists = mock(SourceRepository.class);
         when(claimsItExists.findById(any())).thenReturn(Optional.of(gone));
         ConnectionService racing =
-                new ConnectionService(connections, claimsItExists, destinations, transaction);
+                new ConnectionService(
+                        connections, claimsItExists, destinations, transaction, audit);
 
         assertThatThrownBy(() -> racing.create(newOne(gone.getId(), destination.getId())))
                 .isInstanceOfSatisfying(
@@ -112,7 +116,7 @@ class ConnectionServiceTests {
         DestinationRepository claimsItExists = mock(DestinationRepository.class);
         when(claimsItExists.findById(any())).thenReturn(Optional.of(gone));
         ConnectionService racing =
-                new ConnectionService(connections, sources, claimsItExists, transaction);
+                new ConnectionService(connections, sources, claimsItExists, transaction, audit);
 
         assertThatThrownBy(() -> racing.create(newOne(source.getId(), gone.getId())))
                 .isInstanceOfSatisfying(

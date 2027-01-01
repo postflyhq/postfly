@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import org.postfly.audit.AuditEntryRepository;
 import org.postfly.connections.ConnectionRepository;
 import org.postfly.events.EventOfSource;
 import org.postfly.events.EventRepository;
@@ -13,7 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Deletes old events, with their deliveries and the attempts of those.
+ * Deletes old events, with their deliveries and the attempts of those, and old entries of the audit
+ * log.
  *
  * <p>The events go a batch at a time, each batch in a transaction of its own, so that no lock is
  * held for long. A batch locks what it deletes in the order in which the deletion of a source takes
@@ -25,12 +27,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class Retention {
 
-    /** How many events a batch deletes at most. */
+    /** How many events, or entries of the audit log, a batch deletes at most. */
     static final int BATCH_SIZE = 1000;
 
     private final EventRepository events;
     private final SourceRepository sources;
     private final ConnectionRepository connections;
+    private final AuditEntryRepository entries;
     private final TransactionTemplate transaction;
     private final int batchSize;
 
@@ -39,22 +42,25 @@ public class Retention {
             EventRepository events,
             SourceRepository sources,
             ConnectionRepository connections,
+            AuditEntryRepository entries,
             TransactionTemplate transaction) {
-        this(events, sources, connections, transaction, BATCH_SIZE);
+        this(events, sources, connections, entries, transaction, BATCH_SIZE);
     }
 
     /**
-     * @param batchSize how many events a batch deletes at most
+     * @param batchSize how many events, or entries, a batch deletes at most
      */
     Retention(
             EventRepository events,
             SourceRepository sources,
             ConnectionRepository connections,
+            AuditEntryRepository entries,
             TransactionTemplate transaction,
             int batchSize) {
         this.events = events;
         this.sources = sources;
         this.connections = connections;
+        this.entries = entries;
         this.transaction = transaction;
         this.batchSize = batchSize;
     }
@@ -78,6 +84,29 @@ public class Retention {
             Batch batch = transaction.execute(tx -> deleteBatch(before));
             deleted += batch.deleted();
             if (batch.found() < batchSize || batch.deleted() == 0) {
+                break;
+            }
+        }
+        return deleted;
+    }
+
+    /**
+     * Deletes the entries of the audit log that were noted before the moment, the oldest first, a
+     * batch at a time. Nothing else refers to an entry, so none needs to be locked first. An entry
+     * that another instance deletes at the same moment is left to it.
+     *
+     * @param goOn asked before each batch whether to delete another one
+     * @return how many entries were deleted
+     */
+    public long deleteNotedBefore(Instant before, BooleanSupplier goOn) {
+        if (before.isBefore(Instant.EPOCH)) {
+            return 0;
+        }
+        long deleted = 0;
+        while (goOn.getAsBoolean()) {
+            Integer batch = transaction.execute(tx -> entries.deleteNotedBefore(before, batchSize));
+            deleted += batch;
+            if (batch < batchSize) {
                 break;
             }
         }

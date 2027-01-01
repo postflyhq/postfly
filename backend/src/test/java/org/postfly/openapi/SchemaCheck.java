@@ -81,6 +81,11 @@ final class SchemaCheck {
                         problems.add(place + ": is more than " + says);
                     }
                 }
+                case "minItems" -> {
+                    if (value.isArray() && value.size() < says.intValue()) {
+                        problems.add(place + ": has fewer entries than " + says);
+                    }
+                }
                 case "items" -> {
                     if (value.isArray()) {
                         for (int i = 0; i < value.size(); i++) {

@@ -13,13 +13,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 
 /**
- * Deletes the events that are older than the settings keep them, every day at the time that they
- * name, in UTC.
+ * Deletes the events and the entries of the audit log that are older than the settings keep them,
+ * every day at the time that they name, in UTC.
  *
  * <p>Each instance that sends deliveries does this at that time. Instances that do it at the same
- * moment share the work: each one leaves alone the events that another one deletes. An instance
- * that is not running at that time deletes nothing that day; the next day it deletes all that is
- * old by then.
+ * moment share the work: each one leaves alone what another one deletes. An instance that is not
+ * running at that time deletes nothing that day; the next day it deletes all that is old by then.
  *
  * <p>A stopping job deletes no further batch, and waits for the one that it is deleting.
  */
@@ -54,8 +53,10 @@ public class RetentionJob implements SmartLifecycle {
         running = true;
         thread = Thread.ofVirtual().name("postfly-retention").start(this::deleteEveryDay);
         log.info(
-                "Deleting old events: those older than {} days, every day at {} UTC",
+                "Deleting old events: those older than {} days, and the entries of the audit log"
+                        + " that are older than {} days, every day at {} UTC",
                 settings.days(),
+                settings.auditDays(),
                 settings.time());
     }
 
@@ -122,12 +123,44 @@ public class RetentionJob implements SmartLifecycle {
         }
     }
 
+    /**
+     * Deletes the entries of the audit log that are older than the settings keep them.
+     *
+     * @param goOn asked before each batch whether to delete another one
+     * @return how many entries were deleted, or -1 if the database failed
+     */
+    long deleteOldAuditEntries(BooleanSupplier goOn) {
+        Instant before = clock.instant().minus(Duration.ofDays(settings.auditDays()));
+        try {
+            long deleted = retention.deleteNotedBefore(before, goOn);
+            log.info(
+                    "Deleted {} entries of the audit log that are older than {} days",
+                    deleted,
+                    settings.auditDays());
+            return deleted;
+        } catch (RuntimeException e) {
+            String message =
+                    "Old entries of the audit log could not be deleted. Postfly tries again"
+                            + " tomorrow at {} UTC.";
+            if (Faults.isOfTheDatabase(e)) {
+                log.error(message + " The database failed: {}", settings.time(), Faults.kind(e));
+            } else {
+                log.error(message, settings.time(), e);
+            }
+            return -1;
+        }
+    }
+
     private void deleteEveryDay() {
         while (running) {
             Instant next = nextRun(clock.instant());
             waitUntil(next);
             if (running) {
                 deleteOldEvents(() -> running);
+            }
+            // Also when the events could not be deleted: the one does not need the other.
+            if (running) {
+                deleteOldAuditEntries(() -> running);
             }
         }
     }

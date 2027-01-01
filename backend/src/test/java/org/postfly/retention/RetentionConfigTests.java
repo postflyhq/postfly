@@ -36,7 +36,7 @@ class RetentionConfigTests {
                                             ApplicationConversionService.getSharedInstance()))
                     .withUserConfiguration(RetentionConfig.class)
                     // Never asked: at noon by this clock, the job waits for three in the morning.
-                    .withBean(Retention.class, () -> new Retention(null, null, null, null))
+                    .withBean(Retention.class, () -> new Retention(null, null, null, null, null))
                     .withBean(
                             Clock.class,
                             () ->
@@ -51,7 +51,8 @@ class RetentionConfigTests {
             job[0] = context.getBean(RetentionJob.class);
 
             assertThat(job[0].isRunning()).isTrue();
-            assertThat(job[0].settings()).isEqualTo(new RetentionSettings(90, LocalTime.of(3, 0)));
+            assertThat(job[0].settings())
+                    .isEqualTo(new RetentionSettings(90, 90, LocalTime.of(3, 0)));
         });
 
         assertThat(job[0].isRunning()).isFalse();
@@ -69,10 +70,13 @@ class RetentionConfigTests {
 
     @Test
     void settingsReachTheJob() {
-        runner.withPropertyValues("postfly.retention.days=7", "postfly.retention.time=23:45")
+        runner.withPropertyValues(
+                        "postfly.retention.days=7",
+                        "postfly.retention.audit-days=30",
+                        "postfly.retention.time=23:45")
                 .run(context ->
                         assertThat(context.getBean(RetentionJob.class).settings())
-                                .isEqualTo(new RetentionSettings(7, LocalTime.of(23, 45))));
+                                .isEqualTo(new RetentionSettings(7, 30, LocalTime.of(23, 45))));
     }
 
     @ParameterizedTest
@@ -120,6 +124,22 @@ class RetentionConfigTests {
     }
 
     @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void startupFailsWhenEntriesWouldBeKeptForNoDay(int days) {
+        runner.withPropertyValues("postfly.retention.audit-days=" + days)
+                .run(context ->
+                        assertThat(context)
+                                .getFailure()
+                                .rootCause()
+                                .isInstanceOf(InvalidRetentionSettingException.class)
+                                .hasMessage(
+                                        "POSTFLY_AUDIT_RETENTION_DAYS must be a whole number, 1 or"
+                                                + " more. It is "
+                                                + days
+                                                + "."));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"24:00", "3pm", "03:00:00", "03:60", "0300", ""})
     void startupFailsWithATimeThatIsNoTimeOfDay(String time) {
         runner.withPropertyValues("postfly.retention.time=" + time)
@@ -144,7 +164,8 @@ class RetentionConfigTests {
 
     @Test
     void failureSaysWhatToSetForTheDays() {
-        FailureAnalysis analysis = analysisOf(() -> new RetentionSettings(0, LocalTime.of(3, 0)));
+        FailureAnalysis analysis =
+                analysisOf(() -> new RetentionSettings(0, 90, LocalTime.of(3, 0)));
 
         assertThat(analysis.getDescription())
                 .isEqualTo("POSTFLY_RETENTION_DAYS must be a whole number, 1 or more. It is 0.");
@@ -156,8 +177,22 @@ class RetentionConfigTests {
     }
 
     @Test
+    void failureSaysWhatToSetForTheDaysOfTheAuditLog() {
+        FailureAnalysis analysis = analysisOf(() -> new RetentionSettings(90, 0, LocalTime.NOON));
+
+        assertThat(analysis.getDescription())
+                .isEqualTo(
+                        "POSTFLY_AUDIT_RETENTION_DAYS must be a whole number, 1 or more. It is 0.");
+        assertThat(analysis.getAction())
+                .isEqualTo(
+                        "Set POSTFLY_AUDIT_RETENTION_DAYS to 1 or more, or leave it out to use the"
+                                + " default. To keep the entries for long, set a large number,"
+                                + " such as 3650 for ten years.");
+    }
+
+    @Test
     void failureSaysWhatToSetForTheTime() {
-        FailureAnalysis analysis = analysisOf(() -> RetentionSettings.of(30, "noon"));
+        FailureAnalysis analysis = analysisOf(() -> RetentionSettings.of(30, 90, "noon"));
 
         assertThat(analysis.getDescription()).isEqualTo(TIME_MESSAGE);
         assertThat(analysis.getAction())
@@ -172,9 +207,11 @@ class RetentionConfigTests {
         MockEnvironment environment =
                 applicationYml()
                         .withProperty("POSTFLY_RETENTION_DAYS", "7")
+                        .withProperty("POSTFLY_AUDIT_RETENTION_DAYS", "30")
                         .withProperty("POSTFLY_RETENTION_TIME", "04:30");
 
         assertThat(environment.getProperty("postfly.retention.days")).isEqualTo("7");
+        assertThat(environment.getProperty("postfly.retention.audit-days")).isEqualTo("30");
         assertThat(environment.getProperty("postfly.retention.time")).isEqualTo("04:30");
     }
 
@@ -183,6 +220,7 @@ class RetentionConfigTests {
         MockEnvironment environment = applicationYml();
 
         assertThat(environment.getProperty("postfly.retention.days")).isEqualTo("90");
+        assertThat(environment.getProperty("postfly.retention.audit-days")).isEqualTo("90");
         assertThat(environment.getProperty("postfly.retention.time")).isEqualTo("03:00");
     }
 

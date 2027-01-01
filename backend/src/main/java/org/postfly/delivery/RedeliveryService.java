@@ -10,6 +10,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import org.postfly.audit.AuditAction;
+import org.postfly.audit.AuditLog;
 import org.postfly.common.ApiException;
 import org.postfly.common.InvalidInputException;
 import org.postfly.common.JsonFields;
@@ -117,6 +119,7 @@ public class RedeliveryService {
     private final DestinationRepository destinations;
     private final DeliveryMetrics metrics;
     private final TransactionTemplate transaction;
+    private final AuditLog audit;
 
     RedeliveryService(
             DeliveryRepository deliveries,
@@ -125,7 +128,8 @@ public class RedeliveryService {
             ConnectionRepository connections,
             DestinationRepository destinations,
             DeliveryMetrics metrics,
-            TransactionTemplate transaction) {
+            TransactionTemplate transaction,
+            AuditLog audit) {
         this.deliveries = deliveries;
         this.events = events;
         this.sources = sources;
@@ -133,6 +137,7 @@ public class RedeliveryService {
         this.destinations = destinations;
         this.metrics = metrics;
         this.transaction = transaction;
+        this.audit = audit;
     }
 
     /**
@@ -212,6 +217,10 @@ public class RedeliveryService {
                             });
                     int stored = deliveries.retryFailed(destinationId, from, to);
                     metrics.entered(DeliveryState.PENDING, stored);
+                    audit.ok(
+                            AuditAction.DELIVERY_BULK_RETRY,
+                            destinationId,
+                            Map.of(AuditLog.COUNT, stored));
                     return stored;
                 });
         log.info("{} failed deliveries to destination {} were retried", retried, destinationId);
@@ -247,6 +256,7 @@ public class RedeliveryService {
                                     latest.get(connection.getId()))));
             metrics.entered(state, 1);
         }
+        audit.ok(AuditAction.EVENT_REPLAY, eventId, Map.of(AuditLog.COUNT, stored.size()));
         return Optional.of(stored.stream().map(this::viewOfNew).toList());
     }
 
@@ -272,6 +282,10 @@ public class RedeliveryService {
         Optional<UUID> retry = deliveries.retry(deliveryId);
         if (retry.isPresent()) {
             metrics.entered(DeliveryState.PENDING, 1);
+            audit.ok(
+                    AuditAction.DELIVERY_RETRY,
+                    deliveryId,
+                    Map.of(AuditLog.EVENT_ID, eventId, AuditLog.RETRY_ID, retry.get()));
             return retry.map(this::viewOfNew);
         }
         // Nothing was stored. A failed delivery stays failed, so either another delivery repeats

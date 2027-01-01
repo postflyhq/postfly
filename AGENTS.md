@@ -134,21 +134,22 @@ Whole stack, built from the checkout:
   column default `uuidv7()` where SQL does.
 - A statement that needs more than JPA offers stays SQL, as a native `@Query` on the
   repository. Those are the check of the encryption key and the event insert (both
-  `ON CONFLICT DO NOTHING`), the page of the list of events (it looks into the JSON of the
-  headers and compares a pair of values), the delivery queue (`FOR UPDATE SKIP LOCKED`, guarded
+  `ON CONFLICT DO NOTHING`), the pages of the list of events and of the audit log (they look
+  into JSON and compare a pair of values), the delivery queue (`FOR UPDATE SKIP LOCKED`, guarded
   updates, the database's clock), the retries of failed deliveries (`INSERT ... SELECT` with
   `ON CONFLICT DO NOTHING`), the lock reads (`FOR KEY SHARE`, `FOR NO KEY UPDATE` before a
   source, a destination or a connection is changed, and `FOR UPDATE SKIP LOCKED` before old
-  events are deleted), the oldest events (`LIMIT`), the lock for creating the first user
+  events are deleted), the oldest events (`LIMIT`), the deletion of the oldest entries of the
+  audit log (`LIMIT`, `FOR UPDATE SKIP LOCKED`), the lock for creating the first user
   (`LOCK TABLE`), the note that a session was used (it must not fail when the session is gone),
   the count of failed sign-ins for an email address (a sum over groups), the counts of the
   activity (`width_bucket`, the parts of a period) and the two changes of an API key (written
   back as an entity, the note of its use could undo its revocation). Don't turn one into
   changes of an entity.
 - An entity that Hibernate never updates is `@Immutable`: `Event`, `Delivery`,
-  `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey` and `InstanceSetting`. A delivery
-  changes only through the statements in `DeliveryRepository`, a session only through those in
-  `SessionRepository`, an API key only through those in `ApiKeyRepository`.
+  `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry` and `InstanceSetting`. A
+  delivery changes only through the statements in `DeliveryRepository`, a session only through
+  those in `SessionRepository`, an API key only through those in `ApiKeyRepository`.
 - A value inside an entity, such as JSON or an encrypted value, is replaced and never edited in
   place. Its converter says so with `@Immutable`, which spares Hibernate a copy of the value for
   every row it reads. `PersistenceMappingTests` checks this rule and the one before it.
@@ -305,6 +306,39 @@ Whole stack, built from the checkout:
   user, `ApiKeyHolder` for a key. What takes a user and no key is named in `SecurityConfig`
   (`FOR_USERS_ONLY`): the API keys themselves, because a key that could create keys would
   outlive its own revocation.
+- A key has scopes (`ApiKeyScope`): `read`, `write` or both, as they were made. A request that
+  only reads (`GET`) takes `read`, and every other one `write`, but the requests with `POST`
+  that change nothing, which are named in `ApiScopes.READS_BY_POST`. `ApiScopes` is the rule of
+  every URL that takes a sign-in: a user who is signed in needs no scope, and a key that lacks
+  one is answered `403` with `insufficient_scope` (`ApiRefusals`). Where anyone may ask, a key
+  of any scope may ask too. A new key may only read, unless its request names its scopes. A
+  key from before the scopes got both (the migration).
+- What is done through the API is noted in the audit log (`AuditLog`, the table `audit_log`):
+  every change that is done (`ok`), a refusal of a caller that Postfly let in (`denied`, such as
+  `insufficient_scope`), every sign-in whose password was checked and was wrong (`denied`), and
+  a change that Postfly failed at (`error`). A `401` of the rest of the API is not noted, nor a
+  request that the API refused as one that cannot be used (`400`, `404`, `409`): anyone could
+  send those.
+- A change is noted by its service, in the transaction that makes it (`audit.ok`), so that there
+  is no change without its entry. What is not done is noted on its own: a refusal by
+  `ApiRefusals`, a fault by `AuditFaults`, after the transaction is gone. Who did it is the
+  principal of the request (`Acting`: `SignedIn`, `ApiKeyHolder`), and Postfly itself (`system`)
+  where there is no request.
+- Every handler that changes something names its action (`@Audited`), which is what a refusal
+  and a fault of it are noted as (`AuditedRequests`). A request that only reads is noted only
+  when it is refused, as `read`, with its operation in the details. `AuditedHandlersTests` holds
+  every handler to this, and `SecretSweepTests` and `ApiAccessDocumentTests` hold every request
+  that they send to what the audit log got from it, once or not at all.
+- The details of an entry have ids, counts and the names of fields (`AuditLog.changed`), never
+  a value that was sent, a body, a secret or what a webhook brought. A sign-in that failed for an
+  address that no account has is noted too, without the address, so that it takes as long as a
+  wrong password of an account (`Credentials`).
+- `GET /api/audit-log` lists the entries a page at a time, as the events are (`Cursor`). Its
+  `event` gives the entries of an event and those of its deliveries, which are found by their
+  event: a refused retry names the delivery alone. The details are named once, in
+  `AuditLog`, and the guide to the API has the ones of each action: `SecretSweepTests` holds
+  every entry to it. They are the one answer whose fields depend on what it is about, so
+  `AuditDetails` has no field that is always there.
 - Sign-ins that fail are counted in `sign_in_attempts`, for the address they come from and for
   the email address they name (`SignInAttempts`). An attempt is written down before its
   password is checked, outside any transaction, and counted after that. Don't turn this
@@ -331,7 +365,7 @@ Whole stack, built from the checkout:
   leaves the others. `null` takes away what a thing can be without, and is refused for the
   rest. A URL that takes no fields, such as `/pause`, refuses a body that has some
   (`JsonFields.takesNone`).
-- The few bodies that are read into a record (the setup, a sign-in, a new API key) get no
+- The few bodies that are read into a record (the setup and a sign-in) get no
   number and no `true` in the place of a text either (`JsonConfig`). Such a body is answered
   as one that cannot be read (`invalid_body`). A field that the record does not have is
   refused too, and answered as `JsonFields` answers it, by its name (`ApiErrorResolver`). Such
@@ -425,10 +459,15 @@ Whole stack, built from the checkout:
   the next day), then the connections through which they have deliveries (`lockByEventIds`).
   A source or a connection that is deleted at the same moment is waited for before the batch
   holds what that deletion takes.
+- The entries of the audit log that are older than `POSTFLY_AUDIT_RETENTION_DAYS` are deleted
+  by `Retention` too, 1,000 at a time, the oldest first (`deleteNotedBefore`). Nothing refers to
+  an entry, so a batch locks nothing first, and it leaves an entry that another instance is
+  deleting to that one.
 - `RetentionJob` deletes them every day at `POSTFLY_RETENTION_TIME`, in UTC, on the instances
-  that send deliveries (`POSTFLY_WORKER_ENABLED`). The tests, whose worker is off, never delete
-  by themselves: a test asks `Retention` with a moment of its own. Every instance checks the
-  settings when it starts.
+  that send deliveries (`POSTFLY_WORKER_ENABLED`): the events, and then the entries, also when
+  the events could not be deleted. The tests, whose worker is off, never delete by themselves:
+  a test asks `Retention` with a moment of its own. Every instance checks the settings when it
+  starts.
 - A message for the caller is one or more whole sentences, with a full stop. It repeats a
   name that the request made up, such as that of an unknown field, only if the name is plain
   (`JsonFields.plainName`).
@@ -438,9 +477,9 @@ Whole stack, built from the checkout:
   destination by its id, never by its slug or its URL: a slug is the address that the webhooks
   of a source are sent to, and a URL can have a token in it.
 - `SecretSweepTests` fills an instance with a secret of every kind, through the API, and looks
-  for each one in every answer, in the log, in what the database keeps and in what the
-  destinations are sent. It fails until a new operation is asked there. A new kind of secret is
-  noted there, with the places that may have it.
+  for each one in every answer, in the log, in what the database keeps, in the audit log and in
+  what the destinations are sent. It fails until a new operation is asked there. A new kind of
+  secret is noted there, with the places that may have it.
 - The headers of a destination are secrets as a whole. An answer has their names
   (`headerNames`) and no part of a value. Because nobody can read them back, a change sets or
   removes them one by one (`DestinationHeaders.with`) and never replaces the set.
@@ -475,9 +514,10 @@ Whole stack, built from the checkout:
 - The id of an operation is the name of its handler, so every handler has a name of its own
   (`listSources`, not `list`). The web app's client calls them by these names.
 - Who an operation lets in is written by `ApiAccessDocument`, from the rules of
-  `SecurityConfig`. `ApiAccessDocumentTests` asks every operation of the document in every way
-  that there is, also with a key and a session that count no longer, so a new operation needs
-  no test of its own for who gets in.
+  `SecurityConfig`, and the scope that a key needs from `ApiScopes`. `ApiAccessDocumentTests`
+  asks every operation of the document in every way that there is, also with a key and a
+  session that count no longer and with a key of each scope, so a new operation needs no test
+  of its own for who gets in.
 - The errors are described once, as the `default` answer of every operation (`ApiError`), and
   the document has no texts that explain: the guides in `docs/` do that.
 - `docs/api.md` is the guide to the API: how to get in, the rules of every request, the table
@@ -676,6 +716,15 @@ Whole stack, built from the checkout:
 - The settings page has the API keys first, at `#api-keys`, so that the item of the user menu
   finds them at the top, also before the page is there. A new key is a secret, shown once. A
   revoked key stays in the list, as the API keeps it, without the button that revokes it.
+- The settings are pages with tabs at their top (`SETTINGS_TABS`, `SettingsTabs`). A tab is a
+  link to a page of its own, not a tab of Base UI, which would have no address. `/settings` has
+  the API keys and the instance, and `/settings/activity` the audit log: a list as the events
+  are, with its filters in the address (`lib/audit/filters.ts`, `useAddressFilters`) and a page
+  at a time by the cursor of the API. The words of the actions, the actors and the results are
+  in `lib/audit/entries.ts`, and its test fails when the API has one that they lack.
+- The page of an event shows what the audit log has about the event and its deliveries
+  (`EventActivity`, with `event` of the API), a delivery by its number. A replay or a retry
+  asks for it again, as for the event (`useEventRefresh`).
 - A secret is on the screen once, in the answer to the request that made it, and kept
   nowhere: its mutation has `gcTime: 0` and is `reset` when its question opens or closes.
 - A secret that was typed is gone from the memory of the page when it is saved or taken back.

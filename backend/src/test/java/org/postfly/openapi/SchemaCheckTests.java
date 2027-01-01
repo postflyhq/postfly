@@ -73,6 +73,8 @@ class SchemaCheckTests {
                     {"items": {"type": "string"}}         | []
                     {"items": {"type": "string"}}         | ["a", "b"]
                     {"items": {"type": "string"}}         | "no list is not held against it"
+                    {"minItems": 1}                       | ["a"]
+                    {"minItems": 1}                       | "no list is not held against it"
                     {"required": ["a"]}                   | {"a": null}
                     {"required": ["a"]}                   | "no object"
                     {"properties": {"a": {"type": "string"}}} | {"a": "x", "b": 1}
@@ -131,6 +133,7 @@ class SchemaCheckTests {
             {"maximum": 3} | 4 | $: is more than 3
             {"maximum": 1} | 1.01 | $: is more than 1
             {"items": {"type": "string"}} | ["a", 1] | $[1]: is a number and not string
+            {"minItems": 1} | [] | $: has fewer entries than 1
             {"required": ["a", "b"]} | {"a": 1} | $: has no b
             {"properties": {"a": {"type": "string"}}} | {"a": 1}
                 | $.a: is a number and not string
@@ -203,7 +206,7 @@ class SchemaCheckTests {
             textBlock =
                     """
                     {"pattern": "a+"}                 | does not know the keyword pattern
-                    {"minItems": 1}                   | does not know the keyword minItems
+                    {"maxItems": 1}                   | does not know the keyword maxItems
                     {"maxLength": 3}                  | does not know the keyword maxLength
                     {"anyOf": [{}]}                   | does not know the keyword anyOf
                     {"allOf": [{}]}                   | does not know the keyword allOf
