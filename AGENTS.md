@@ -482,7 +482,9 @@ Whole stack, built from the checkout:
   of a source are sent to, and a URL can have a token in it.
 - `SecretSweepTests` fills an instance with a secret of every kind, through the API, and looks
   for each one in every answer, in the log, in what the database keeps, in the audit log and in
-  what the destinations are sent. It fails until a new operation is asked there. A new kind of
+  what the destinations are sent. It fails until a new operation is asked there. An agent calls
+  every tool of the MCP server there too, and it fails until a new tool is called, and when what
+  came from outside is in the answer of a tool but under `untrustedPayload`. A new kind of
   secret is noted there, with the places that may have it.
 - The headers of a destination are secrets as a whole. An answer has their names
   (`headerNames`) and no part of a value. Because nobody can read them back, a change sets or
