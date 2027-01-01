@@ -573,7 +573,7 @@ Whole stack, built from the checkout:
   and sends it requests that Postfly's own code builds and signs (`OutboundHeaders`,
   `DeliverySignature`): it must take them, refuse every changed one, and do the work of a
   delivery once. The Backend job of CI sets up the languages, and there a missing one fails the
-  test.
+  test. Elsewhere a language that is missing, or older than its receiver needs, is left out.
 
 ### OpenAPI
 

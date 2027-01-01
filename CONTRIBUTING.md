@@ -101,9 +101,9 @@ pnpm exec turbo run lint typecheck test build
 ```
 
 The backend tests start PostgreSQL in a container, so Docker must be running. They also run
-the receivers of the skill in `skills/postfly/examples` with Node.js, Python 3.10 or later and
-Go. Locally, a receiver whose language is not installed is skipped. CI sets up all of them, and
-there a missing one fails.
+the receivers of the skill in `skills/postfly/examples` with Node.js 24 or later, Python 3.10 or
+later and Go. Locally, a receiver whose language is not installed, or older, is skipped: the
+`python3` of macOS is 3.9. CI sets up all of them, and there a missing one fails.
 
 CI also drives a browser through the web app, as the backend serves it:
 

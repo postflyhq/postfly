@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.BufferedReader;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.ServerSocket;
@@ -19,10 +18,10 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.assertj.core.api.SoftAssertions;
@@ -39,8 +38,9 @@ import org.postfly.destinations.Destination;
  * OutboundHeaders}, {@link DeliverySignature}). Each must take what Postfly signed, refuse what it
  * did not, and do the work of a delivery once.
  *
- * <p>A receiver whose language is not on this machine is left out, but on CI ({@code CI}), which
- * sets up every language: there it fails.
+ * <p>A receiver whose language is not on this machine, or not in the version that the receiver
+ * needs, is left out, but on CI ({@code CI}), which sets up every language: there it fails. The
+ * Python of macOS is too old, for one.
  */
 class ReceiverExamplesTests {
 
@@ -70,19 +70,26 @@ class ReceiverExamplesTests {
             HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
 
     enum Example {
-        TYPESCRIPT("receiver.mts", "node"),
-        PYTHON("receiver.py", "python3"),
-        JAVA("Receiver.java", null),
-        GO("receiver.go", "go");
+        TYPESCRIPT(
+                "receiver.mts",
+                "node",
+                "-e",
+                "process.exit(Number(process.versions.node.split('.')[0]) >= 24 ? 0 : 1)"),
+        PYTHON("receiver.py", "python3", "-c", "import sys; sys.exit(sys.version_info < (3, 10))"),
+        JAVA("Receiver.java"),
+        GO("receiver.go", "go", "version");
 
         final String file;
 
-        /** The command of the language, on the path. Java is the one that runs these tests. */
-        final String command;
+        /**
+         * A command that succeeds when the language is on this machine, in the version that the
+         * receiver needs. Java needs none: it is the one that runs these tests.
+         */
+        final List<String> check;
 
-        Example(String file, String command) {
+        Example(String file, String... check) {
             this.file = file;
-            this.command = command;
+            this.check = List.of(check);
         }
     }
 
@@ -91,8 +98,8 @@ class ReceiverExamplesTests {
     void takesWhatPostflySignedRefusesTheRestAndHandlesADeliveryOnce(
             Example example, @TempDir Path temp) throws Exception {
         assumeTrue(
-                example.command == null || onPath(example.command) || System.getenv("CI") != null,
-                example.command + " is not on this machine");
+                runsHere(example) || System.getenv("CI") != null,
+                "The language of " + example.file + " is not on this machine, or too old");
         assertThat(EXAMPLES.resolve(example.file)).exists();
 
         int port = freePort();
@@ -365,9 +372,24 @@ class ReceiverExamplesTests {
         };
     }
 
-    private static boolean onPath(String command) {
-        return Arrays.stream(System.getenv().getOrDefault("PATH", "").split(File.pathSeparator))
-                .anyMatch(dir -> Files.isExecutable(Path.of(dir, command)));
+    private static boolean runsHere(Example example) throws InterruptedException {
+        if (example.check.isEmpty()) {
+            return true;
+        }
+        try {
+            Process check =
+                    new ProcessBuilder(example.check)
+                            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                            .redirectError(ProcessBuilder.Redirect.DISCARD)
+                            .start();
+            if (!check.waitFor(30, TimeUnit.SECONDS)) {
+                check.destroyForcibly();
+                return false;
+            }
+            return check.exitValue() == 0;
+        } catch (IOException notThere) {
+            return false;
+        }
     }
 
     private static int freePort() throws IOException {
