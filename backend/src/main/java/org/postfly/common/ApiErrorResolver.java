@@ -95,9 +95,16 @@ public class ApiErrorResolver implements HandlerExceptionResolver {
         return new ModelAndView();
     }
 
+    /**
+     * Whether the request is one of the API, or one of the MCP server, whose security answers a key
+     * that is wrong as the API does.
+     */
     private static boolean isOfTheApi(HttpServletRequest request) {
         String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
-        return path.equals("/api") || path.startsWith("/api/");
+        return path.equals("/api")
+                || path.startsWith("/api/")
+                || path.equals("/mcp")
+                || path.startsWith("/mcp/");
     }
 
     private record Answer(HttpStatusCode status, HttpHeaders headers, ApiError error) {}

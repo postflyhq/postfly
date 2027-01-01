@@ -94,6 +94,9 @@ postfly:
     # Host names, IP addresses and address blocks, with commas between them. If set, Postfly
     # sends to nothing else.
     allowlist: ${POSTFLY_DESTINATIONS_ALLOWLIST:}
+  mcp:
+    # Whether Postfly serves its MCP server at /mcp, for AI agents. It lets in API keys only.
+    enabled: ${POSTFLY_MCP_ENABLED:true}
   log:
     # text, or json for a JSON object on each line (Spring Boot's ECS format), with the ids that
     # a line is about as fields of their own. LogFormatPostProcessor turns it on.

@@ -26,4 +26,9 @@ public record Actor(ActorType type, @Nullable UUID id, @Nullable String label) {
     public static Actor apiKey(UUID id, String prefix) {
         return new Actor(ActorType.API_KEY, id, prefix);
     }
+
+    /** An agent that uses the MCP server, by the key that it sent. */
+    public static Actor mcp(UUID id, String prefix) {
+        return new Actor(ActorType.MCP, id, prefix);
+    }
 }

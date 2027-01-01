@@ -289,7 +289,7 @@ Whole stack, built from the checkout:
   Spring Security's `csrf()` test helper: it swaps the token store of the application that all
   tests share for one that keeps tokens in a servlet session.
 - Nothing starts a servlet session (`HttpSession`). `SecurityConfig` has one set of rules for
-  each kind of URL: `/in/**`, `/api/**` and everything else.
+  each kind of URL: `/in/**`, `/api/**`, `/mcp` and everything else.
 - A sign-in is a row in `sessions`. The browser has its token in the cookie `postfly_session`,
   the row has only the SHA-256 of the token. `SessionAuthenticationFilter` signs a request in
   by the cookie, for `/api/**` only. Nothing about a sign-in is kept in memory, so that it
@@ -297,11 +297,11 @@ Whole stack, built from the checkout:
   over HTTP and sends the cookie back (`TestAdmin`).
 - A program is let in by an API key: `Authorization: Bearer pf_...`. The table `api_keys` has
   only the SHA-256 of the key, and the key is shown once, when it is created.
-  `ApiKeyAuthenticationFilter` reads the header, for `/api/**` only and before the CSRF check.
-  A request with that header is answered by its key alone: its cookie counts for nothing, and
-  a wrong key is `401` whatever the request asks for. A request that a key let in needs no CSRF
-  token. Nothing about a key is kept in memory, so a revocation holds at every instance from
-  the next request on.
+  `ApiKeyAuthenticationFilter` reads the header, for `/api/**` and `/mcp` only, and before the
+  CSRF check. A request with that header is answered by its key alone: its cookie counts for
+  nothing, and a wrong key is `401` whatever the request asks for. A request that a key let in
+  needs no CSRF token. Nothing about a key is kept in memory, so a revocation holds at every
+  instance from the next request on.
 - A controller gets who a request comes from with `@AuthenticationPrincipal`: `SignedIn` for a
   user, `ApiKeyHolder` for a key. What takes a user and no key is named in `SecurityConfig`
   (`FOR_USERS_ONLY`): the API keys themselves, because a key that could create keys would
@@ -495,6 +495,35 @@ Whole stack, built from the checkout:
   reads these headers itself. The server's own handling of them stays off
   (`server.forward-headers-strategy: none`): it rewrites the headers of every request, and a
   webhook is stored with the headers that it came with.
+
+### MCP server
+
+- `/mcp` is the MCP server, for AI agents (`McpServers`, `POSTFLY_MCP_ENABLED`). It speaks both
+  eras of the protocol at one address: a `POST` whose `MCP-Protocol-Version` is a revision
+  after those with a handshake goes to the server of the latest revision, every other `POST` to
+  the stateless server of the handshake, and any other method is `405`. Spring AI's starter
+  serves one era, so both servers are built from its transports, and nothing of its
+  auto-configuration is used.
+- It lets in an API key alone (`mcpSecurity` in `SecurityConfig`): a sign-in counts for
+  nothing, and a request needs no CSRF token. A request that has an `Origin` must come from
+  the public URL (`McpOriginFilter`), so that no page elsewhere reaches it through a browser on
+  the machine of an agent. Its errors are those of the API (`ApiErrorResolver`).
+- A tool is an `McpTool` bean, and `ToolCalls` calls it for both servers. `tools/list` has the
+  tools whose scope the key has. A call of another one is refused (`insufficient_scope`) and
+  noted as `denied`. A tool runs as the agent (`McpAgent`, actor type `mcp`), so what it
+  changes through a service is noted by that service, as for the API, and the call itself is
+  noted as `mcp.tool_call`, with the names of its arguments and never their values.
+- A tool does what a request of the API does, through the same service, and gives it its
+  arguments as `JsonFields`, so that it checks what the API checks. Its schema has tight bounds,
+  and the SDK holds the arguments to it before the tool runs: a call that does not fit is
+  neither noted nor counted, as a request that the API cannot use.
+- The limit of calls (`ToolCallLimit`, 120 a minute for a key) is kept in memory, at each
+  instance: it keeps an agent in a loop from keeping the database busy, and guards nothing. A
+  call that it refuses is not noted.
+- A tool answers a summary in a line and the result as structured content. No result has a
+  secret, and what a webhook brought is under `untrustedPayload`, so that an agent reads it as
+  data. The calls are counted in `postfly_mcp_tool_calls_total`, by tool and result
+  (`ToolCallMetrics`).
 
 ### OpenAPI
 

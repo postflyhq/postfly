@@ -496,9 +496,10 @@ export interface components {
       | "event.replay"
       | "delivery.retry"
       | "delivery.bulk_retry"
+      | "mcp.tool_call"
       | "read"
     /** @enum {string} */
-    AuditActorType: "user" | "api_key" | "system"
+    AuditActorType: "user" | "api_key" | "mcp" | "system"
     AuditDetails: {
       operation?: string
       scope?: string
@@ -515,6 +516,10 @@ export interface components {
       destinationId?: string
       succeeded?: boolean
       statusCode?: number
+      tool?: string
+      arguments?: string[]
+      durationMs?: number
+      toolError?: string
     }
     AuditEntryList: {
       items: components["schemas"]["AuditEntryView"][]

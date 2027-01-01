@@ -1,8 +1,11 @@
 package org.postfly.auth;
 
 import org.postfly.common.ApiBodyLimitFilter;
+import org.postfly.common.ApiError;
 import org.postfly.common.ApiErrorResolver;
+import org.postfly.common.ApiErrorWriter;
 import org.postfly.common.ApiQueryFilter;
+import org.postfly.instance.PublicUrl;
 import org.postfly.metrics.MetricsToken;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,6 +37,8 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
  *   <li>{@code /api/**} is the admin API. It needs a signed-in user or an API key with the scope
  *       that the request takes ({@link ApiScopes}), apart from the few requests that lead to a
  *       sign-in.
+ *   <li>{@code /mcp} is the MCP server, for AI agents. It needs an API key, and nothing else lets a
+ *       request in. Which tools a key may call is decided by the MCP server.
  *   <li>Everything else: the files of the web UI, which are public, and the actuator, of which only
  *       the health check is open, and the metrics to the token of the metrics ({@link
  *       MetricsToken}).
@@ -59,6 +64,12 @@ class SecurityConfig {
      * keys would outlive its own revocation, in the keys that it created.
      */
     static final String FOR_USERS_ONLY = "/api/api-keys/**";
+
+    /** The address of the MCP server. */
+    static final String MCP = "/mcp";
+
+    static final String MCP_KEY_MESSAGE =
+            "The MCP server takes an API key. Send it in the header Authorization: Bearer pf_...";
 
     @Bean
     @Order(1)
@@ -135,8 +146,47 @@ class SecurityConfig {
                 .build();
     }
 
+    /**
+     * The MCP server lets in an API key and nothing else. A session cookie counts for nothing here,
+     * so that a page of another site cannot make the browser of a signed-in admin call a tool, and
+     * there is no CSRF token to check. A page of a browser at another address than Postfly's own is
+     * refused before its key is looked at ({@link McpOriginFilter}).
+     */
     @Bean
     @Order(3)
+    SecurityFilterChain mcpSecurity(
+            HttpSecurity http,
+            ApiKeys keys,
+            ApiErrorResolver errors,
+            ApiErrorWriter writer,
+            PublicUrl publicUrl)
+            throws Exception {
+        SecurityContextRepository letIn = new RequestAttributeSecurityContextRepository();
+        return withoutServletSession(http.securityMatcher(MCP, MCP + "/**"))
+                .securityContext(context -> context.securityContextRepository(letIn))
+                .addFilterBefore(
+                        new McpOriginFilter(publicUrl, writer), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(
+                        new ApiBodyLimitFilter(errors), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(
+                        new ApiKeyAuthenticationFilter(keys, errors, letIn),
+                        AnonymousAuthenticationFilter.class)
+                .authorizeHttpRequests(requests ->
+                        requests.anyRequest().hasAuthority(ApiKeyAuthenticationFilter.ROLE))
+                .csrf(csrf -> csrf.disable())
+                .exceptionHandling(handling ->
+                        handling.authenticationEntryPoint((request, response, failure) -> {
+                            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, ApiRefusals.CHALLENGE);
+                            writer.write(
+                                    response,
+                                    HttpStatus.UNAUTHORIZED,
+                                    ApiError.of(ApiError.UNAUTHENTICATED, MCP_KEY_MESSAGE));
+                        }))
+                .build();
+    }
+
+    @Bean
+    @Order(4)
     SecurityFilterChain otherSecurity(
             HttpSecurity http, CsrfTokenRepository csrfTokens, MetricsToken metricsToken)
             throws Exception {

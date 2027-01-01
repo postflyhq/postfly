@@ -47,11 +47,14 @@ describe("the words of the audit log", () => {
 })
 
 describe("who did it", () => {
-  test("is a user by the address, a key by its prefix, or Postfly", () => {
+  test("is a user by the address, a key or an agent by its prefix, or Postfly", () => {
     expect(actorOf({ actorType: "user", actorLabel: "admin@example.test" })).toBe(
       "admin@example.test"
     )
     expect(actorOf(entry)).toBe("API key pf_Ab12Cd34")
+    expect(actorOf({ actorType: "mcp", actorLabel: "pf_Ab12Cd34" })).toBe(
+      "AI agent, key pf_Ab12Cd34"
+    )
     expect(actorOf({ actorType: "system", actorLabel: null })).toBe("Postfly")
   })
 

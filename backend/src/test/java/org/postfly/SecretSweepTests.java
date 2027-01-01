@@ -625,8 +625,10 @@ class SecretSweepTests {
             }
         }
 
-        // A request that only reads is noted when it is refused, and never as done.
+        // A request that only reads is noted when it is refused, and never as done. The calls of
+        // the tools of the MCP server are held to the guide by McpServerTests.
         inTheGuide.remove(AuditAction.READ.value());
+        inTheGuide.remove(AuditAction.MCP_TOOL_CALL.value());
         assertThat(seen).as("the details of each change").isEqualTo(inTheGuide);
     }
 

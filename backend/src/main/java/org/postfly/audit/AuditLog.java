@@ -57,6 +57,19 @@ public class AuditLog {
 
     public static final String STATUS_CODE = "statusCode";
 
+    /**
+     * The names in the details of a call of a tool of the MCP server: the tool, the names of the
+     * arguments that it was given (never their values), and how long it took.
+     */
+    public static final String TOOL = "tool";
+
+    public static final String ARGUMENTS = "arguments";
+
+    public static final String DURATION_MS = "durationMs";
+
+    /** The name in the details of what a tool answered when it did not do what it was asked. */
+    public static final String TOOL_ERROR = "toolError";
+
     private static final JsonMapper JSON = JsonMapper.shared();
 
     private final AuditEntryRepository entries;

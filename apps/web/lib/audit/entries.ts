@@ -39,6 +39,7 @@ export const ACTIONS = {
   "event.replay": "Replay an event",
   "delivery.retry": "Retry a delivery",
   "delivery.bulk_retry": "Retry what failed at a destination",
+  "mcp.tool_call": "Call a tool of the MCP server",
   read: "Read",
 } as const satisfies Record<AuditAction, string>
 
@@ -51,6 +52,7 @@ export function actionLabel(action: string): string {
 export const ACTORS = [
   { value: "user", label: "A user" },
   { value: "api_key", label: "An API key" },
+  { value: "mcp", label: "An AI agent" },
   { value: "system", label: "Postfly" },
 ] as const satisfies readonly { value: AuditActorType; label: string }[]
 
@@ -67,7 +69,8 @@ export function resultLabel(result: string): string {
 }
 
 /**
- * Who did it, in words: the email address of a user, the prefix of a key, or Postfly itself.
+ * Who did it, in words: the email address of a user, the prefix of a key, that of the key of an
+ * AI agent, or Postfly itself.
  * A sign-in that failed for an address that no account has has nobody, and the address that
  * was typed is not kept.
  */
@@ -77,6 +80,8 @@ export function actorOf(entry: Pick<AuditEntry, "actorType" | "actorLabel">): st
       return entry.actorLabel ?? "An unknown address"
     case "api_key":
       return entry.actorLabel ? `API key ${entry.actorLabel}` : "An API key"
+    case "mcp":
+      return entry.actorLabel ? `AI agent, key ${entry.actorLabel}` : "An AI agent"
     case "system":
       return "Postfly"
     default:
