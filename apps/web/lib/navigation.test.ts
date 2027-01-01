@@ -8,6 +8,7 @@ import * as navigation from "./navigation"
 import {
   ACTIVITY_PATH,
   AGENTS_PATH,
+  AI_PATH,
   API_KEYS_PATH,
   breadcrumbs,
   connectionPath,
@@ -314,9 +315,10 @@ describe("the addresses of the pages of the sources", () => {
 })
 
 describe("the tabs of the settings", () => {
-  test("start with the settings themselves, then the agents and the activity", () => {
+  test("start with the settings themselves, then the AI, the agents and the activity", () => {
     expect(SETTINGS_TABS.map((tab) => [tab.title, tab.href])).toEqual([
       ["General", SETTINGS_NAV.href],
+      ["AI", AI_PATH],
       ["AI agents", AGENTS_PATH],
       ["Activity", ACTIVITY_PATH],
     ])
@@ -344,6 +346,10 @@ describe("the tabs of the settings", () => {
     expect(breadcrumbs(AGENTS_PATH)).toEqual([
       { title: "Settings", href: "/settings" },
       { title: "AI agents" },
+    ])
+    expect(breadcrumbs(AI_PATH)).toEqual([
+      { title: "Settings", href: "/settings" },
+      { title: "AI" },
     ])
   })
 })

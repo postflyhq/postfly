@@ -916,11 +916,18 @@ Whole stack, built from the checkout:
   revoked key stays in the list, as the API keeps it, without the button that revokes it.
 - The settings are pages with tabs at their top (`SETTINGS_TABS`, `SettingsTabs`). A tab is a
   link to a page of its own, not a tab of Base UI, which would have no address. `/settings` has
-  the API keys and the instance, `/settings/agents` how an AI agent connects, and
-  `/settings/activity` the audit log: a list as the events are, with its filters in the address
-  (`lib/audit/filters.ts`, `useAddressFilters`) and a page at a time by the cursor of the API.
-  The words of the actions, the actors and the results are in `lib/audit/entries.ts`, and its
-  test fails when the API has one that they lack.
+  the API keys and the instance, `/settings/ai` the AI features, `/settings/agents` how an AI
+  agent connects, and `/settings/activity` the audit log: a list as the events are, with its
+  filters in the address (`lib/audit/filters.ts`, `useAddressFilters`) and a page at a time by
+  the cursor of the API. The words of the actions, the actors and the results are in
+  `lib/audit/entries.ts`, and its test fails when the API has one that they lack.
+- The page of the AI features (`AiFeatures`) has what `/api/ai/status` says, and what goes to
+  the model of a webhook by the settings, in plain words (`lib/settings/ai.ts`). `Test
+  connection` asks the model through the API (`TestAi`), and shows what it answered and what was
+  sent to it (`sent`), as text and as nothing else: the model writes whatever it writes. A test
+  counts for the daily limit, so the status is asked for again afterwards. While the features
+  are off, the page shows how to run Ollama next to Postfly: code blocks of `docs/ai.md`, word
+  for word (`ai.test.ts`), so a change goes into both.
 - The page of the agents (`ConnectAgent`) has the address of the MCP server, a key for an
   agent (`CreateKey` with `forAnAgent`, which may only read unless its reader chooses more),
   and how each client connects (`lib/settings/agents.ts`). Those examples are code blocks of
