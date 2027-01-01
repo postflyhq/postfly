@@ -43,12 +43,16 @@ export const API_KEYS_PATH = "/settings#api-keys"
 /** The page of the audit log: what was done through the API. */
 export const ACTIVITY_PATH = "/settings/activity"
 
+/** The page that connects an AI agent to the MCP server. */
+export const AGENTS_PATH = "/settings/agents"
+
 /** A page of the settings, which the tabs at their top lead to. */
 export type SettingsTab = { title: string; href: string }
 
 /** The pages of the settings, in the order of their tabs. */
 export const SETTINGS_TABS: readonly SettingsTab[] = [
   { title: "General", href: SETTINGS_NAV.href },
+  { title: "AI agents", href: AGENTS_PATH },
   { title: "Activity", href: ACTIVITY_PATH },
 ]
 
@@ -88,6 +92,9 @@ export const RETRY_GUIDE = `${DOCS_URL}/deliveries#sending-again`
 /** Where the guides say what an API key is, and what it can do. */
 export const API_KEY_GUIDE = `${DOCS_URL}/api#an-api-key`
 
+/** Where the guides say how an AI agent connects to the MCP server of Postfly. */
+export const AGENTS_GUIDE = `${DOCS_URL}/agents/mcp#connecting-an-agent`
+
 /** Where the guides say how long Postfly keeps an event, and how to change it. */
 export const OLD_EVENTS_GUIDE = `${DOCS_URL}/configuration#old-events`
 
@@ -101,6 +108,7 @@ export const GUIDES = [
   RETRY_POLICY_GUIDE,
   RETRY_GUIDE,
   API_KEY_GUIDE,
+  AGENTS_GUIDE,
   OLD_EVENTS_GUIDE,
 ]
 
@@ -199,6 +207,7 @@ export type Crumb = { title: string; href?: string; named?: Named }
  */
 const BELOW: Record<string, (params: URLSearchParams) => Crumb> = {
   [EVENT_PATH]: (params) => ({ title: shortId(params.get("id") ?? "") || "Event" }),
+  [AGENTS_PATH]: () => ({ title: "AI agents" }),
   [ACTIVITY_PATH]: () => ({ title: "Activity" }),
   [NEW_SOURCE_PATH]: () => ({ title: "New source" }),
   [SOURCE_PATH]: (params) => {

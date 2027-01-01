@@ -25,14 +25,14 @@ key may do: a key that may only read, which is what a new key may, sees only the
 ## Connecting an agent
 
 In the web UI, **Settings** → **AI agents** has the address of the MCP server and creates a key
-for an agent, which may only read unless you tick **May change things too**. The key is shown
+for an agent, which may only read unless you choose **Read and write**. The key is shown
 once. Keep it where the agent runs, as `POSTFLY_API_KEY` in the examples below, and put the
 address of your Postfly in the place of `https://postfly.example.com`.
 
 ### Claude Code
 
 ```sh
-claude mcp add --transport http postfly https://postfly.example.com/mcp \
+claude mcp add --transport http postfly 'https://postfly.example.com/mcp' \
   --header "Authorization: Bearer $POSTFLY_API_KEY"
 ```
 

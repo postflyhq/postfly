@@ -774,10 +774,16 @@ Whole stack, built from the checkout:
   revoked key stays in the list, as the API keeps it, without the button that revokes it.
 - The settings are pages with tabs at their top (`SETTINGS_TABS`, `SettingsTabs`). A tab is a
   link to a page of its own, not a tab of Base UI, which would have no address. `/settings` has
-  the API keys and the instance, and `/settings/activity` the audit log: a list as the events
-  are, with its filters in the address (`lib/audit/filters.ts`, `useAddressFilters`) and a page
-  at a time by the cursor of the API. The words of the actions, the actors and the results are
-  in `lib/audit/entries.ts`, and its test fails when the API has one that they lack.
+  the API keys and the instance, `/settings/agents` how an AI agent connects, and
+  `/settings/activity` the audit log: a list as the events are, with its filters in the address
+  (`lib/audit/filters.ts`, `useAddressFilters`) and a page at a time by the cursor of the API.
+  The words of the actions, the actors and the results are in `lib/audit/entries.ts`, and its
+  test fails when the API has one that they lack.
+- The page of the agents (`ConnectAgent`) has the address of the MCP server, a key for an
+  agent (`CreateKey` with `forAnAgent`, which may only read unless its reader chooses more),
+  and how each client connects (`lib/settings/agents.ts`). Those examples are code blocks of
+  `docs/agents/mcp.md`, word for word (`agents.test.ts`), so a change goes into both. While the
+  instance serves no MCP server (`mcpEnabled`), the page says so and offers nothing else.
 - The page of an event shows what the audit log has about the event and its deliveries
   (`EventActivity`, with `event` of the API), a delivery by its number. A replay or a retry
   asks for it again, as for the event (`useEventRefresh`).

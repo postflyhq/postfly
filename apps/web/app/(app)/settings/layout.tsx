@@ -7,7 +7,7 @@ export default function SettingsLayout({ children }: Readonly<{ children: React.
     <>
       <PageHeader
         title="Settings"
-        description="The API keys, what this instance is, and what was done through the API."
+        description="The API keys, what this instance is, how an AI agent connects, and what was done through the API."
       />
       <SettingsTabs />
       {children}
