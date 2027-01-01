@@ -8,6 +8,9 @@ public enum ActorType {
     /** A program, by the API key that it sent. */
     API_KEY("api_key"),
 
+    /** An AI agent, through the MCP server, by the API key that it sent. */
+    MCP("mcp"),
+
     /** Postfly itself, with no request that it answers. */
     SYSTEM("system");
 

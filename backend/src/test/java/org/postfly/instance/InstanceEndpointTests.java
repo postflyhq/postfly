@@ -68,7 +68,7 @@ class InstanceEndpointTests {
         JsonNode instance = bodyOf(result);
         List<String> fields = new ArrayList<>();
         instance.propertyNames().forEach(fields::add);
-        assertThat(fields).containsExactly("version", "publicUrl", "retentionDays");
+        assertThat(fields).containsExactly("version", "publicUrl", "retentionDays", "mcpEnabled");
         assertThat(instance.get("version").stringValue())
                 .isEqualTo(version)
                 .matches("\\d+\\.\\d+\\.\\d+(-SNAPSHOT)?");
@@ -76,6 +76,9 @@ class InstanceEndpointTests {
         assertThat(instance.get("publicUrl").stringValue()).isEqualTo("http://localhost:8080");
         assertThat(instance.get("retentionDays").isInt()).isTrue();
         assertThat(instance.get("retentionDays").intValue()).isEqualTo(retention.days());
+        // The MCP server is on unless POSTFLY_MCP_ENABLED is false.
+        assertThat(instance.get("mcpEnabled").isBoolean()).isTrue();
+        assertThat(instance.get("mcpEnabled").booleanValue()).isTrue();
     }
 
     @Test
@@ -84,11 +87,12 @@ class InstanceEndpointTests {
                 new InstanceController(
                         "1.2.3",
                         PublicUrl.parse("https://postfly.example.test/"),
-                        new RetentionSettings(7, 90, LocalTime.of(4, 30)));
+                        new RetentionSettings(7, 90, LocalTime.of(4, 30)),
+                        false);
 
         // The address without the slash at its end.
         assertThat(controller.getInstance())
-                .isEqualTo(new InstanceView("1.2.3", "https://postfly.example.test", 7));
+                .isEqualTo(new InstanceView("1.2.3", "https://postfly.example.test", 7, false));
     }
 
     /** The web app shows the URL of a source by putting {@code /in/} and its slug after it. */

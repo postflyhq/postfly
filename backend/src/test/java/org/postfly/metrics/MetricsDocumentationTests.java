@@ -24,6 +24,8 @@ import org.junit.jupiter.api.Test;
 import org.postfly.IntegrationTest;
 import org.postfly.TestData;
 import org.postfly.delivery.DeliveryState;
+import org.postfly.mcp.ToolCallMetrics;
+import org.postfly.mcp.ToolCalls;
 import org.postfly.sources.DedupeMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -51,6 +53,8 @@ class MetricsDocumentationTests {
     @Autowired private MockMvcTester mvc;
 
     @Autowired private TestData data;
+
+    @Autowired private ToolCalls calls;
 
     @Value("${POSTFLY_METRICS_TOKEN}")
     private String token;
@@ -94,7 +98,7 @@ class MetricsDocumentationTests {
         }
 
         assertThat(table).isEqualTo(scrape.labelsByMetric());
-        assertThat(table).hasSize(5);
+        assertThat(table).hasSize(6);
     }
 
     @Test
@@ -111,6 +115,13 @@ class MetricsDocumentationTests {
                 .containsExactlyInAnyOrderElementsOf(states);
         assertThat(scrape.valuesOf("postfly_events_received_total", "result"))
                 .containsExactlyInAnyOrderElementsOf(inBackticksAfter("`result` is"));
+        List<String> results = inBackticksAfter("The `result` of a call of a tool is");
+        assertThat(results).containsExactlyInAnyOrderElementsOf(ToolCallMetrics.results());
+        assertThat(scrape.valuesOf("postfly_mcp_tool_calls_total", "result"))
+                .containsExactlyInAnyOrderElementsOf(results);
+        assertThat(scrape.valuesOf("postfly_mcp_tool_calls_total", "tool"))
+                .containsExactlyInAnyOrderElementsOf(
+                        calls.all().stream().map(tool -> tool.spec().name()).toList());
     }
 
     @Test

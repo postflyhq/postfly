@@ -8,5 +8,6 @@ package org.postfly.instance;
  *     end. The webhooks of a source go to this address, {@code /in/} and the slug of the source.
  * @param retentionDays how many days Postfly keeps an event, before it deletes the event with its
  *     deliveries
+ * @param mcpEnabled whether Postfly serves its MCP server, for AI agents, at {@code /mcp}
  */
-record InstanceView(String version, String publicUrl, int retentionDays) {}
+record InstanceView(String version, String publicUrl, int retentionDays, boolean mcpEnabled) {}

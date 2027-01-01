@@ -137,6 +137,20 @@ class JsonLogTests {
         }
     }
 
+    /**
+     * The MCP SDK warns of nothing when Postfly starts: of a key of its own, for instance, which
+     * the instances that share a database would not share ({@code NoRequestState}).
+     */
+    @Test
+    void mcpSdkWarnsOfNothingAtTheStart() {
+        assertThat(out)
+                .map(JSON::readTree)
+                .filteredOn(entry ->
+                        entry.at("/log/logger").asString().startsWith("io.modelcontextprotocol"))
+                .extracting(entry -> entry.at("/log/level").asString())
+                .doesNotContain("WARN", "ERROR");
+    }
+
     /** JSON from the first line: the log is set up before anything is logged. */
     @Test
     void firstLineIsThatOfTheStart() {

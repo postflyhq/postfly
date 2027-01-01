@@ -66,15 +66,15 @@ public class DestinationService {
             Set.of(NAME, URL, HEADERS, SIGNING_SECRET, TIMEOUT_MS, MAX_CONCURRENCY, PAUSED);
 
     /** The longest URL that can be entered, in characters. */
-    static final int URL_MAX = 2000;
+    public static final int URL_MAX = 2000;
 
     /** The shortest and the longest time that an attempt may be given, in milliseconds. */
-    static final int TIMEOUT_MS_MIN = 100;
+    public static final int TIMEOUT_MS_MIN = 100;
 
     public static final int TIMEOUT_MS_MAX = 60_000;
 
     /** The most deliveries that may be under way to one destination at once. */
-    static final int MAX_CONCURRENCY_MAX = 1000;
+    public static final int MAX_CONCURRENCY_MAX = 1000;
 
     static final String NO_SUCH_DESTINATION_MESSAGE = "There is no destination with this id.";
     static final String IN_USE_MESSAGE =

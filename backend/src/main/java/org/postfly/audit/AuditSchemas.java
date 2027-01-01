@@ -58,6 +58,10 @@ class AuditSchemas implements ApiSchemas {
                 .optional(AuditLog.DESTINATION_ID, id())
                 .optional(AuditLog.SUCCEEDED, truth())
                 .optional(AuditLog.STATUS_CODE, wholeNumber(100, 599))
+                .optional(AuditLog.TOOL, text())
+                .optional(AuditLog.ARGUMENTS, listOf(text()))
+                .optional(AuditLog.DURATION_MS, wholeNumber(0, Integer.MAX_VALUE))
+                .optional(AuditLog.TOOL_ERROR, text())
                 .schema();
     }
 }

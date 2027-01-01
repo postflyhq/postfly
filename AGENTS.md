@@ -94,7 +94,8 @@ Whole stack, built from the checkout:
   (`deliveries.md#sending-again`). `DocsLinksTests` follows every one, so reword a heading
   together with the links to it. A guide links a file outside `docs/`, such as `SECURITY.md`,
   by its address on GitHub (`https://github.com/postflyhq/postfly/blob/main/SECURITY.md`),
-  because the website publishes the guides alone. `DocsLinksTests` follows such a link too.
+  because the website publishes the guides alone. `DocsLinksTests` follows such a link too, and
+  fails on a link of a guide that leads out of `docs/` by a path.
 - A guide in `docs/` starts with front matter that has its `title` and a `description`, for the
   website that publishes the guides, and then with its heading, which is the title
   (`GuidesTests`). A description is one or two sentences, wrapped as YAML continues a line.
@@ -137,7 +138,8 @@ Whole stack, built from the checkout:
   `ON CONFLICT DO NOTHING`), the pages of the list of events and of the audit log (they look
   into JSON and compare a pair of values), the delivery queue (`FOR UPDATE SKIP LOCKED`, guarded
   updates, the database's clock), the retries of failed deliveries (`INSERT ... SELECT` with
-  `ON CONFLICT DO NOTHING`), the lock reads (`FOR KEY SHARE`, `FOR NO KEY UPDATE` before a
+  `ON CONFLICT DO NOTHING`, and what a dry run of `bulk_retry` finds, by their condition), the
+  lock reads (`FOR KEY SHARE`, `FOR NO KEY UPDATE` before a
   source, a destination or a connection is changed, and `FOR UPDATE SKIP LOCKED` before old
   events are deleted), the oldest events (`LIMIT`), the deletion of the oldest entries of the
   audit log (`LIMIT`, `FOR UPDATE SKIP LOCKED`), the lock for creating the first user
@@ -147,9 +149,10 @@ Whole stack, built from the checkout:
   back as an entity, the note of its use could undo its revocation). Don't turn one into
   changes of an entity.
 - An entity that Hibernate never updates is `@Immutable`: `Event`, `Delivery`,
-  `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry` and `InstanceSetting`. A
-  delivery changes only through the statements in `DeliveryRepository`, a session only through
-  those in `SessionRepository`, an API key only through those in `ApiKeyRepository`.
+  `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry`, `InstanceSetting` and
+  `McpConfirmation`. A delivery changes only through the statements in `DeliveryRepository`, a
+  session only through those in `SessionRepository`, an API key only through those in
+  `ApiKeyRepository`.
 - A value inside an entity, such as JSON or an encrypted value, is replaced and never edited in
   place. Its converter says so with `@Immutable`, which spares Hibernate a copy of the value for
   every row it reads. `PersistenceMappingTests` checks this rule and the one before it.
@@ -289,7 +292,7 @@ Whole stack, built from the checkout:
   Spring Security's `csrf()` test helper: it swaps the token store of the application that all
   tests share for one that keeps tokens in a servlet session.
 - Nothing starts a servlet session (`HttpSession`). `SecurityConfig` has one set of rules for
-  each kind of URL: `/in/**`, `/api/**` and everything else.
+  each kind of URL: `/in/**`, `/api/**`, `/mcp` and everything else.
 - A sign-in is a row in `sessions`. The browser has its token in the cookie `postfly_session`,
   the row has only the SHA-256 of the token. `SessionAuthenticationFilter` signs a request in
   by the cookie, for `/api/**` only. Nothing about a sign-in is kept in memory, so that it
@@ -297,11 +300,11 @@ Whole stack, built from the checkout:
   over HTTP and sends the cookie back (`TestAdmin`).
 - A program is let in by an API key: `Authorization: Bearer pf_...`. The table `api_keys` has
   only the SHA-256 of the key, and the key is shown once, when it is created.
-  `ApiKeyAuthenticationFilter` reads the header, for `/api/**` only and before the CSRF check.
-  A request with that header is answered by its key alone: its cookie counts for nothing, and
-  a wrong key is `401` whatever the request asks for. A request that a key let in needs no CSRF
-  token. Nothing about a key is kept in memory, so a revocation holds at every instance from
-  the next request on.
+  `ApiKeyAuthenticationFilter` reads the header, for `/api/**` and `/mcp` only, and before the
+  CSRF check. A request with that header is answered by its key alone: its cookie counts for
+  nothing, and a wrong key is `401` whatever the request asks for. A request that a key let in
+  needs no CSRF token. Nothing about a key is kept in memory, so a revocation holds at every
+  instance from the next request on.
 - A controller gets who a request comes from with `@AuthenticationPrincipal`: `SignedIn` for a
   user, `ApiKeyHolder` for a key. What takes a user and no key is named in `SecurityConfig`
   (`FOR_USERS_ONLY`): the API keys themselves, because a key that could create keys would
@@ -417,18 +420,20 @@ Whole stack, built from the checkout:
   transaction around them, so that it holds one database connection at a time. What it shows
   can be a moment apart. An event that is deleted between two questions is left out.
 - `GET /api/instance` says what the web app has to know of the instance: its version, its
-  public URL (`POSTFLY_PUBLIC_URL`, `PublicUrl`) and how many days it keeps an event
-  (`POSTFLY_RETENTION_DAYS`, `RetentionSettings`). Postfly only shows that address, as the
-  start of the URL of a source. Nothing sends to it, redirects to it or holds a request
-  against it, and no message repeats the setting: an address can have a password in it.
+  public URL (`POSTFLY_PUBLIC_URL`, `PublicUrl`), how many days it keeps an event
+  (`POSTFLY_RETENTION_DAYS`, `RetentionSettings`) and whether it serves its MCP server
+  (`POSTFLY_MCP_ENABLED`). Postfly only shows that address, as the start of the URL of a
+  source. Nothing sends to it, redirects to it or holds a request against it, and no message
+  repeats the setting: an address can have a password in it.
 - The stats (`/api/stats`) are counted when they are asked for and never kept, so that they
   are right at every instance. Each number reads the deliveries that are in one or two states,
   through the partial index of those states (`deliveries_due`, `deliveries_inflight`,
   `deliveries_failed`), and costs by what waits or failed. A number that takes reading every
   delivery, such as how many succeeded, does not go there: the web UI asks again and again.
   What counts as failed is what a bulk retry retries, a failed delivery that nothing repeats
-  (`countFailedByDestination`, `retryFailed` and `lockEventsOfFailed` of `DeliveryRepository`
-  go by one condition).
+  (`countFailedByDestination`, `findLatestFailed`, `retryFailed`, `lockEventsOfFailed`,
+  `countFailed`, `findFailedIds`, `retryFailedAmong` and `lockEventsOfFailedAmong` of
+  `DeliveryRepository` go by one condition).
 - The activity (`/api/stats/activity`) counts the webhooks and the attempts of a period, in
   parts that begin at the hours and the days of the time zone that the request names
   (`Period`). It is counted when it is asked for and never kept, like the stats. Each count
@@ -445,14 +450,15 @@ Whole stack, built from the checkout:
   `enabled` count for it.
 - A failed delivery is retried once: while no delivery repeats it. The unique index
   `deliveries_retry_of` holds that against two requests at the same moment, and it is what
-  makes a bulk retry safe to ask for twice. A retry goes through `DeliveryRepository.retry`
-  or `retryFailed` and nothing else.
+  makes a bulk retry safe to ask for twice. A retry goes through `DeliveryRepository.retry`,
+  `retryFailed` or `retryFailedAmong` and nothing else.
 - What stores deliveries for an event that arrived earlier first keeps what they belong to
   from being deleted, in the order in which a deletion takes it: the source
   (`lockAgainstDeletion`), then the event, then the connections. Deleting a source takes its
   events and its connections with it. A transaction that held one of those and waited for
   another would wait for a deletion that waits for it. Old events are deleted without their
-  source, so a retry keeps its events too (`lockIfPresent`, `lockEventsOfFailed`).
+  source, so a retry keeps its events too (`lockIfPresent`, `lockEventsOfFailed`,
+  `lockEventsOfFailedAmong`).
 - Old events are deleted by `Retention`, 1,000 at a time, each batch in a transaction of its
   own. A batch locks in the same order: the sources, the events (`lockForDeletion`, which
   skips what something holds: a replay or a retry is not waited for, and the event waits for
@@ -478,7 +484,9 @@ Whole stack, built from the checkout:
   of a source are sent to, and a URL can have a token in it.
 - `SecretSweepTests` fills an instance with a secret of every kind, through the API, and looks
   for each one in every answer, in the log, in what the database keeps, in the audit log and in
-  what the destinations are sent. It fails until a new operation is asked there. A new kind of
+  what the destinations are sent. It fails until a new operation is asked there. An agent calls
+  every tool of the MCP server there too, and it fails until a new tool is called, and when what
+  came from outside is in the answer of a tool but under `untrustedPayload`. A new kind of
   secret is noted there, with the places that may have it.
 - The headers of a destination are secrets as a whole. An answer has their names
   (`headerNames`) and no part of a value. Because nobody can read them back, a change sets or
@@ -495,6 +503,54 @@ Whole stack, built from the checkout:
   reads these headers itself. The server's own handling of them stays off
   (`server.forward-headers-strategy: none`): it rewrites the headers of every request, and a
   webhook is stored with the headers that it came with.
+
+### MCP server
+
+- `/mcp` is the MCP server, for AI agents (`McpServers`, `POSTFLY_MCP_ENABLED`). It speaks both
+  eras of the protocol at one address: a `POST` whose `MCP-Protocol-Version` is a revision
+  after those with a handshake goes to the server of the latest revision, every other `POST` to
+  the stateless server of the handshake, and any other method is `405`. Spring AI's starter
+  serves one era, so both servers are built from its transports, and nothing of its
+  auto-configuration is used. The server of the latest revision hands out no state of a request
+  and refuses one that a client sends (`NoRequestState`): no tool asks a client for more, and
+  the codec of the SDK would sign with a key of each process, which other instances lack.
+- It lets in an API key alone (`mcpSecurity` in `SecurityConfig`): a sign-in counts for
+  nothing, and a request needs no CSRF token. A request that has an `Origin` must come from
+  the public URL (`McpOriginFilter`), so that no page elsewhere reaches it through a browser on
+  the machine of an agent. Its errors are those of the API (`ApiErrorResolver`).
+- A tool is an `McpTool` bean, and `ToolCalls` calls it for both servers. `tools/list` has the
+  tools whose scope the key has. A call of another one is refused (`insufficient_scope`) and
+  noted as `denied`. A tool runs as the agent (`McpAgent`, actor type `mcp`), so what it
+  changes through a service is noted by that service, as for the API, and the call itself is
+  noted as `mcp.tool_call`, with the names of its arguments and never their values.
+- A tool does what a request of the API does, through the same service, and gives it its
+  arguments as `JsonFields`, so that it checks what the API checks. Its schema has tight bounds,
+  and the SDK holds the arguments to it before the tool runs: a call that does not fit is
+  neither noted nor counted, as a request that the API cannot use, and the log of the SDK that
+  would repeat it is off (`ToolInputValidator` in `application.yml`).
+- A tool that changes something has the scope `write`, says what it does with the hints of the
+  protocol (`Hints`: destructive, idempotent, open world), and answers the thing as it is now.
+  An argument that names a thing by its id is called by the thing (`eventId`,
+  `destinationId`), as the bodies of the API name it. A tool that creates a thing takes the
+  fields of the API but its secrets, under their names (`WriteToolsTests`): no tool takes or
+  answers a secret, and the web UI sets them.
+- `bulk_retry` takes two calls. The first is a dry run: it changes nothing, and keeps what it
+  found (`McpConfirmation`) with a random token, of which the table has the SHA-256 alone. The
+  second gives the token back, and retries exactly the deliveries of the dry run that nothing
+  repeats yet (`retryFailedAmong`): for the key that made the dry run, with its arguments, once
+  and within 5 minutes. A token that does not fit is refused with the same words whatever is
+  wrong with it (`confirmation_invalid`), and is used up. A dry run deletes those that expired.
+  `BulkRetryToolTests` tries every way in which a token can be wrong.
+- The limit of calls (`ToolCallLimit`, 120 a minute for a key) is kept in memory, at each
+  instance: it keeps an agent in a loop from keeping the database busy, and guards nothing. A
+  call that it refuses is not noted.
+- A tool answers a summary in a line and the result as structured content. No result has a
+  secret. What came from outside Postfly is under `untrustedPayload`, so that an agent reads it
+  as data: the path, the query, the headers and the body of a webhook, and what a destination
+  answered (`DeliveryRows`). A summary and the rest of a result have none of it. A body is cut
+  at `POSTFLY_MCP_MAX_BODY_BYTES`, before a character and never inside one, and is in Base64
+  where it is no UTF-8 (`ShownBody`). The calls are counted in `postfly_mcp_tool_calls_total`,
+  by tool and result (`ToolCallMetrics`).
 
 ### OpenAPI
 
@@ -718,10 +774,16 @@ Whole stack, built from the checkout:
   revoked key stays in the list, as the API keeps it, without the button that revokes it.
 - The settings are pages with tabs at their top (`SETTINGS_TABS`, `SettingsTabs`). A tab is a
   link to a page of its own, not a tab of Base UI, which would have no address. `/settings` has
-  the API keys and the instance, and `/settings/activity` the audit log: a list as the events
-  are, with its filters in the address (`lib/audit/filters.ts`, `useAddressFilters`) and a page
-  at a time by the cursor of the API. The words of the actions, the actors and the results are
-  in `lib/audit/entries.ts`, and its test fails when the API has one that they lack.
+  the API keys and the instance, `/settings/agents` how an AI agent connects, and
+  `/settings/activity` the audit log: a list as the events are, with its filters in the address
+  (`lib/audit/filters.ts`, `useAddressFilters`) and a page at a time by the cursor of the API.
+  The words of the actions, the actors and the results are in `lib/audit/entries.ts`, and its
+  test fails when the API has one that they lack.
+- The page of the agents (`ConnectAgent`) has the address of the MCP server, a key for an
+  agent (`CreateKey` with `forAnAgent`, which may only read unless its reader chooses more),
+  and how each client connects (`lib/settings/agents.ts`). Those examples are code blocks of
+  `docs/agents/mcp.md`, word for word (`agents.test.ts`), so a change goes into both. While the
+  instance serves no MCP server (`mcpEnabled`), the page says so and offers nothing else.
 - The page of an event shows what the audit log has about the event and its deliveries
   (`EventActivity`, with `event` of the API), a delivery by its number. A replay or a retry
   asks for it again, as for the event (`useEventRefresh`).
@@ -829,7 +891,10 @@ Whole stack, built from the checkout:
   `revalidate = false`, which the build answers once, such as the index of the search at
   `/api/search`. Nothing else that needs a server is there (`static-export.test.ts`).
 - The guides are the files of `docs/`, read where they are (`dir: "../../docs"` in
-  `lib/source.ts`) and never copied into `apps/www`. A file outside `apps/www` finds none of
+  `lib/source.ts`) and never copied into `apps/www`. A guide can be in a folder, such as
+  `docs/agents/mcp.md`: its page is `/docs/agents/mcp`, the sidebar names it by that path, and a
+  link from it to a guide outside the folder starts with `../`, as GitHub reads it. What lists
+  the guides lists the folders too. A file outside `apps/www` finds none of
   its packages, which pnpm installs in `apps/www/node_modules`, so a compiled guide imports
   nothing: a guide is Markdown without components, and the Markdown that Fumadocs renders
   again for each page is off (`includeProcessedMarkdown: false`).

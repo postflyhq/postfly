@@ -31,14 +31,42 @@ import { CodeBlock } from "@/components/code-block"
 import { SubmitButton } from "@/components/submit-button"
 import { fieldOf, messageOf } from "@/lib/api/errors"
 import { $api } from "@/lib/api/query"
+import { AGENT_ACCESS, KEY_VARIABLE } from "@/lib/settings/agents"
 import { ACCESS, DEFAULT_ACCESS, headerOf, scopesOf } from "@/lib/settings/keys"
+
+/** What the form says, for a key of a program or of an AI agent. */
+const WORDS = {
+  program: {
+    button: "Create API key",
+    title: "Create an API key",
+    description:
+      "Postfly makes a key and shows it once. A program that sends it can do what you choose here, and no key can manage the keys.",
+    placeholder: "deploy script",
+    access: ACCESS,
+    sender: "A program",
+    keep: (name: string) => `Copy it now and keep it where ${name} can read it.`,
+  },
+  agent: {
+    button: "Create a key for an agent",
+    title: "Create a key for an agent",
+    description:
+      "Postfly makes a key and shows it once. The agent sends it to the MCP server, and sees the tools of what you choose here.",
+    placeholder: "Claude Code",
+    access: AGENT_ACCESS,
+    sender: "The agent",
+    keep: (name: string) => `Copy it now and keep it where ${name} runs, as ${KEY_VARIABLE}.`,
+  },
+}
 
 /**
  * The button that creates an API key, and the form that names it and says what it may do. The
  * answer is the one place where the API shows a key. It is on the screen until the question is
  * closed, and kept nowhere after that.
+ *
+ * @param forAnAgent whether the key is for an AI agent, which the form says in its words
  */
-export function CreateKey() {
+export function CreateKey({ forAnAgent = false }: { forAnAgent?: boolean }) {
+  const words = forAnAgent ? WORDS.agent : WORDS.program
   const id = useId()
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -69,7 +97,7 @@ export function CreateKey() {
         create.reset()
       }}
     >
-      <DialogTrigger render={<Button />}>Create API key</DialogTrigger>
+      <DialogTrigger render={<Button />}>{words.button}</DialogTrigger>
       {created === undefined ? (
         <DialogContent className="sm:max-w-md">
           <form
@@ -80,11 +108,8 @@ export function CreateKey() {
             }}
           >
             <DialogHeader>
-              <DialogTitle>Create an API key</DialogTitle>
-              <DialogDescription>
-                Postfly makes a key and shows it once. A program that sends it can do what you
-                choose here, and no key can manage the keys.
-              </DialogDescription>
+              <DialogTitle>{words.title}</DialogTitle>
+              <DialogDescription>{words.description}</DialogDescription>
             </DialogHeader>
             <Field data-invalid={atName || undefined}>
               <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
@@ -92,7 +117,7 @@ export function CreateKey() {
                 id={`${id}-name`}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="deploy script"
+                placeholder={words.placeholder}
                 aria-invalid={atName || undefined}
               />
               <FieldError>{atName ? refused : undefined}</FieldError>
@@ -110,7 +135,7 @@ export function CreateKey() {
                   }
                 }}
               >
-                {ACCESS.map((choice) => (
+                {words.access.map((choice) => (
                   <FieldLabel key={choice.value} htmlFor={`${id}-${choice.value}`}>
                     <Field orientation="horizontal">
                       <RadioGroupItem
@@ -143,13 +168,12 @@ export function CreateKey() {
           <DialogHeader>
             <DialogTitle>The new API key</DialogTitle>
             <DialogDescription>
-              Copy it now and keep it where {created.name} can read it. Postfly does not show it
-              again.
+              {words.keep(created.name)} Postfly does not show it again.
             </DialogDescription>
           </DialogHeader>
           <CodeBlock label="The new API key" what="the key" text={created.key} wrapped />
           <p className="text-sm text-muted-foreground">
-            A program sends it with every request, in the header{" "}
+            {words.sender} sends it with every request, in the header{" "}
             <code className="font-mono text-xs">{headerOf("<key>")}</code>.
           </p>
           <DialogFooter>

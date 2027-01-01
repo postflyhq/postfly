@@ -32,6 +32,8 @@ In a checkout of the repository that is `deploy/.env`.
 | `POSTFLY_AUDIT_RETENTION_DAYS` | `90` | How many days Postfly keeps an entry of the audit log. Older entries are deleted. See below. |
 | `POSTFLY_DESTINATIONS_ALLOW_PRIVATE` | `true` | Whether Postfly sends to addresses that are not on the public internet. See below. |
 | `POSTFLY_DESTINATIONS_ALLOWLIST` | empty | If set, the only hosts and addresses that Postfly sends to. See below. |
+| `POSTFLY_MCP_ENABLED` | `true` | Whether Postfly serves its MCP server at `/mcp`, for AI agents. See below. |
+| `POSTFLY_MCP_MAX_BODY_BYTES` | `8192` | How many bytes of the body of a webhook a tool of the MCP server shows, at most. See below. |
 | `POSTFLY_METRICS_TOKEN` | empty | Token with which Prometheus reads the metrics. Without it, they are closed. See below. |
 | `POSTFLY_LOG_FORMAT` | `text` | Form of the log: `text`, or `json` for a JSON object on each line. See below. |
 
@@ -565,6 +567,26 @@ fails, and send it no requests while readiness fails. The Compose file in `deplo
 readiness. `/actuator/health` asks what both of them ask, for a check that knows only that
 address.
 
+## The MCP server
+
+> [!NOTE]
+> Coming in the next release: the MCP server.
+
+Postfly serves an MCP server at `/mcp`, below [the public URL](#the-public-url). Through it an
+AI agent, such as Claude Code, reads and changes what Postfly has, with an API key: it lets in
+no sign-in of the web UI, and a key that may only read sees only the tools that read. A browser
+page gets in only from the public URL itself. An agent that calls more than 120 tools in a
+minute, with one key at one instance, is told to wait. [AI agents (MCP)](agents/mcp.md) says how
+to connect an agent, and what its tools do.
+
+A tool that shows a webhook shows the start of its body, up to `POSTFLY_MCP_MAX_BODY_BYTES`
+bytes, and says whether it cut the rest. With `0` it shows none of it. What a webhook brought
+is under `untrustedPayload` in the answer of a tool, so that the agent reads it as data: anyone
+who knows the URL of a source can send one.
+
+With `POSTFLY_MCP_ENABLED=false`, Postfly has no MCP server, and the API takes its keys as
+before.
+
 ## Metrics
 
 Postfly answers its metrics at `/actuator/prometheus`, in the text format of Prometheus. They
@@ -600,6 +622,7 @@ actuator.
 | `postfly_delivery_duration_seconds` | none | How long the attempts took, a histogram. |
 | `postfly_queue_due` | none | How many deliveries are due now. |
 | `postfly_queue_oldest_due_seconds` | none | For how long the delivery that waited the longest has been due. |
+| `postfly_mcp_tool_calls_total` | `tool`, `result` | Calls of the tools of [the MCP server](#the-mcp-server), by what came of them. |
 
 - **`source` is the id of the source,** as the API and the log name it. It is never the slug:
   the slug is the address that the webhooks of the source go to. A webhook to a slug that
@@ -624,6 +647,12 @@ actuator.
   paused. Every instance answers for the whole queue, so take the largest of the instances
   and do not add them up: `max(postfly_queue_oldest_due_seconds)`. With nothing due, both are
   `0`. When the database does not answer, they are `NaN`.
+- **`tool` is the name of a tool,** and every tool is counted from `0`. The `result` of a call
+  of a tool is `ok`, `invalid`, `denied`, `limited` or `error`: the tool did what it was asked;
+  it refused what it was given, such as an id that names nothing; the key lacks the scope that
+  the tool takes; the key called too many tools; or Postfly failed at it, by a fault of its
+  own. A call whose arguments do not fit the tool, such as one that the tool does not take, is
+  refused before the tool and not counted.
 
 A queue that grows, or a delivery that is due for long, means that the workers do not keep up
 or that a destination takes them no faster: a destination has a limit on the requests under

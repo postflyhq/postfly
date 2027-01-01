@@ -114,6 +114,7 @@ not change payloads, send alerts or bring webhooks to a laptop through a tunnel.
 | [Security](docs/security.md) | HTTPS with Caddy, the secrets, and where Postfly may send. |
 | [Backup and upgrade](docs/backup-and-upgrade.md) | What to back up, and how to move to a new version. |
 | [The API](docs/api.md) | Everything that a program can ask and tell Postfly. |
+| [AI agents (MCP)](docs/agents/mcp.md) | Connect an AI agent, and what its tools do. |
 | [Adding a verifier](docs/adding-a-verifier.md) | Signature verification for another provider. |
 
 ## Contributing

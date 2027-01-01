@@ -71,7 +71,7 @@ public class ConnectionService {
      * How many filter rules a connection can have. Every event of the source is held against every
      * one of them while it is received.
      */
-    static final int MAX_RULES = 100;
+    public static final int MAX_RULES = 100;
 
     /** How long the filter rules of a connection can be, in bytes of JSON. */
     static final int MAX_RULES_BYTES = 64 * 1024;

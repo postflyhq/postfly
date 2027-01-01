@@ -3,6 +3,7 @@ package org.postfly;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,7 +40,7 @@ class GuidesTests {
         List<String> titles = new ArrayList<>();
         for (Path guide : guides()) {
             String text = Files.readString(guide);
-            String name = guide.getFileName().toString();
+            String name = nameOf(guide);
             assertThat(text).as(name).startsWith("---\n");
             int end = text.indexOf("\n---\n", 3);
             assertThat(end).as("%s has an end of its front matter", name).isPositive();
@@ -77,7 +78,7 @@ class GuidesTests {
             String text = Files.readString(guide);
             String title =
                     (String) yaml(text.substring(4, text.indexOf("\n---\n", 3))).get("title");
-            String name = guide.getFileName().toString();
+            String name = nameOf(guide);
 
             assertThat(readme)
                     .as("the README lists %s", name)
@@ -90,7 +91,7 @@ class GuidesTests {
             listed.add(name);
         }
 
-        assertThat(readme.split("\\]\\(docs/[\\w-]+\\.md\\) +\\|", -1))
+        assertThat(readme.split("\\]\\(docs/[\\w/-]+\\.md\\) +\\|", -1))
                 .as("a row for each guide, and no other")
                 .hasSize(listed.size() + 1);
     }
@@ -115,7 +116,7 @@ class GuidesTests {
 
         for (Path guide : guides()) {
             assertThat(unreleasedProblems(Files.readString(guide), released))
-                    .as(guide.getFileName().toString())
+                    .as(nameOf(guide))
                     .isEmpty();
         }
     }
@@ -167,9 +168,14 @@ class GuidesTests {
 
     private static List<Path> guides() throws IOException {
         assumeTrue(Files.exists(DOCS), "the docs are not next to the backend");
-        try (Stream<Path> docs = Files.list(DOCS)) {
+        try (Stream<Path> docs = Files.walk(DOCS)) {
             return docs.filter(page -> page.toString().endsWith(".md")).sorted().toList();
         }
+    }
+
+    /** The name of a guide, in a folder of docs/ if it is in one: {@code agents/mcp.md}. */
+    private static String nameOf(Path guide) {
+        return DOCS.relativize(guide).toString().replace(File.separatorChar, '/');
     }
 
     @SuppressWarnings("unchecked")

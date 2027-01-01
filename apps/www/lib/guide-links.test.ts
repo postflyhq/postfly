@@ -7,7 +7,9 @@ import { describe, expect, test } from "vitest"
 import { fromHere, remarkGuideLinks } from "./guide-links"
 
 const DOCS = new URL("../../../docs/", import.meta.url)
-const GUIDES = readdirSync(DOCS).filter((file) => file.endsWith(".md"))
+const GUIDES = readdirSync(DOCS, { recursive: true })
+  .map(String)
+  .filter((file) => file.endsWith(".md"))
 
 const link = (url: string): Link => ({
   type: "link",
@@ -69,9 +71,11 @@ describe("the links between the guides", () => {
     { baseUrl: "/docs" }
   )
   const links = GUIDES.flatMap((file) =>
-    [...readFileSync(new URL(file, DOCS), "utf8").matchAll(/\]\(([\w-]+\.md)(#[\w-]+)?\)/g)].map(
-      ([, target, hash = ""]) => ({ file, target: target!, hash })
-    )
+    [
+      ...readFileSync(new URL(file, DOCS), "utf8").matchAll(
+        /\]\(((?:\.\.\/|[\w-]+\/)*[\w-]+\.md)(#[\w-]+)?\)/g
+      ),
+    ].map(([, target, hash = ""]) => ({ file, target: target!, hash }))
   )
 
   test("are many", () => {
@@ -81,11 +85,13 @@ describe("the links between the guides", () => {
 
   test("lead to the page of the guide that they name, at the heading", () => {
     for (const { file, target, hash } of links) {
-      const page = source.getPage([file.replace(/\.md$/, "")])
+      const page = source.getPage(file.replace(/\.md$/, "").split("/"))
+      // What the link leads to, from the folder of the guide that has it.
+      const guide = new URL(target, new URL(file, "file:///docs/")).pathname
 
       expect(page, file).toBeDefined()
       expect(source.resolveHref(fromHere(target + hash), page!), `${file}: ${target}`).toBe(
-        `/docs/${target.replace(/\.md$/, "")}${hash}`
+        `${guide.replace(/\.md$/, "")}${hash}`
       )
     }
   })

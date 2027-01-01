@@ -450,7 +450,8 @@ A page has up to `limit` events: 50 by itself, 200 at most.
 {
   "version": "0.1.0",
   "publicUrl": "https://postfly.example.com",
-  "retentionDays": 90
+  "retentionDays": 90,
+  "mcpEnabled": true
 }
 ```
 
@@ -462,6 +463,8 @@ A page has up to `limit` events: 50 by itself, 200 at most.
 - `retentionDays` is how many days Postfly keeps an event. After that it deletes the event with
   its deliveries. It is what `POSTFLY_RETENTION_DAYS` says, see
   [Old events](configuration.md#old-events).
+- `mcpEnabled` is whether Postfly serves its MCP server, for AI agents, at `/mcp`. It is what
+  `POSTFLY_MCP_ENABLED` says, see [The MCP server](configuration.md#the-mcp-server).
 
 ## The audit log
 
@@ -486,7 +489,7 @@ entries about the event and its deliveries, such as a replay or a refused retry.
 
 | Parameter | The entries that |
 |---|---|
-| `actorType` | were done by `user`, `api_key` or `system` |
+| `actorType` | were done by `user`, `api_key`, `mcp` or `system` |
 | `action` | are of this action, see [Actions](#actions) |
 | `targetType` | were done to a thing of this kind: `user`, `api_key`, `source`, `destination`, `connection`, `event` or `delivery` |
 | `targetId` | were done to the thing with this id |
@@ -518,10 +521,14 @@ A page has up to `limit` entries: 50 by itself, 200 at most. The pages go on as 
 }
 ```
 
-- **`actorType`** is who did it: a `user`, an `api_key`, or Postfly itself, `system`.
-  `actorId` is the id of the user or of the key, and `actorLabel` the email address of the user
-  or the prefix of the key. A sign-in that failed for an address that no account has has
-  neither: the address that was typed is not kept.
+- **`actorType`** is who did it: a `user`, an `api_key`, an AI agent through the MCP server
+  (`mcp`, by its API key), or Postfly itself, `system`. `actorId` is the id of the user or of
+  the key, and `actorLabel` the email address of the user or the prefix of the key. A sign-in
+  that failed for an address that no account has has neither: the address that was typed is
+  not kept.
+- **An agent** is noted twice for a change: the change, as `mcp`, and the call of its tool,
+  `mcp.tool_call`. A tool that only reads is noted once, as its call. A call whose arguments do
+  not fit the tool is not noted, as a request that the API cannot use is not.
 - **`action`** is what was done, or asked for. `targetType` and `targetId` are the thing that it
   was done to: a new thing, or the thing in the URL. `targetId` is `null` where there is no such
   thing, such as a refused request whose URL has no id.
@@ -556,6 +563,7 @@ A page has up to `limit` entries: 50 by itself, 200 at most. The pages go on as 
 | `event.replay` | An event was sent again. | `count`, how many deliveries were stored |
 | `delivery.retry` | A failed delivery was sent again. | `eventId`, and the `retryId` of the new delivery |
 | `delivery.bulk_retry` | The failed deliveries to a destination were sent again. Its target is the destination. | `count` |
+| `mcp.tool_call` | An agent called a tool of the MCP server. It has no target. | `tool`, its name; `arguments`, the names of the arguments that the tool takes and was given; `durationMs`; `toolError`, the code of the error if the tool refused what it was given; and for a key that lacks the scope, `scope` |
 | `read` | A request that only reads was refused. It has no target. | |
 
 ## The OpenAPI document

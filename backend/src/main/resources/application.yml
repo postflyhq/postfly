@@ -94,6 +94,11 @@ postfly:
     # Host names, IP addresses and address blocks, with commas between them. If set, Postfly
     # sends to nothing else.
     allowlist: ${POSTFLY_DESTINATIONS_ALLOWLIST:}
+  mcp:
+    # Whether Postfly serves its MCP server at /mcp, for AI agents. It lets in API keys only.
+    enabled: ${POSTFLY_MCP_ENABLED:true}
+    # How many bytes of the body of a webhook a tool shows, at most. 0 shows none of it.
+    max-body-bytes: ${POSTFLY_MCP_MAX_BODY_BYTES:8192}
   log:
     # text, or json for a JSON object on each line (Spring Boot's ECS format), with the ids that
     # a line is about as fields of their own. LogFormatPostProcessor turns it on.
@@ -119,6 +124,10 @@ logging:
     # values of the row that caused it. The error still reaches the code as an exception, and
     # that code decides what is safe to log.
     org.hibernate.orm.jdbc.error: "off"
+    # The MCP SDK would log every call whose arguments do not fit the schema of its tool. The
+    # agent gets the error, as a request of the API that cannot be used does, and the log does
+    # not: what it repeats of the arguments is whatever the agent wrote.
+    io.modelcontextprotocol.util.ToolInputValidator: "off"
   structured:
     ecs:
       service:

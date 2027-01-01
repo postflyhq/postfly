@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -128,6 +129,21 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
     List<FailedCount> countFailedByDestination();
 
     /**
+     * The deliveries to a destination that failed and were not sent again, the one that failed last
+     * first: those that {@link #countFailedByDestination} counts, through the partial index of the
+     * failed ones.
+     */
+    @Query(
+            """
+            select d from Delivery d
+            where d.destination.id = :destinationId
+              and d.state = FAILED
+              and not exists (select 1 from Delivery r where r.replayOf = d)
+            order by d.updatedAt desc, d.id desc
+            """)
+    List<Delivery> findLatestFailed(UUID destinationId, Limit limit);
+
+    /**
      * Stores a new delivery. A pending delivery is due at once, by the database's clock, which is
      * also the clock that later decides whether it is due. A filtered delivery is never due.
      *
@@ -238,6 +254,99 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
                     """,
             nativeQuery = true)
     int retryFailed(UUID destinationId, Instant since, Instant until);
+
+    /**
+     * How many deliveries {@link #retryFailed} would retry, with the same arguments.
+     *
+     * @param since for the deliveries that failed at this moment or later, or {@code null}
+     * @param until for the deliveries that failed before this moment, or {@code null}
+     */
+    @Query(
+            value =
+                    """
+                    SELECT count(*)
+                    FROM deliveries d
+                    WHERE d.destination_id = :destinationId
+                      AND d.state = 'FAILED'
+                      AND (CAST(:since AS timestamptz) IS NULL OR d.updated_at >= :since)
+                      AND (CAST(:until AS timestamptz) IS NULL OR d.updated_at < :until)
+                      AND NOT EXISTS (SELECT 1 FROM deliveries r WHERE r.replay_of = d.id)
+                    """,
+            nativeQuery = true)
+    long countFailed(UUID destinationId, Instant since, Instant until);
+
+    /**
+     * The ids of the deliveries that {@link #retryFailed} would retry, with the same arguments, in
+     * the order in which it retries them, the oldest first, and no more than {@code limit}.
+     */
+    @Query(
+            value =
+                    """
+                    SELECT d.id
+                    FROM deliveries d
+                    WHERE d.destination_id = :destinationId
+                      AND d.state = 'FAILED'
+                      AND (CAST(:since AS timestamptz) IS NULL OR d.updated_at >= :since)
+                      AND (CAST(:until AS timestamptz) IS NULL OR d.updated_at < :until)
+                      AND NOT EXISTS (SELECT 1 FROM deliveries r WHERE r.replay_of = d.id)
+                    ORDER BY d.id
+                    LIMIT :limit
+                    """,
+            nativeQuery = true)
+    List<UUID> findFailedIds(UUID destinationId, Instant since, Instant until, int limit);
+
+    /**
+     * Retries the failed deliveries to a destination that nothing repeats yet, among these: those
+     * that a dry run found ({@link #findFailedIds}). A delivery of them that was retried since
+     * then, or that is gone, is left out. As {@link #retryFailed}, in the order of the deliveries
+     * that the retries repeat.
+     *
+     * @return how many deliveries were retried
+     */
+    @Transactional
+    @Modifying
+    @Query(
+            value =
+                    """
+                    INSERT INTO deliveries
+                      (event_id, connection_id, destination_id, state, origin, replay_of,
+                       next_attempt_at)
+                    SELECT d.event_id, d.connection_id, d.destination_id, 'PENDING',
+                           'manual_retry', d.id, now()
+                    FROM deliveries d
+                    WHERE d.destination_id = :destinationId
+                      AND d.id IN (:ids)
+                      AND d.state = 'FAILED'
+                      AND NOT EXISTS (SELECT 1 FROM deliveries r WHERE r.replay_of = d.id)
+                    ORDER BY d.id
+                    ON CONFLICT (replay_of) WHERE origin = 'manual_retry' DO NOTHING
+                    """,
+            nativeQuery = true)
+    int retryFailedAmong(UUID destinationId, Collection<UUID> ids);
+
+    /**
+     * Keeps the events of the deliveries that {@link #retryFailedAmong} would retry, with the same
+     * arguments, from being deleted until the calling transaction ends, as {@link
+     * #lockEventsOfFailed} does for {@link #retryFailed}.
+     *
+     * @return the ids of those events, each one once
+     */
+    @Query(
+            value =
+                    """
+                    SELECT id FROM events
+                    WHERE id IN (
+                      SELECT d.event_id
+                      FROM deliveries d
+                      WHERE d.destination_id = :destinationId
+                        AND d.id IN (:ids)
+                        AND d.state = 'FAILED'
+                        AND NOT EXISTS (SELECT 1 FROM deliveries r WHERE r.replay_of = d.id))
+                    ORDER BY id
+                    FOR KEY SHARE
+                    """,
+            nativeQuery = true)
+    List<UUID> lockEventsOfFailedAmong(UUID destinationId, Collection<UUID> ids);
 
     /**
      * Keeps the events of the deliveries that {@link #retryFailed} would retry, with the same

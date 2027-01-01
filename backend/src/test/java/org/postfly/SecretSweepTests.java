@@ -30,6 +30,7 @@ import org.postfly.common.Header;
 import org.postfly.delivery.AttemptRunner;
 import org.postfly.delivery.Delivery;
 import org.postfly.delivery.DeliveryRepository;
+import org.postfly.mcp.ToolCalls;
 import org.postfly.openapi.ServedDocument;
 import org.postfly.openapi.ServedDocument.Operation;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +48,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Whether a secret gets out. Each test fills an instance with a secret of every kind that there is,
@@ -99,6 +101,8 @@ class SecretSweepTests {
     private static final String ANSWER_COOKIE = "sweep-answer-cookie-Zx5cV6bN7mQ8";
     private static final String ANSWER_TEXT = "sweep-answer-text-We9rT0yU1iO2";
 
+    private static final String MCP = "/mcp";
+
     private static final String A = "/a/";
     private static final String B = "/b/";
 
@@ -113,6 +117,8 @@ class SecretSweepTests {
     @Autowired private DeliveryRepository deliveries;
 
     @Autowired private AttemptRunner runner;
+
+    @Autowired private ToolCalls calls;
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
@@ -144,6 +150,11 @@ class SecretSweepTests {
     private String destinationB;
     private String connectionToA;
     private String eventId;
+    private String agent;
+    private String agentId;
+
+    /** The calls of the tools of the MCP server, by the number of their exchange. */
+    private final Map<Integer, ToolCall> toolCalls = new HashMap<>();
 
     @BeforeEach
     @AfterEach
@@ -189,6 +200,12 @@ class SecretSweepTests {
             return "request %d, %s %s (%d)".formatted(number, method, path, status);
         }
     }
+
+    /**
+     * A call of a tool of the MCP server: the tool, the key that called it, and what the audit log
+     * is to note of it, each entry as its action and its result.
+     */
+    private record ToolCall(String tool, String keyId, List<String> noted) {}
 
     /**
      * A text that must not get out, and the places that have it because they are there for it. Any
@@ -462,6 +479,95 @@ class SecretSweepTests {
         admin(mvc.get().uri("/api/events/" + ownHeaderEventId));
         withKey(mvc.get().uri("/api/events/" + ownHeaderEventId), key);
 
+        // An agent, with a key that may read and write, calls every tool of the MCP server. What
+        // came from outside Postfly is in its answers, under untrustedPayload.
+        Exchange agentKey =
+                admin(
+                        json(
+                                mvc.post().uri("/api/api-keys"),
+                                "{\"name\": \"agent\", \"scopes\": [\"read\", \"write\"]}"));
+        agent = agentKey.json().get("key").asString();
+        agentId = idOf(agentKey);
+        secret("the API key of an agent", agent).shownBy(agentKey, Part.BODY);
+        secret("the hash of the key of the agent", sha256(agent)).stored();
+        tool(agent, "get_overview", "{}");
+        tool(agent, "search_events", "{\"sourceId\": \"%s\"}".formatted(sourceId));
+        Exchange event = tool(agent, "get_event", "{\"eventId\": \"%s\"}".formatted(eventId));
+        bodyText.shownBy(event, Part.BODY);
+        answerText.shownBy(event, Part.BODY);
+        tool(agent, "get_stats", "{\"period\": \"7d\", \"timeZone\": \"Europe/Berlin\"}");
+        String toA = "{\"destinationId\": \"%s\"}".formatted(destinationA);
+        String toB = "{\"destinationId\": \"%s\"}".formatted(destinationB);
+        tool(agent, "pause_destination", toA, "destination.pause ok");
+        tool(agent, "resume_destination", toA, "destination.resume ok");
+        // The key may only read.
+        tool(key, "pause_destination", toA);
+        // The deliveries of a replay fail, and the agent looks into them and retries them.
+        tool(agent, "replay_event", "{\"eventId\": \"%s\"}".formatted(eventId), "event.replay ok");
+        stub.answer(answered(500), answered(500));
+        deliverWhatIsDue();
+        Exchange failedAtA = tool(agent, "list_failed_deliveries", toA);
+        String delivery =
+                "{\"deliveryId\": \"%s\"}"
+                        .formatted(
+                                structured(failedAtA)
+                                        .at("/byDestination/0/latest/0/id")
+                                        .asString());
+        answerText.shownBy(tool(agent, "get_delivery", delivery), Part.BODY);
+        answerText.shownBy(tool(agent, "explain_failure", delivery), Part.BODY);
+        tool(agent, "retry_delivery", delivery, "delivery.retry ok");
+        Exchange dryRun = tool(agent, "bulk_retry", toB);
+        String token = structured(dryRun).get("confirmationToken").asString();
+        secret("a token that confirmed a bulk retry", token).shownBy(dryRun, Part.BODY);
+        secret("the hash of that token, which goes when it is used", sha256(token));
+        Exchange unconfirmed = tool(agent, "bulk_retry", toB);
+        String left = structured(unconfirmed).get("confirmationToken").asString();
+        secret("a token of a dry run that nobody confirmed", left).shownBy(unconfirmed, Part.BODY);
+        secret("the hash of that token", sha256(left)).stored();
+        String confirmation =
+                "{\"destinationId\": \"%s\", \"confirmationToken\": \"%s\"}"
+                        .formatted(destinationB, token);
+        tool(agent, "bulk_retry", confirmation, "delivery.bulk_retry ok");
+        tool(agent, "bulk_retry", confirmation);
+        // What the agent makes, with no secret: the web UI sets those.
+        String agentsSource =
+                structured(
+                                tool(
+                                        agent,
+                                        "create_source",
+                                        "{\"name\": \"Agent's\", \"verifier\": \"github\"}",
+                                        "source.create ok"))
+                        .get("id")
+                        .asString();
+        String agentsDestination =
+                structured(
+                                tool(
+                                        agent,
+                                        "create_destination",
+                                        "{\"name\": \"C\", \"url\": \"%s\"}"
+                                                .formatted(stub.url("/c/hooks")),
+                                        "destination.create ok"))
+                        .get("id")
+                        .asString();
+        String agentsConnection =
+                structured(
+                                tool(
+                                        agent,
+                                        "create_connection",
+                                        "{\"sourceId\": \"%s\", \"destinationId\": \"%s\"}"
+                                                .formatted(agentsSource, agentsDestination),
+                                        "connection.create ok"))
+                        .get("id")
+                        .asString();
+        tool(
+                agent,
+                "update_connection_filters",
+                """
+                {"connectionId": "%s", "filterRules": [{"header": "X-GitHub-Event", "op": "exists"}]}
+                """
+                        .formatted(agentsConnection),
+                "connection.update ok");
+
         // What a scraper reads of all this.
         ask(
                 mvc.get()
@@ -536,6 +642,28 @@ class SecretSweepTests {
         Set<String> noted = new TreeSet<>();
         List<String> problems = new ArrayList<>();
         for (Exchange exchange : exchanges) {
+            ToolCall call = toolCalls.get(exchange.number());
+            if (call != null) {
+                List<String> entries =
+                        exchange.noted().stream()
+                                .map(entry -> entry.action() + " " + entry.result())
+                                .toList();
+                if (!entries.equals(call.noted())) {
+                    problems.add(
+                            "%s, a call of %s, is noted as %s, not as %s"
+                                    .formatted(
+                                            exchange.line(), call.tool(), entries, call.noted()));
+                }
+                for (Noted entry : exchange.noted()) {
+                    if (!entry.actorType().equals("mcp")
+                            || !Objects.equals(entry.actorId(), call.keyId())) {
+                        problems.add(
+                                "%s is noted as done by %s"
+                                        .formatted(exchange.line(), entry.row()));
+                    }
+                }
+                continue;
+            }
             Optional<Operation> operation = operationOf(exchange);
             boolean changing = operation.isPresent() && !exchange.method().equals("GET");
             boolean done = exchange.status() / 100 == 2;
@@ -614,12 +742,14 @@ class SecretSweepTests {
         for (Exchange exchange : exchanges) {
             for (Noted entry : exchange.noted()) {
                 Set<String> names = new TreeSet<>(entry.details().propertyNames());
-                Set<String> said =
+                // The row of a call of a tool has what a refused call has too.
+                boolean whatever =
                         entry.result().equals("ok")
-                                ? inTheGuide.get(entry.action())
-                                : Set.of("operation", "scope");
+                                || entry.action().equals(AuditAction.MCP_TOOL_CALL.value());
+                Set<String> said =
+                        whatever ? inTheGuide.get(entry.action()) : Set.of("operation", "scope");
                 assertThat(said).as(entry.row()).isNotNull().containsAll(names);
-                if (entry.result().equals("ok")) {
+                if (whatever) {
                     seen.computeIfAbsent(entry.action(), action -> new TreeSet<>()).addAll(names);
                 }
             }
@@ -628,6 +758,76 @@ class SecretSweepTests {
         // A request that only reads is noted when it is refused, and never as done.
         inTheGuide.remove(AuditAction.READ.value());
         assertThat(seen).as("the details of each change").isEqualTo(inTheGuide);
+    }
+
+    @Test
+    void everyToolOfTheMcpServerIsCalledAndAnswersWhatItIsThereFor() {
+        fill();
+
+        Set<String> answered = new TreeSet<>();
+        toolCalls.forEach((number, call) -> {
+            JsonNode result = exchanges.get(number).json().get("result");
+            if (!(result.has("isError") && result.get("isError").asBoolean())) {
+                answered.add(call.tool());
+            }
+        });
+        Set<String> all = new TreeSet<>();
+        calls.all().forEach(tool -> all.add(tool.spec().name()));
+
+        assertThat(answered).isEqualTo(all);
+        assertThat(all).hasSizeGreaterThan(15);
+    }
+
+    /**
+     * What came from outside Postfly, the body and the headers of a webhook and what a destination
+     * answered, is in the answer of a tool under untrustedPayload alone, which tells an agent to
+     * read it as data. The summary and the rest of the result have none of it.
+     */
+    @Test
+    void whatCameFromOutsideIsInTheAnswerOfAToolAsAnUntrustedPayloadAlone() {
+        fill();
+
+        List<String> outside = List.of(BODY_TEXT, ANSWER_TEXT, "sweep-delivery-1");
+        Set<String> inAPayload = new TreeSet<>();
+        for (Map.Entry<Integer, ToolCall> call : toolCalls.entrySet()) {
+            Exchange exchange = exchanges.get(call.getKey());
+            JsonNode result = exchange.json().get("result");
+            JsonNode content = result.get("content");
+            String summary = content.get(0).get("text").asString();
+            JsonNode rest = result.get("structuredContent").deepCopy();
+            String payloads = payloadsTakenOut(rest);
+            for (String text : outside) {
+                assertThat(summary).as("the summary of %s", exchange.line()).doesNotContain(text);
+                assertThat(rest.toString())
+                        .as("the result of %s", exchange.line())
+                        .doesNotContain(text);
+                if (payloads.contains(text)) {
+                    inAPayload.add(text);
+                }
+            }
+            if (content.size() > 1) {
+                assertThat(JSON.readTree(content.get(1).get("text").asString()))
+                        .as("the text of the result of %s is the result", exchange.line())
+                        .isEqualTo(result.get("structuredContent"));
+            }
+        }
+
+        assertThat(inAPayload).containsExactlyInAnyOrderElementsOf(outside);
+    }
+
+    /** Takes every {@code untrustedPayload} out of the node, and gives what they had, as text. */
+    private static String payloadsTakenOut(JsonNode node) {
+        StringBuilder taken = new StringBuilder();
+        if (node instanceof ObjectNode object) {
+            JsonNode payload = object.remove("untrustedPayload");
+            if (payload != null) {
+                taken.append(payload).append('\n');
+            }
+        }
+        for (JsonNode child : node) {
+            taken.append(payloadsTakenOut(child));
+        }
+        return taken.toString();
     }
 
     /**
@@ -707,7 +907,9 @@ class SecretSweepTests {
                 attempts++;
             }
         }
-        assertThat(attempts).as("two that failed, two retries, two of the replay").isEqualTo(6);
+        assertThat(attempts)
+                .as("two that failed, two retries, two of the replay, two of the agent's replay")
+                .isEqualTo(8);
         JsonNode own = admin(mvc.get().uri("/api/events/" + ownHeaderEventId)).json();
         assertThat(own.get("verified").asBoolean()).as("it was signed in that header").isTrue();
         assertThat(hidden(own.get("headers"))).containsExactly(OWN_SIGNATURE_HEADER);
@@ -795,7 +997,9 @@ class SecretSweepTests {
         }
 
         assertThat(problems).isEmpty();
-        assertThat(stub.requests()).as("a test request and six deliveries").hasSize(7);
+        assertThat(stub.requests())
+                .as("a test request, six deliveries and the two of the agent's replay")
+                .hasSize(9);
     }
 
     // Requests
@@ -850,6 +1054,41 @@ class SecretSweepTests {
                         audit.added());
         exchanges.add(exchange);
         return exchange;
+    }
+
+    /**
+     * Calls a tool of the MCP server as an agent does, and keeps what the audit log is to note of
+     * the call: the changes that the tool makes through a service, each as its action, then the
+     * call itself.
+     */
+    private Exchange tool(String key, String name, String arguments, String... changes) {
+        Exchange exchange =
+                withKey(
+                        json(
+                                mvc.post()
+                                        .uri(MCP)
+                                        .header(
+                                                HttpHeaders.ACCEPT,
+                                                "application/json, text/event-stream"),
+                                """
+                                {"jsonrpc": "2.0", "id": %d, "method": "tools/call",
+                                 "params": {"name": "%s", "arguments": %s}}
+                                """
+                                        .formatted(exchanges.size(), name, arguments)),
+                        key);
+        String keyId = key.equals(agent) ? agentId : this.keyId;
+        List<String> noted = new ArrayList<>();
+        for (String change : changes) {
+            noted.add(change);
+        }
+        noted.add("mcp.tool_call " + (key.equals(agent) ? "ok" : "denied"));
+        toolCalls.put(exchange.number(), new ToolCall(name, keyId, noted));
+        return exchange;
+    }
+
+    /** The result of a tool, as it answered it. */
+    private static JsonNode structured(Exchange exchange) {
+        return exchange.json().at("/result/structuredContent");
     }
 
     private static String emailAnd(String password) {

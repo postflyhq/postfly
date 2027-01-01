@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
  * belong here: this is asked for again and again while someone has the web UI open.
  */
 @Service
-class StatsService {
+public class StatsService {
 
     private final DeliveryRepository deliveries;
 
@@ -32,7 +32,7 @@ class StatsService {
         this.deliveries = deliveries;
     }
 
-    Stats now() {
+    public Stats now() {
         Map<DeliveryState, Long> waiting = new EnumMap<>(DeliveryState.class);
         for (WaitingCount row : deliveries.countWaitingByState()) {
             waiting.put(row.state(), row.count());

@@ -32,6 +32,12 @@ public enum AuditAction {
     DELIVERY_BULK_RETRY("delivery.bulk_retry", TargetType.DESTINATION),
 
     /**
+     * A call of a tool of the MCP server. The details name the tool. A tool that changes something
+     * notes its change as well, as the request of the API does.
+     */
+    MCP_TOOL_CALL("mcp.tool_call", null),
+
+    /**
      * A request that only reads. It is noted only when it is refused, and the details name its
      * operation.
      */

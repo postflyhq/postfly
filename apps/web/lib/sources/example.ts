@@ -18,7 +18,8 @@ export const EXAMPLE_BODY = '{"hello":"world"}'
 export const SECRET_PLACEHOLDER = "the secret of this source"
 
 /** A text as one word of a shell, whatever is in it. */
-const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
+/** The text as one word for the shell, whatever is in it. */
+export const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
 
 /** The hashes of the `hmac` verifier, as `openssl dgst` calls them. */
 const DIGESTS: Record<string, string> = { sha1: "-sha1", sha256: "-sha256", sha512: "-sha512" }

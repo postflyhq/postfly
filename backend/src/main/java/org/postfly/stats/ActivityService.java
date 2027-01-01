@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service;
  * period, and not by what the database holds.
  */
 @Service
-class ActivityService {
+public class ActivityService {
 
     /** Of two sources with as many webhooks, the one whose id is first as a text comes first. */
     private static final Comparator<SourceEvents> MOST_FIRST =
@@ -47,7 +47,7 @@ class ActivityService {
      * @param period the period, back from now
      * @param zone the time zone whose hours and days the parts of the period begin at
      */
-    Activity of(Period period, ZoneId zone) {
+    public Activity of(Period period, ZoneId zone) {
         List<Instant> bounds = period.bounds(clock.instant(), zone);
         Instant[] array = bounds.toArray(Instant[]::new);
         int count = bounds.size() - 1;

@@ -19,7 +19,7 @@ import java.util.Optional;
  * hour alone is left out. When it is put back, a part with the hour that it has twice is an hour
  * longer.
  */
-enum Period {
+public enum Period {
     /** The last 24 hours, an hour a part. */
     DAY("24h", 24, 1),
     /** The last 7 days, 6 hours a part. */
@@ -40,16 +40,16 @@ enum Period {
     }
 
     /** The names of the periods, in their order. */
-    static List<String> names() {
+    public static List<String> names() {
         return Arrays.stream(values()).map(Period::getName).toList();
     }
 
     /** The period with this name, or empty if there is none. */
-    static Optional<Period> named(String name) {
+    public static Optional<Period> named(String name) {
         return Arrays.stream(values()).filter(period -> period.name.equals(name)).findFirst();
     }
 
-    String getName() {
+    public String getName() {
         return name;
     }
 

@@ -53,13 +53,17 @@ export function llmsIndex(sidebar: PageTree.Root, listOf: (node: PageTree.Node) 
 /**
  * A guide in `/llms-full.txt`: its Markdown without the front matter, with the address of its
  * page below its title. A link to another guide names its file, as GitHub reads it
- * (`deliveries.md#sending-again`), and `pageOf` gives the page that it goes to.
+ * (`deliveries.md#sending-again`, `../api.md` from a guide in a folder), and `pageOf` gives the
+ * page that it goes to.
  */
 export function guideText(markdown: string, url: string, pageOf: (file: string) => string) {
   const text = markdown
     .replace(/^---\n[\s\S]*?\n---\n+/, "")
     .replace(/^(# .+\n)/, `$1\nURL: ${siteUrl(url)}\n`)
-    .replace(/\]\(([\w-]+\.md(?:#[\w-]+)?)\)/g, (_, file: string) => `](${pageOf(file)})`)
+    .replace(
+      /\]\(((?:\.\.\/|[\w-]+\/)*[\w-]+\.md(?:#[\w-]+)?)\)/g,
+      (_, file: string) => `](${pageOf(file)})`
+    )
 
   if (!text.startsWith("# ")) throw new Error(`The guide at ${url} does not start with its title.`)
   return text.trimEnd()
