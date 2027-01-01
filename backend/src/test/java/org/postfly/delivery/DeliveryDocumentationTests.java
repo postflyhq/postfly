@@ -274,6 +274,26 @@ class DeliveryDocumentationTests {
                 .containsExactly("id", "state");
     }
 
+    @Test
+    void whatTheGuidesSayAboutTheEndOfAWaitIsWhatTheCodeDoes() throws IOException {
+        String text = guide.replaceAll("\\s+", " ");
+        String retries = Files.readString(GUIDE.resolveSibling("retries.md"));
+
+        assertThat(text)
+                .contains(
+                        "When the time is up, the attempt has failed,** as one that timed out: the"
+                                + " delivery is tried again on the schedule of its connection,"
+                                + " unless that was its last attempt, and says what went wrong: "
+                                + AckService.LATE_ERROR
+                                + " Postfly finds it within "
+                                + DeliveryWorker.PUT_BACK_INTERVAL.toSeconds()
+                                + " seconds")
+                .contains("It says what went wrong: " + AckService.FAILED_ERROR);
+        assertThat(retries)
+                .contains("| No acknowledgement in time | It is tried again. |")
+                .contains("(deliveries.md#acknowledging-later)");
+    }
+
     /**
      * The errors that the guide lists for an acknowledgement, each as its status, a space and its
      * code, or none where there is no guide: a copy of the backend alone has no docs.

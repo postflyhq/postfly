@@ -4,6 +4,7 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -40,6 +41,11 @@ import tools.jackson.databind.JsonNode;
  * attempt. It is noted on the attempt that took the delivery. Sent again, the same acknowledgement
  * is answered as the first one was and changes nothing. An acknowledgement that comes while the
  * answer {@code 202} is still on its way is held for a while, until the delivery awaits it.
+ *
+ * <p>When the time for the acknowledgement is up, the attempt counts as failed, and as one to try
+ * again: the destination may have lost the work. The worker ends such waits ({@link
+ * #endLateWaits}), and an acknowledgement that comes later ends its own wait so, before it is
+ * refused. The answer does not depend on when the worker last looked.
  */
 @Service
 public class AckService {
@@ -54,6 +60,12 @@ public class AckService {
 
     /** What a delivery that its destination acknowledged as failed says went wrong. */
     static final String FAILED_ERROR = "The destination acknowledged the delivery as failed.";
+
+    /** What a delivery says went wrong whose destination did not acknowledge it in time. */
+    static final String LATE_ERROR = "The destination did not acknowledge the delivery in time.";
+
+    /** How many late waits {@link #endLateWaits} looks for at a time. */
+    static final int LATE_AT_A_TIME = 100;
 
     static final String NOT_AWAITING = "not_awaiting_ack";
 
@@ -170,7 +182,8 @@ public class AckService {
             target = afterTheAnswer(target, hash);
         }
         if (target.state() == DeliveryState.AWAITING_ACK) {
-            Optional<DeliveryState> entered = end(target, hash, ack);
+            Optional<DeliveryState> entered =
+                    end(target, hash, ack.status(), ack.message(), ack.retry(), false);
             if (entered.isPresent()) {
                 log.info(
                         "Delivery {} was acknowledged as {}, after attempt {}",
@@ -179,11 +192,62 @@ public class AckService {
                         target.attemptCount());
                 return new Acked(target.id(), entered.get());
             }
-            // Something ended the wait first: another acknowledgement, or the end of the time
-            // for it. The answer goes by what it left.
+            // Something ended the wait first, another acknowledgement or the worker, or the time
+            // for it is up. The answer goes by what that left.
             target = matching(id, hash);
+            if (target.state() == DeliveryState.AWAITING_ACK) {
+                endLate(target);
+                target = matching(id, hash);
+            }
         }
         return repeated(target, ack);
+    }
+
+    /**
+     * Ends the waits whose time is up, as failed attempts that are tried again on the schedule of
+     * their connections, or fail for good after the last one. The worker calls this as it looks for
+     * abandoned deliveries.
+     *
+     * @return how many waits it ended
+     */
+    public int endLateWaits() {
+        int ended = 0;
+        List<UUID> late;
+        int endedOfThese;
+        do {
+            late = deliveries.findLateForAck(LATE_AT_A_TIME);
+            endedOfThese = 0;
+            for (UUID id : late) {
+                Optional<AckTarget> target = deliveries.findForAck(id).map(AckTarget::of);
+                if (target.isPresent() && endLate(target.get())) {
+                    endedOfThese++;
+                }
+            }
+            ended += endedOfThese;
+            // A full batch has more behind it, unless none of it could be ended here: then what
+            // is left waits for the next look.
+        } while (late.size() == LATE_AT_A_TIME && endedOfThese > 0);
+        return ended;
+    }
+
+    /**
+     * Ends the wait of a delivery whose time to be acknowledged is up.
+     *
+     * @return whether it ended it: not if the delivery awaits nothing, or its time is not up
+     */
+    private boolean endLate(AckTarget target) {
+        byte[] hash = target.ackTokenHash();
+        if (target.state() != DeliveryState.AWAITING_ACK || hash == null) {
+            return false;
+        }
+        Optional<DeliveryState> entered = end(target, hash, AckStatus.EXPIRED, null, true, true);
+        entered.ifPresent(state ->
+                log.info(
+                        "Delivery {} was not acknowledged in time after attempt {}, and" + " is {}",
+                        target.id(),
+                        target.attemptCount(),
+                        state));
+        return entered.isPresent();
     }
 
     /** The answer to an acknowledgement of a delivery that awaits none. */
@@ -208,29 +272,41 @@ public class AckService {
     }
 
     /**
-     * Ends the wait as the acknowledgement says, and notes it on the attempt.
+     * Ends the wait as an acknowledgement says, or as the end of its time does, and notes that on
+     * the attempt.
      *
+     * @param status what came of the wait
+     * @param message what the destination said, if it said something
+     * @param retry whether a failure is to be tried again
+     * @param late whether the time for the acknowledgement must be up, or must not be
      * @return the state that the delivery entered, or empty if it no longer awaited this
-     *     acknowledgement
+     *     acknowledgement, or if its time was not as {@code late} says
      */
-    private Optional<DeliveryState> end(AckTarget target, byte[] hash, Ack ack) {
+    private Optional<DeliveryState> end(
+            AckTarget target,
+            byte[] hash,
+            AckStatus status,
+            @Nullable String message,
+            boolean retry,
+            boolean late) {
+        String error = late ? LATE_ERROR : FAILED_ERROR;
         DeliveryState state;
         Duration wait = null;
-        if (ack.status() == AckStatus.SUCCEEDED) {
+        if (status == AckStatus.SUCCEEDED) {
             state = DeliveryState.SUCCEEDED;
-        } else if (!ack.retry()) {
+        } else if (!retry) {
             state = DeliveryState.FAILED;
         } else {
             DeliveryOutcome outcome =
                     RetryRules.decide(
-                            new AttemptResult.Failure(FAILED_ERROR, true, null),
+                            new AttemptResult.Failure(error, true, null),
                             target.attemptCount(),
                             AttemptRunner.retryPolicy(target.connection()),
                             clock.instant(),
                             roll.getAsDouble());
-            if (outcome instanceof DeliveryOutcome.Retry retry) {
+            if (outcome instanceof DeliveryOutcome.Retry again) {
                 state = DeliveryState.RETRYING;
-                wait = retry.delay();
+                wait = again.delay();
             } else {
                 state = DeliveryState.FAILED;
             }
@@ -238,35 +314,38 @@ public class AckService {
         Duration delay = wait;
         Boolean ended =
                 transaction.execute(tx -> {
-                    boolean changed =
-                            switch (state) {
-                                case SUCCEEDED ->
-                                        deliveries.ackSucceeded(
-                                                target.id(), target.attemptCount(), hash);
-                                case RETRYING ->
-                                        deliveries.ackRetry(
-                                                target.id(),
-                                                target.attemptCount(),
-                                                hash,
-                                                FAILED_ERROR,
-                                                delay);
-                                default ->
-                                        deliveries.ackFailed(
-                                                target.id(),
-                                                target.attemptCount(),
-                                                hash,
-                                                FAILED_ERROR);
-                            };
+                    boolean changed;
+                    if (late) {
+                        changed =
+                                deliveries.endLateWait(
+                                        target.id(), target.attemptCount(), hash, error, delay);
+                    } else {
+                        changed =
+                                switch (state) {
+                                    case SUCCEEDED ->
+                                            deliveries.ackSucceeded(
+                                                    target.id(), target.attemptCount(), hash);
+                                    case RETRYING ->
+                                            deliveries.ackRetry(
+                                                    target.id(),
+                                                    target.attemptCount(),
+                                                    hash,
+                                                    error,
+                                                    delay);
+                                    default ->
+                                            deliveries.ackFailed(
+                                                    target.id(),
+                                                    target.attemptCount(),
+                                                    hash,
+                                                    error);
+                                };
+                    }
                     if (!changed) {
                         return false;
                     }
-                    attempts.noteAck(
-                            target.id(),
-                            target.attemptCount(),
-                            ack.status().value(),
-                            ack.message());
+                    attempts.noteAck(target.id(), target.attemptCount(), status.value(), message);
                     metrics.entered(state, 1);
-                    metrics.acked(ack.status());
+                    metrics.acked(status);
                     return true;
                 });
         return Boolean.TRUE.equals(ended) ? Optional.of(state) : Optional.empty();

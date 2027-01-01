@@ -255,6 +255,10 @@ in the web UI, `asyncAck` in [the API](api.md#the-fields-of-a-destination).
   it, unless its settings give it another time (`ackTimeoutSeconds`), from 10 seconds to a day.
   Any other `2xx` answer says that the work is done, as at any destination, and what
   [Retries](retries.md) says about the other answers holds here too.
+- **When the time is up, the attempt has failed,** as one that timed out: the delivery is tried
+  again on the schedule of its connection, unless that was its last attempt, and says what went
+  wrong: The destination did not acknowledge the delivery in time. Postfly finds it within 30
+  seconds, and an acknowledgement that comes later is refused, also before then.
 - **A delivery that awaits an acknowledgement holds no place** among the requests at once to
   its destination. To keep an expensive consumer from getting too much at a time, give the
   destination a limit a minute, or let it answer `429` or `503` while it is busy.
@@ -280,7 +284,7 @@ curl -X POST "$ACK_URL" \
 
 - **`succeeded` delivers the delivery.** `failed` fails it, and with `"retry": true` it is tried
   again on the schedule of its connection, see [Retries](retries.md), unless that was its last
-  attempt. Its error says that the destination acknowledged it as failed.
+  attempt. It says what went wrong: The destination acknowledged the delivery as failed.
 - **The answer is `200`, with the delivery as it is now:** `{"id": "...", "state": "SUCCEEDED"}`.
 - **The acknowledgement is noted on the attempt** that took the delivery, with its message,
   which the web UI shows as text. It is not in the audit log.
@@ -298,7 +302,7 @@ Postfly answers what it cannot take with an error in the form of [the API](api.m
 | `400` | `invalid_input` | A field cannot be used. `details.field` names it. |
 | `400` | `invalid_body` | The body is not a JSON object. |
 | `401` | `unauthenticated` | The token is not the one of the latest attempt of this delivery. Postfly does not say whether the delivery is there. |
-| `409` | `not_awaiting_ack` | The delivery awaits no acknowledgement, and this one is not the one that it got. `details.state` is its state. |
+| `409` | `not_awaiting_ack` | The delivery awaits no acknowledgement, or its time for one is up, and this one is not the one that it got. `details.state` is its state. |
 | `413` | `body_too_large` | The body is larger than 1 MiB. |
 | `415` | `unsupported_media_type` | The body is not sent as JSON (`Content-Type`). |
 | `429` | `rate_limited` | More than 600 acknowledgements came from the address in a minute. `Retry-After` says in how many seconds to send it again. |

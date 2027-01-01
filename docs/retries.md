@@ -13,7 +13,9 @@ how long it waits in between is set by the retry policy of the connection.
 
 | The attempt ends with | What happens to the delivery |
 |---|---|
-| A `2xx` status | It is delivered. |
+| A `2xx` status | It is delivered. At a destination that [acknowledges later](deliveries.md#acknowledging-later), a `202` awaits the acknowledgement instead. |
+| An acknowledgement that the work failed | It fails. With `"retry": true` in the acknowledgement, it is tried again. |
+| No acknowledgement in time | It is tried again. |
 | `408`, `429` or a `5xx` status | It is tried again. |
 | A timeout, or a connection that fails | It is tried again. |
 | Another `4xx` status | It fails. With `retryOn4xx` in the policy, it is tried again. |

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -737,16 +738,26 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
      * Ends the wait of a delivery whose destination acknowledged it as done.
      *
      * <p>This and the two methods after it change the delivery only while it awaits the
-     * acknowledgement of this attempt, with this token: it awaits an acknowledgement, its attempt
-     * count is the one that the acknowledgement was read with, and the hash is the one of its
-     * token. They return whether they changed it. {@code false} means that something else ended the
-     * wait first: another acknowledgement, or the end of the time for it.
+     * acknowledgement of this attempt, with this token, and its time for it is not up: it awaits an
+     * acknowledgement, its attempt count is the one that the acknowledgement was read with, the
+     * hash is the one of its token, and its {@code ack_deadline} is not over, by the database's
+     * clock. They return whether they changed it. {@code false} means that something else ended the
+     * wait first, another acknowledgement or the worker, or that the time is up.
      *
      * @param attemptNumber the delivery's attempt count when the acknowledgement was read
      * @param hash the SHA-256 of the token that the acknowledgement brought
      */
     default boolean ackSucceeded(UUID id, int attemptNumber, byte[] hash) {
-        return endWait(id, attemptNumber, hash, DeliveryState.SUCCEEDED.name(), null, false, 0) > 0;
+        return endWait(
+                        id,
+                        attemptNumber,
+                        hash,
+                        DeliveryState.SUCCEEDED.name(),
+                        null,
+                        false,
+                        0,
+                        false)
+                > 0;
     }
 
     /**
@@ -764,7 +775,8 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
                         DeliveryState.RETRYING.name(),
                         error,
                         true,
-                        delay.toMillis())
+                        delay.toMillis(),
+                        false)
                 > 0;
     }
 
@@ -775,12 +787,61 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
      * @param error what the delivery says went wrong, in Postfly's words
      */
     default boolean ackFailed(UUID id, int attemptNumber, byte[] hash, String error) {
-        return endWait(id, attemptNumber, hash, DeliveryState.FAILED.name(), error, false, 0) > 0;
+        return endWait(id, attemptNumber, hash, DeliveryState.FAILED.name(), error, false, 0, false)
+                > 0;
     }
 
     /**
-     * The statement behind {@link #ackSucceeded}, {@link #ackRetry} and {@link #ackFailed}, which
-     * are the ones to call. The status of the answer that took the delivery stays.
+     * The ids of the deliveries whose time to be acknowledged is up, by the database's clock, the
+     * longest overdue first.
+     *
+     * @param limit how many to return at most
+     */
+    @Query(
+            value =
+                    """
+                    SELECT id
+                    FROM deliveries
+                    WHERE state = 'AWAITING_ACK'
+                      AND ack_deadline < now()
+                    ORDER BY ack_deadline
+                    LIMIT :limit
+                    """,
+            nativeQuery = true)
+    List<UUID> findLateForAck(int limit);
+
+    /**
+     * Ends the wait of a delivery whose time to be acknowledged is up: it is due again after the
+     * delay, or it failed for good without one. It changes the delivery only while it awaits the
+     * acknowledgement of this attempt, as {@link #ackSucceeded} does, and only once the time is up.
+     *
+     * @param attemptNumber the delivery's attempt count when it was found
+     * @param hash the SHA-256 of the token of that attempt
+     * @param error what the delivery says went wrong, in Postfly's words
+     * @param delay the wait until the next attempt, or {@code null} if there is none
+     * @return whether it changed the delivery
+     */
+    default boolean endLateWait(
+            UUID id, int attemptNumber, byte[] hash, String error, @Nullable Duration delay) {
+        DeliveryState state = delay == null ? DeliveryState.FAILED : DeliveryState.RETRYING;
+        return endWait(
+                        id,
+                        attemptNumber,
+                        hash,
+                        state.name(),
+                        error,
+                        delay != null,
+                        delay == null ? 0 : delay.toMillis(),
+                        true)
+                > 0;
+    }
+
+    /**
+     * The statement behind {@link #ackSucceeded}, {@link #ackRetry}, {@link #ackFailed} and {@link
+     * #endLateWait}, which are the ones to call. The status of the answer that took the delivery
+     * stays.
+     *
+     * @param late whether the time to be acknowledged must be up, or must not be
      */
     @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -798,6 +859,7 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
                       AND state = 'AWAITING_ACK'
                       AND attempt_count = :attemptNumber
                       AND ack_token_hash = :hash
+                      AND (ack_deadline < now()) = :late
                     """,
             nativeQuery = true)
     int endWait(
@@ -807,7 +869,8 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
             String state,
             String error,
             boolean retry,
-            long delayMs);
+            long delayMs,
+            boolean late);
 
     /**
      * Puts the deliveries back in the queue whose claim has run out: they are in flight, and the

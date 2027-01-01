@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import org.postfly.common.Faults;
 import org.postfly.destinations.DestinationService;
@@ -39,7 +40,8 @@ import org.springframework.context.SmartLifecycle;
  * not done in time is left alone: its claim runs out, and the delivery is put back in the queue.
  *
  * <p>Putting back is the work of the same thread. Every half a minute it looks for deliveries whose
- * claim has run out, whichever instance of Postfly claimed them, and makes them due again.
+ * claim has run out, whichever instance of Postfly claimed them, and makes them due again. Then it
+ * ends the waits for acknowledgements whose time is up ({@link AckService#endLateWaits}).
  */
 public class DeliveryWorker implements SmartLifecycle {
 
@@ -49,7 +51,7 @@ public class DeliveryWorker implements SmartLifecycle {
      */
     static final Duration LEASE_MARGIN = Duration.ofSeconds(30);
 
-    /** How often the worker looks for deliveries whose claim has run out. */
+    /** How often the worker looks for deliveries whose claim has run out, and for late waits. */
     static final Duration PUT_BACK_INTERVAL = Duration.ofSeconds(30);
 
     /** The time that the rate limit of a destination counts back over. */
@@ -60,6 +62,7 @@ public class DeliveryWorker implements SmartLifecycle {
     private final DeliveryRepository deliveries;
     private final DeliveryMetrics metrics;
     private final Consumer<Delivery> attempt;
+    private final IntSupplier endLateWaits;
     private final WorkerSettings settings;
     private final Duration putBackInterval;
 
@@ -88,25 +91,37 @@ public class DeliveryWorker implements SmartLifecycle {
     /**
      * @param attempt makes one attempt of a claimed delivery and stores what it came to, as {@link
      *     AttemptRunner#run} does
+     * @param endLateWaits ends the waits for acknowledgements whose time is up and says how many,
+     *     as {@link AckService#endLateWaits} does
      */
     public DeliveryWorker(
             DeliveryRepository deliveries,
             DeliveryMetrics metrics,
             Consumer<Delivery> attempt,
+            IntSupplier endLateWaits,
             WorkerSettings settings) {
-        this(deliveries, metrics, attempt, settings, PUT_BACK_INTERVAL);
+        this(deliveries, metrics, attempt, endLateWaits, settings, PUT_BACK_INTERVAL);
     }
 
     /**
-     * @param putBackInterval how often the worker looks for deliveries whose claim has run out
+     * @param putBackInterval how often the worker looks for deliveries whose claim has run out, and
+     *     for waits whose time is up
      */
     DeliveryWorker(
             DeliveryRepository deliveries,
             DeliveryMetrics metrics,
             Consumer<Delivery> attempt,
+            IntSupplier endLateWaits,
             WorkerSettings settings,
             Duration putBackInterval) {
-        this(deliveries, metrics, attempt, settings, putBackInterval, System::nanoTime);
+        this(
+                deliveries,
+                metrics,
+                attempt,
+                endLateWaits,
+                settings,
+                putBackInterval,
+                System::nanoTime);
     }
 
     /**
@@ -117,12 +132,14 @@ public class DeliveryWorker implements SmartLifecycle {
             DeliveryRepository deliveries,
             DeliveryMetrics metrics,
             Consumer<Delivery> attempt,
+            IntSupplier endLateWaits,
             WorkerSettings settings,
             Duration putBackInterval,
             LongSupplier ticker) {
         this.deliveries = deliveries;
         this.metrics = metrics;
         this.attempt = attempt;
+        this.endLateWaits = endLateWaits;
         this.settings = settings;
         this.putBackInterval = putBackInterval;
         this.ticker = ticker;
@@ -211,6 +228,7 @@ public class DeliveryWorker implements SmartLifecycle {
                     // over, and the looks at the queue in between claim as always.
                     putBackDue = System.nanoTime() + putBackInterval.toNanos();
                     putBackWhatWasAbandoned();
+                    endLateWaits.getAsInt();
                 }
                 claimAndStart();
                 if (failing) {

@@ -424,9 +424,9 @@ A page has up to `limit` events: 50 by itself, 200 at most.
 - **`deliveries`** has a delivery for each connection that the event went to, the oldest
   first, each with its `attempts`. [Deliveries](deliveries.md) says what the states mean.
 - **An attempt that its destination acknowledged later** has the acknowledgement: `ackStatus`
-  is `succeeded`, `failed` or `expired`, `ackedAt` when it came, and `ackMessage` what the
-  destination said. An attempt without one has `null` in the three fields. See
-  [Acknowledging later](deliveries.md#acknowledging-later).
+  is `succeeded`, `failed` or `expired`, `ackedAt` when it came or when Postfly found the time
+  for it up, and `ackMessage` what the destination said. An attempt without one has `null` in
+  the three fields. See [Acknowledging later](deliveries.md#acknowledging-later).
 - **The body has a URL of its own.** It is answered as a file to save
   (`application/octet-stream`), whatever its sender said it is: a body is whatever anyone sent
   to a source, and a browser must not show it as a page of Postfly.

@@ -9,6 +9,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -75,6 +76,8 @@ class AckEndpointTests {
     @Autowired private DeliveryAttemptRepository attempts;
 
     @Autowired private DeliveryMetrics metrics;
+
+    @Autowired private AckService ackService;
 
     @Autowired private MeterRegistry meters;
 
@@ -456,6 +459,82 @@ class AckEndpointTests {
         assertThat(attempt(awaiting).getAckMessage()).isEqualTo(message);
     }
 
+    // When the time for the acknowledgement is up
+
+    @Test
+    void waitWhoseTimeIsUpIsTriedAgainOnTheSchedule() {
+        Awaiting late = awaiting();
+        Awaiting onTime = awaiting();
+        overdue(late);
+        double before = acks("expired");
+
+        assertThat(ackService.endLateWaits()).isOne();
+
+        Delivery after = find(late);
+        assertThat(after.getState()).isEqualTo(DeliveryState.RETRYING);
+        assertThat(after.getLastError()).isEqualTo(AckService.LATE_ERROR);
+        assertThat(after.getLastStatus()).as("of the answer that took it").isEqualTo(202);
+        assertThat(after.getAckDeadline()).isNull();
+        assertThat(secondsToTheNextAttempt(late)).isBetween(7.0, 12.0);
+        DeliveryAttempt attempt = attempt(late);
+        assertThat(attempt.getAckStatus()).isEqualTo("expired");
+        assertThat(attempt.getAckMessage()).isNull();
+        assertThat(attempt.getAckedAt()).isCloseTo(Instant.now(), within(Duration.ofSeconds(5)));
+        assertThat(acks("expired")).isEqualTo(before + 1);
+        assertThat(find(onTime).getState()).isEqualTo(DeliveryState.AWAITING_ACK);
+        assertThat(ackService.endLateWaits()).as("once").isZero();
+    }
+
+    @Test
+    void waitWhoseTimeIsUpAfterTheLastAttemptFails() {
+        connection.setRetryPolicy(data.json("{\"maxAttempts\": 1}"));
+        connections.saveAndFlush(connection);
+        Awaiting late = awaiting();
+        overdue(late);
+
+        assertThat(ackService.endLateWaits()).isOne();
+
+        Delivery after = find(late);
+        assertThat(after.getState()).isEqualTo(DeliveryState.FAILED);
+        assertThat(after.getLastError()).isEqualTo(AckService.LATE_ERROR);
+        assertThat(after.getNextAttemptAt()).isNull();
+        assertThat(attempt(late).getAckStatus()).isEqualTo("expired");
+    }
+
+    @Test
+    void moreLateWaitsThanALookTakesAtATimeAreEndedAtOneLook() {
+        List<Awaiting> late = new ArrayList<>();
+        for (int i = 0; i < AckService.LATE_AT_A_TIME + 5; i++) {
+            late.add(awaiting());
+        }
+        late.forEach(this::overdue);
+
+        assertThat(ackService.endLateWaits()).isEqualTo(late.size());
+
+        assertThat(late)
+                .allSatisfy(awaiting ->
+                        assertThat(find(awaiting).getState()).isEqualTo(DeliveryState.RETRYING));
+    }
+
+    @Test
+    void acknowledgementAfterTheTimeIsRefusedAsTheEndOfTheTimeLeftTheDelivery() {
+        Awaiting late = awaiting();
+        overdue(late);
+        double succeeded = acks("succeeded");
+        double expired = acks("expired");
+
+        MvcTestResult result = ack(late, SUCCEEDED);
+
+        assertRefused(result, HttpStatus.CONFLICT, "not_awaiting_ack");
+        assertThat(bodyOf(result).at("/error/details/state").asString()).isEqualTo("RETRYING");
+        assertThat(find(late).getLastError()).isEqualTo(AckService.LATE_ERROR);
+        assertThat(attempt(late).getAckStatus()).isEqualTo("expired");
+        assertThat(acks("succeeded")).isEqualTo(succeeded);
+        assertThat(acks("expired")).isEqualTo(expired + 1);
+        assertRefused(ack(late, SUCCEEDED), HttpStatus.CONFLICT, "not_awaiting_ack");
+        assertThat(acks("expired")).as("once").isEqualTo(expired + 1);
+    }
+
     // An acknowledgement before the answer 202 is stored
 
     @Test
@@ -654,6 +733,13 @@ class AckEndpointTests {
 
     private void makeDue(Awaiting awaiting) {
         jdbc.sql("UPDATE deliveries SET next_attempt_at = now() WHERE id = ?")
+                .param(awaiting.id())
+                .update();
+    }
+
+    /** Moves the end of the time to acknowledge the delivery a second into the past. */
+    private void overdue(Awaiting awaiting) {
+        jdbc.sql("UPDATE deliveries SET ack_deadline = now() - interval '1 second' WHERE id = ?")
                 .param(awaiting.id())
                 .update();
     }

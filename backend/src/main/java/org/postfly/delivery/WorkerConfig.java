@@ -33,11 +33,12 @@ class WorkerConfig {
             DeliveryRepository deliveries,
             DeliveryMetrics metrics,
             AttemptRunner runner,
+            AckService acks,
             @Value("${postfly.worker.concurrency:64}") int concurrency,
             @Value("${postfly.worker.poll-interval-ms:500}") long pollIntervalMs,
             @Value("${spring.lifecycle.timeout-per-shutdown-phase:30s}") Duration shutdownWait) {
         WorkerSettings settings =
                 new WorkerSettings(concurrency, Duration.ofMillis(pollIntervalMs), shutdownWait);
-        return new DeliveryWorker(deliveries, metrics, runner::run, settings);
+        return new DeliveryWorker(deliveries, metrics, runner::run, acks::endLateWaits, settings);
     }
 }

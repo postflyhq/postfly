@@ -169,13 +169,17 @@ Whole stack, built from the checkout:
   a claim that is no longer held sends nothing. A `202` leaves the delivery `AWAITING_ACK` until
   its `ack_deadline`. It holds no place of `max_concurrency`: that counts requests under way.
 - The acknowledgement is `POST /ack/{deliveryId}` (`AckService`), with the token in
-  `Authorization: Bearer`. It ends the wait by a statement guarded by the state, the attempt and
-  the hash (`endWait`), and notes it on the attempt, in one transaction. An id that no delivery
-  has, a wrong token and the token of an attempt before are all `401`, compared in constant
+  `Authorization: Bearer`. It ends the wait by a statement guarded by the state, the attempt, the
+  hash and the deadline (`endWait`), and notes it on the attempt, in one transaction. An id that no
+  delivery has, a wrong token and the token of an attempt before are all `401`, compared in constant
   time, so that the address tells nothing about a delivery. The same acknowledgement again is
-  answered as the first one was, another one is `409`. It is no part of the API and not in its
-  document, and not in the audit log: the destination sends it, and its attempt has it. Its
-  errors are in `docs/deliveries.md`, and `AckEndpointTests` holds every refusal to that table.
+  answered as the first one was, another one is `409`. When the time is up, the attempt has failed
+  and is tried again: the worker ends such waits at every look for abandoned deliveries
+  (`endLateWaits`, `endLateWait`), and an acknowledgement that comes later ends its wait so before
+  it is refused, so that its answer does not depend on when the worker looked. It is no part of the
+  API and not in its document, and not in the audit log: the destination sends it, and its attempt
+  has it. Its errors are in `docs/deliveries.md`, and `AckEndpointTests` holds every refusal to that
+  table.
 - The limit of acknowledgements (`AckLimit`, 600 a minute for an address, one of IPv6 by its
   network, as `ClientAddress` counts the sign-ins) is kept in memory, at each instance. A
   refusal asks nothing of the database.

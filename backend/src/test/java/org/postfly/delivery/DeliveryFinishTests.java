@@ -145,6 +145,76 @@ class DeliveryFinishTests {
     }
 
     @Test
+    void waitWhoseTimeIsUpIsEndedLateAndNotByAnAcknowledgement() {
+        Awaiting awaiting = awaiting();
+        UUID id = awaiting.id();
+        overdue(id, Duration.ofSeconds(1));
+
+        assertThat(deliveries.findLateForAck(10)).containsExactly(id);
+        assertThat(deliveries.ackSucceeded(id, 1, awaiting.hash())).isFalse();
+        assertThat(deliveries.ackRetry(id, 1, awaiting.hash(), "Failed.", Duration.ZERO)).isFalse();
+        assertThat(deliveries.ackFailed(id, 1, awaiting.hash(), "Failed.")).isFalse();
+        assertThat(deliveries.endLateWait(id, 1, AckToken.create().hash(), "Late.", null))
+                .as("the token of another attempt")
+                .isFalse();
+        assertThat(deliveries.endLateWait(id, 1, awaiting.hash(), "Late.", Duration.ofMinutes(1)))
+                .isTrue();
+
+        entityManager.clear();
+        Delivery after = deliveries.findById(id).orElseThrow();
+        assertThat(after.getState()).isEqualTo(DeliveryState.RETRYING);
+        assertThat(after.getNextAttemptAt()).isEqualTo(databaseNow().plus(Duration.ofMinutes(1)));
+        assertThat(after.getAckDeadline()).isNull();
+        assertThat(after.getLastStatus()).as("of the answer 202").isEqualTo(202);
+        assertThat(after.getLastError()).isEqualTo("Late.");
+        assertThat(after.getAttemptCount()).isEqualTo(1);
+        assertThat(deliveries.findLateForAck(10)).isEmpty();
+        assertThat(deliveries.endLateWait(id, 1, awaiting.hash(), "Late.", null))
+                .as("once")
+                .isFalse();
+    }
+
+    @Test
+    void lateWaitWithoutAnotherAttemptFails() {
+        Awaiting awaiting = awaiting();
+        overdue(awaiting.id(), Duration.ofSeconds(1));
+
+        assertThat(deliveries.endLateWait(awaiting.id(), 1, awaiting.hash(), "Late.", null))
+                .isTrue();
+
+        entityManager.clear();
+        Delivery after = deliveries.findById(awaiting.id()).orElseThrow();
+        assertThat(after.getState()).isEqualTo(DeliveryState.FAILED);
+        assertThat(after.getNextAttemptAt()).isNull();
+        assertThat(after.getAckDeadline()).isNull();
+        assertThat(after.getLastError()).isEqualTo("Late.");
+    }
+
+    @Test
+    void waitWhoseTimeIsNotUpIsNotEndedLate() {
+        Awaiting awaiting = awaiting();
+
+        assertThat(deliveries.findLateForAck(10)).isEmpty();
+        assertThat(deliveries.endLateWait(awaiting.id(), 1, awaiting.hash(), "Late.", null))
+                .isFalse();
+
+        entityManager.clear();
+        assertThat(deliveries.findById(awaiting.id()).orElseThrow().getState())
+                .isEqualTo(DeliveryState.AWAITING_ACK);
+    }
+
+    @Test
+    void lateWaitsAreFoundTheLongestOverdueFirst() {
+        Awaiting lessLate = awaiting();
+        overdue(lessLate.id(), Duration.ofSeconds(5));
+        Awaiting later = awaiting();
+        overdue(later.id(), Duration.ofMinutes(5));
+
+        assertThat(deliveries.findLateForAck(10)).containsExactly(later.id(), lessLate.id());
+        assertThat(deliveries.findLateForAck(1)).containsExactly(later.id());
+    }
+
+    @Test
     void tokenOfAnAttemptIsHeldWhileItsClaimIs() {
         Delivery claimed = claim(pendingDelivery());
         byte[] hash = AckToken.create().hash();
@@ -287,6 +357,26 @@ class DeliveryFinishTests {
 
         assertThat(deliveries.lockIfPresent(delivery.getId())).isTrue();
         assertThat(deliveries.lockIfPresent(UUID.randomUUID())).isFalse();
+    }
+
+    /** A delivery that awaits the acknowledgement of its first attempt. */
+    private record Awaiting(UUID id, byte[] hash) {}
+
+    private Awaiting awaiting() {
+        Delivery claimed = claim(pendingDelivery());
+        byte[] hash = AckToken.create().hash();
+        assertThat(deliveries.holdAckToken(claimed.getId(), 1, hash)).isOne();
+        assertThat(deliveries.awaitAck(claimed.getId(), 1, 202, Duration.ofMinutes(30))).isTrue();
+        return new Awaiting(claimed.getId(), hash);
+    }
+
+    /** Moves the end of the time to acknowledge the delivery into the past, by this much. */
+    private void overdue(UUID id, Duration by) {
+        jdbc.sql(
+                        "UPDATE deliveries SET ack_deadline = now() - ? * interval '1 millisecond'"
+                                + " WHERE id = ?")
+                .params(by.toMillis(), id)
+                .update();
     }
 
     /** A pending delivery, due now. */

@@ -65,6 +65,8 @@ class DeliveryWorkerTests {
 
     @Autowired private DeliveryMetrics metrics;
 
+    @Autowired private AckService acks;
+
     @Autowired private MeterRegistry meters;
 
     @Autowired private DestinationRepository destinations;
@@ -674,6 +676,7 @@ class DeliveryWorkerTests {
                             attempted.add(claimed.getId());
                             succeed(claimed);
                         },
+                        acks::endLateWaits,
                         new WorkerSettings(4, OFTEN, SOON));
         workers.add(worker);
         assertThat(worker.isRunning()).isFalse();
@@ -1040,6 +1043,64 @@ class DeliveryWorkerTests {
                 .doesNotContain("db.internal.test");
     }
 
+    // Waits whose time is up
+
+    @Test
+    void lateWaitsAreLookedForAtTheStartAndThenOnceInEveryInterval() throws Exception {
+        AtomicInteger looks = new AtomicInteger();
+
+        started(
+                new DeliveryWorker(
+                        deliveries,
+                        metrics,
+                        this::succeed,
+                        () -> {
+                            looks.incrementAndGet();
+                            return 0;
+                        },
+                        new WorkerSettings(4, OFTEN, SOON),
+                        Duration.ofMillis(200)));
+        Thread.sleep(1_000);
+
+        assertThat(looks.get()).as("at the start, and about five times after").isBetween(3, 7);
+    }
+
+    @Test
+    void workerEndsAWaitWhoseTimeIsUp() {
+        UUID id = deliveriesTo(destination(5), 1).getFirst();
+        // An attempt that the destination took with 202, and never acknowledged.
+        Delivery claimed = deliveries.claimDue(1, DeliveryWorker.LEASE_MARGIN, Map.of()).getFirst();
+        deliveries.holdAckToken(id, claimed.getAttemptCount(), AckToken.create().hash());
+        deliveries.awaitAck(id, claimed.getAttemptCount(), 202, Duration.ofMinutes(30));
+        jdbc.sql("UPDATE deliveries SET ack_deadline = now() - interval '1 second' WHERE id = ?")
+                .param(id)
+                .update();
+
+        started(deliveries, new WorkerSettings(4, OFTEN, SOON), this::succeed);
+
+        await(() -> state(id).equals("RETRYING"), "the delivery is to be tried again");
+    }
+
+    /** Sending does not depend on the end of the waits whose time is up. */
+    @Test
+    void workerSendsAlthoughItCannotEndLateWaits() {
+        deliveriesTo(destination(5), 1);
+
+        started(
+                new DeliveryWorker(
+                        deliveries,
+                        metrics,
+                        this::succeed,
+                        () -> {
+                            throw new QueryTimeoutException(
+                                    "Statement canceled", new SQLException("canceled", "57014"));
+                        },
+                        new WorkerSettings(4, OFTEN, SOON),
+                        Duration.ofMillis(100)));
+
+        await(() -> count("state = 'SUCCEEDED'") == 1, "the delivery is delivered all the same");
+    }
+
     // Several instances
 
     /**
@@ -1106,6 +1167,7 @@ class DeliveryWorkerTests {
                         deliveries,
                         metrics,
                         attempt,
+                        acks::endLateWaits,
                         new WorkerSettings(20, OFTEN, SOON),
                         DeliveryWorker.PUT_BACK_INTERVAL,
                         clock::get));
@@ -1133,7 +1195,7 @@ class DeliveryWorkerTests {
 
     private DeliveryWorker started(
             DeliveryRepository queue, WorkerSettings settings, Consumer<Delivery> attempt) {
-        return started(new DeliveryWorker(queue, metrics, attempt, settings));
+        return started(new DeliveryWorker(queue, metrics, attempt, acks::endLateWaits, settings));
     }
 
     /**
@@ -1145,7 +1207,9 @@ class DeliveryWorkerTests {
             WorkerSettings settings,
             Consumer<Delivery> attempt,
             Duration putBackInterval) {
-        return started(new DeliveryWorker(queue, metrics, attempt, settings, putBackInterval));
+        return started(
+                new DeliveryWorker(
+                        queue, metrics, attempt, acks::endLateWaits, settings, putBackInterval));
     }
 
     private DeliveryWorker started(DeliveryWorker worker) {

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -40,7 +41,12 @@ class WorkerConfigTests {
                                             new TimeoutLimit(TimeoutLimit.DEFAULT_MS)))
                     .withBean(
                             AttemptRunner.class,
-                            () -> new AttemptRunner(null, null, null, null, null, null, () -> 0.5));
+                            () -> new AttemptRunner(null, null, null, null, null, null, () -> 0.5))
+                    .withBean(
+                            AckService.class,
+                            () ->
+                                    new AckService(
+                                            emptyQueue(), null, null, null, Clock.systemUTC()));
 
     @Test
     void workerRunsWithTheApplicationAndStopsWithIt(CapturedOutput output) {
@@ -169,6 +175,7 @@ class WorkerConfigTests {
                                 switch (method.getName()) {
                                     case "claimDue" -> List.of();
                                     case "putBackAbandoned" -> 0;
+                                    case "findLateForAck" -> List.of();
                                     case "hashCode" -> System.identityHashCode(proxy);
                                     case "equals" -> proxy == arguments[0];
                                     case "toString" -> "a queue that is always empty";
