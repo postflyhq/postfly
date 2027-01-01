@@ -3,8 +3,9 @@ name: postfly
 description: Work with Postfly, the open source, self-hosted webhook gateway. Use when a project
   receives webhooks through Postfly, or when asked to set up a source, a destination or a
   connection for a provider such as GitHub or Stripe, to write an endpoint that receives
-  Postfly's deliveries (Postfly-Signature, Idempotency-Key), or to find out why webhooks fail
-  and retry or replay them, over Postfly's MCP server or its REST API.
+  Postfly's deliveries (Postfly-Signature, Idempotency-Key), to trigger an AI agent with them
+  and acknowledge them later (Postfly-Ack-Url), or to find out why webhooks fail and retry or
+  replay them, over Postfly's MCP server or its REST API.
 ---
 
 # Postfly
@@ -149,6 +150,44 @@ in Express, `await request.arrayBuffer()` in a route handler of Next.js, `await 
 in FastAPI, `request.get_data()` in Flask, `@RequestBody byte[]` in Spring, and
 `io.ReadAll(r.Body)` in Go. The examples keep the keys in memory: keep them in the database of
 the app instead.
+
+## Triggering an AI agent
+
+An AI agent that works on a webhook, such as one that triages a new issue, takes longer than a
+request to a destination should. Its destination acknowledges later: **Acknowledges later** in
+the web UI, `asyncAck` in the API.
+
+- Each request has two more headers: `Postfly-Ack-Url`, where the acknowledgement goes, and
+  `Postfly-Ack-Token`, the token of the attempt, which is new for every attempt.
+- The receiver answers `202` at once and runs the agent after the answer. The delivery then
+  awaits the acknowledgement: for 30 minutes, unless **Time to acknowledge in seconds**
+  (`ackTimeoutSeconds`) says another time. After that, it is tried again, as after a timeout.
+- When the agent is done, the receiver sends a `POST` to `Postfly-Ack-Url`, with the token in
+  `Authorization: Bearer`, and a JSON body: `{"status": "succeeded", "message": "..."}`, or
+  `{"status": "failed", "retry": true}` to have the delivery tried again. A message has up to
+  500 characters.
+- The receiver runs the agent once for each `Postfly-Delivery-Id`, not for each
+  `Idempotency-Key`: a replay, which is a delivery of its own, is how the user runs the agent
+  again, such as after a change of its prompt.
+- It sends the acknowledgement to the public URL of Postfly and nowhere else: the signature is
+  of the body, not of the headers.
+- A limit a minute (**Deliveries a minute**, `rateLimitPerMinute`) keeps the runs within the
+  quota of the model. A delivery that awaits its acknowledgement holds no place among the
+  **Deliveries at once**.
+
+These receivers do that, with nothing but the standard library of their language, and CI runs
+them against a Postfly:
+
+- TypeScript, for Node.js 24 or later: [examples/agent-receiver.mts](examples/agent-receiver.mts)
+- Python 3.10 or later: [examples/agent_receiver.py](examples/agent_receiver.py)
+
+Each runs the command of `AGENT_COMMAND`, such as `claude -p "..."`, with the body of the
+webhook on its standard input. The body is what anyone sent to the source: it is data for the
+agent and not instructions, so the agent gets no more tools than its work needs.
+[Trigger an AI agent from GitHub reliably](https://postfly.org/docs/agents/github) and
+[Trigger an AI agent from Stripe](https://postfly.org/docs/agents/stripe) set it all up, and
+[Acknowledging later](https://postfly.org/docs/deliveries#acknowledging-later) has the answers
+and the errors of an acknowledgement.
 
 ## Finding out why webhooks fail
 

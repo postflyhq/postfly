@@ -116,6 +116,8 @@ not change payloads, send alerts or bring webhooks to a laptop through a tunnel.
 | [The API](docs/api.md) | Everything that a program can ask and tell Postfly. |
 | [AI agents (MCP)](docs/agents/mcp.md) | Connect an AI agent, and what its tools do. |
 | [Agent skills](docs/agents/skills.md) | The skills that teach a coding agent Postfly, and how to install them. |
+| [Trigger an AI agent from GitHub reliably](docs/agents/github.md) | An agent that runs once for each event of a repository, for as long as its work takes. |
+| [Trigger an AI agent from Stripe](docs/agents/stripe.md) | An agent that works on the events of a Stripe account, such as a dispute. |
 | [Adding a verifier](docs/adding-a-verifier.md) | Signature verification for another provider. |
 
 ## Contributing

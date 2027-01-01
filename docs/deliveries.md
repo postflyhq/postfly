@@ -39,6 +39,9 @@ same time.
   the answer is stored. The header `Idempotency-Key` is there for that, see
   [Handling a delivery once](#handling-a-delivery-once).
 
+> [!NOTE]
+> Coming in the next release: the limit on the deliveries in a minute.
+
 How many deliveries an instance sends at once, and how often it looks at the queue, is in
 [Configuration](configuration.md#the-delivery-worker).
 
@@ -239,7 +242,13 @@ minutes, can be given a long timeout instead: up to 10 minutes, or what
 [`POSTFLY_DELIVERY_MAX_TIMEOUT_MS`](configuration.md#the-delivery-worker) allows. The worker
 holds such a delivery for as long, so it is not sent twice while the destination works on it.
 
+> [!NOTE]
+> Coming in the next release: timeouts of more than 60 seconds.
+
 ## Acknowledging later
+
+> [!NOTE]
+> Coming in the next release: destinations that acknowledge later.
 
 A destination whose work takes longer than a request should, such as an AI agent, can take a
 delivery at once and say later how the work went. Its settings say so: *Acknowledges later*

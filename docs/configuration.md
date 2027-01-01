@@ -334,6 +334,9 @@ queries to the database while nothing is happening.
 
 Both must be whole numbers, 1 or more. Postfly does not start otherwise.
 
+> [!NOTE]
+> Coming in the next release: `POSTFLY_DELIVERY_MAX_TIMEOUT_MS`.
+
 `POSTFLY_DELIVERY_MAX_TIMEOUT_MS` is the longest [timeout](deliveries.md#the-timeout) that a
 destination can be given, in milliseconds: from 10000, the timeout of a new destination, to
 3600000, an hour. Postfly does not start with another value. The API refuses a longer timeout,
@@ -640,6 +643,10 @@ actuator.
 | `postfly_acks_total` | `result` | What came of the acknowledgements that destinations were to send. |
 | `postfly_delivery_deferrals_total` | `reason` | The looks at the queue at which a limit of a destination held its due deliveries back. |
 | `postfly_mcp_tool_calls_total` | `tool`, `result` | Calls of the tools of [the MCP server](#the-mcp-server), by what came of them. |
+
+> [!NOTE]
+> Coming in the next release: `postfly_deliveries_awaiting_ack`, `postfly_acks_total`,
+> `postfly_delivery_deferrals_total` and the state `awaiting_ack`.
 
 - **`source` is the id of the source,** as the API and the log name it. It is never the slug:
   the slug is the address that the webhooks of the source go to. A webhook to a slug that

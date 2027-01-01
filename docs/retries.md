@@ -23,6 +23,9 @@ how long it waits in between is set by the retry policy of the connection.
 | An attempt that Postfly cannot make: it may not send to the destination, or cannot use its URL or its headers | It fails. |
 | An attempt that is [cut off](deliveries.md#when-an-attempt-is-cut-off): Postfly stopped or failed before it stored a result | It is tried again, at once when Postfly finds it. |
 
+> [!NOTE]
+> Coming in the next release: destinations that acknowledge later.
+
 A delivery is tried a limited number of times. When the last allowed attempt fails, the
 delivery fails, whatever the reason was. An attempt that was cut off counts as one of them. A
 delivery does not fail by it, though: when the last allowed attempt is cut off, Postfly makes

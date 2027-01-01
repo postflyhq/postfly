@@ -603,14 +603,22 @@ Whole stack, built from the checkout:
   the name of the provider and the URL of its documentation, by `docs/adding-a-verifier.md`,
   and writes the description of the pull request from its template (`assets/pull-request.md`).
 - `skills/postfly` is for those who use Postfly: connecting to it, setting up a provider,
-  writing a receiver, and finding out why webhooks fail. Its table of tools is held to the MCP
-  server (`McpSkillTests`) and its headers to what Postfly sends (`ReceiverExamplesTests`).
+  writing a receiver, triggering an AI agent, and finding out why webhooks fail. Its table of
+  tools is held to the MCP server (`McpSkillTests`), and its headers to what Postfly sends
+  (`ReceiverExamplesTests`, `AgentReceiverExamplesTests`).
 - `skills/postfly/examples` has a receiver of deliveries in TypeScript, Python, Java and Go, each
   one file with nothing but its standard library. `ReceiverExamplesTests` runs each as a program
   and sends it requests that Postfly's own code builds and signs (`OutboundHeaders`,
   `DeliverySignature`): it must take them, refuse every changed one, and do the work of a
   delivery once. The Backend job of CI sets up the languages, and there a missing one fails the
   test. Elsewhere a language that is missing, or older than its receiver needs, is left out.
+- It has a receiver that hands a delivery to an AI agent too, in TypeScript and Python, for a
+  destination that acknowledges later. It runs the agent once for each `Postfly-Delivery-Id`,
+  not for each `Idempotency-Key`, so that a replay runs the agent again, and acknowledges only
+  at the public URL that it is given: the signature is of the body, not of the headers.
+  `AgentReceiverExamplesTests` runs each against the Postfly of the tests, with a command in the
+  place of the agent, as `ReceiverExamplesTests` runs the others. The guides of GitHub and
+  Stripe in `docs/agents/` start them.
 
 ### OpenAPI
 

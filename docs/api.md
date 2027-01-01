@@ -313,6 +313,10 @@ request to a destination looks like.
 
 ### The fields of a destination
 
+> [!NOTE]
+> Coming in the next release: `rateLimitPerMinute`, `asyncAck`, `ackTimeoutSeconds`, and a
+> `timeoutMs` of more than `60000`.
+
 | Field | Default | Meaning |
 |---|---|---|
 | `name` | none, required | What the destination is called. Up to 100 characters, on one line. |
@@ -423,13 +427,16 @@ A page has up to `limit` events: 50 by itself, 200 at most.
   `"redacted": true`, see [Headers that are not shown](configuration.md#headers-that-are-not-shown).
 - **`deliveries`** has a delivery for each connection that the event went to, the oldest
   first, each with its `attempts`. [Deliveries](deliveries.md) says what the states mean.
+- **The body has a URL of its own.** It is answered as a file to save
+  (`application/octet-stream`), whatever its sender said it is: a body is whatever anyone sent
+  to a source, and a browser must not show it as a page of Postfly.
 - **An attempt that its destination acknowledged later** has the acknowledgement: `ackStatus`
   is `succeeded`, `failed` or `expired`, `ackedAt` when it came or when Postfly found the time
   for it up, and `ackMessage` what the destination said. An attempt without one has `null` in
   the three fields. See [Acknowledging later](deliveries.md#acknowledging-later).
-- **The body has a URL of its own.** It is answered as a file to save
-  (`application/octet-stream`), whatever its sender said it is: a body is whatever anyone sent
-  to a source, and a browser must not show it as a page of Postfly.
+
+> [!NOTE]
+> Coming in the next release: the acknowledgement of an attempt, and `AWAITING_ACK`.
 
 ## Deliveries and stats
 
