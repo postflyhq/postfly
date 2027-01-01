@@ -1,7 +1,7 @@
 ---
 title: Adding a verifier
-description: How to add a verifier for another provider, with one class and its tests in the backend
-  and a few lines in the web app.
+description: How to add a verifier for another provider, with one class and its tests in the backend,
+  a few lines in the web app and its place in the guides.
 ---
 
 # Adding a verifier
@@ -10,8 +10,9 @@ A verifier checks that a webhook really comes from the provider that a source ex
 has four: `none`, `hmac`, `github` and `stripe`. This guide shows how to add one for another
 provider.
 
-A new verifier is one class and its tests in the backend, where nothing else has to change,
-and a few lines in the web app, which offers the verifier in the form of a source.
+A new verifier is one class and its tests in the backend, where no other code has to change,
+a few lines in the web app, which offers the verifier in the form of a source, and its place in
+the guides.
 
 ## Do you need one?
 
@@ -46,11 +47,18 @@ code. Find out:
 - the hash algorithm, and what the key is
 - which header carries the signature and how it is written: hex or Base64, with or without a
   prefix
-- whether there is a timestamp, and how old a request may be
-- what identifies a webhook, so that a retry can be recognized
+- whether there is a timestamp, where it is, and how old a request may be. Only a timestamp
+  that the signature covers counts: one in a signed header, or one in the body. A timestamp in
+  a header that is not signed can be changed by anyone.
+- what identifies a webhook, so that a retry can be recognized, and whether a retry keeps it
 - whether the provider publishes test values: a secret, a body and the signature they give
 
 Put a link to that documentation into the comment of the class.
+
+When the documentation does not say how the signature is made, stop: a verifier that guesses
+refuses real webhooks or takes forged ones. When it leaves out something else, such as whether a
+retry keeps its id, write in the comment of the class and in the guide that it does not say, and
+ask in the pull request.
 
 ## 2. Write the verifier
 
@@ -400,11 +408,8 @@ The tests of every verifier cover at least these cases:
   outside is rejected.
 - The provider's id is found, and a request without one has none.
 - The headers that carry a signature are named.
-- If there are options: `checkConfig` takes the options that can be used, and refuses the
-  others with a message that does not repeat a value. Add these cases to
-  `VerifierConfigCheckTests`, next to those of the other verifiers.
 
-Then extend two tests that already exist:
+Then extend the tests that already exist:
 
 - **`VerifierRegistryIntegrationTests`:** add the new name to the list. This shows that the
   application picks the verifier up. The class also asks every verifier for the headers that
@@ -414,7 +419,18 @@ Then extend two tests that already exist:
   real HTTP endpoint. Copy the GitHub cases: a signed request is stored as verified under the
   provider's id, the same request again is a duplicate, and a changed body gets `401`. The
   running application uses the real time. If your verifier checks a timestamp, sign the
-  request in the test with the current time, as the Stripe cases do.
+  request in the test with the current time, as the Stripe cases do. A timestamp in the body
+  goes into the body first, which is then signed.
+- **`VerifierConfigCheckTests`:** add the verifier to the verifiers without options, or the
+  cases of its options: `checkConfig` takes the options that can be used, and refuses the others
+  with a message that does not repeat a value. Add it to the list of every verifier too.
+- **The tests that name every verifier,** such as `SourceEndpointTests` and `SourceChangeTests`,
+  which hold the message that lists them. This command finds every line that names the
+  verifiers, in the code, the tests and the guides:
+
+  ```sh
+  git grep -n -i -E 'github.*stripe|stripe.*github'
+  ```
 
 ## 5. Add it to the web app
 
@@ -423,22 +439,53 @@ verifiers that it offers. A test of the web app compares that list with the veri
 of the backend, and fails until the new one is there. All paths below are in `apps/web/`.
 
 - **`lib/sources/verifiers.ts`:** add the name to `VERIFIERS`, and what the verifier is called
-  on the screen to `NAMES`. `verifiers.test.ts` counts the verifiers of the backend, so change
-  the number there.
+  on the screen to `NAMES`. If the provider has an id for a webhook, name it in `DEDUPE_NOTES`.
+  `verifiers.test.ts` counts the verifiers of the backend and lists them, so change the number
+  and the lists there.
 - **`components/sources/verifier-notes.tsx`:** say in a few sentences what to set up at the
   provider and what Postfly checks. The type asks for these words.
+- **`lib/sources/form.ts`:** `optionsOf` has a case for every verifier, with a test in
+  `form.test.ts`. One without options gets `{}`: without a case, the form takes the verifier for
+  one that it does not know.
 - **If the verifier has options:** give them fields in `components/sources/source-fields.tsx`
   and a place in `lib/sources/form.ts` (`SourceForm`, `formOf`, `optionsOf` and `hasPlace`),
   as the `toleranceSeconds` of the Stripe verifier has. The form has no rules about what a
   value must be like: it sends what was typed and shows what `checkConfig` says about it.
 - **`lib/sources/example.ts`:** the page of a source has a request to try the source with.
   Add a case to `curlExample` that signs the request as the provider does, with `openssl`,
-  and a case with the exact text to `example.test.ts`. Then add the verifier to the test in
-  `e2e/sources.spec.ts` that runs every example against a real Postfly and expects the event
-  to be stored as verified. A verifier without a case gets a page that says that Postfly has
-  no example for it.
+  and a case with the exact text to `example.test.ts`. What the page says about how it is
+  signed is in `SIGNED_AS` of `components/sources/send-to.tsx`, such as `as Acme signs`. A
+  verifier without a case gets a page that says that Postfly has no example for it.
+- **`e2e/sources.spec.ts`:** add the verifier to the test that runs every example against a
+  real Postfly and expects the event to be stored as verified, with its body. An example whose
+  body has the time in it, for a provider with its timestamp in the body, is matched by a
+  pattern there. The file also has the lists of the verifiers that the form offers.
 
-## 6. Run the checks
+## 6. Name it in the guides
+
+The guides are held to the verifiers by tests, which fail until the new one is there.
+
+- **`docs/providers.md`:** a row in the table at its start, held to the verifier by
+  `ProvidersGuideTests`, and a section for the provider with the words of its dashboard. Take
+  the one of GitHub as the model where the user makes the secret, and the one of Stripe where
+  the provider makes it.
+- **`docs/api.md`:** the values of `verifier`, the table **Verifiers** and the row `provider_id`
+  of the dedupe modes, held by `VerifierGuideTests`.
+- **`docs/configuration.md`:** the headers in which a source checks its signature, in the part
+  about `POSTFLY_REDACTED_HEADERS`, held by `SignatureHeadersDocumentationTests`. Leave the
+  default of the list as it is, and ask in the pull request whether it should name the new
+  header: the verifier leaves out its value on its own sources anyway.
+- **The other places that name the verifiers:** the start of this guide, the description of
+  `docs/providers.md`, its line in the table of guides of the README and the table of senders
+  in `skills/postfly/SKILL.md`. The command of step 4 finds them.
+- **A note of what is new.** The website publishes the guides before a release, so mark a new
+  section, or a table with a new row, with a note of GitHub's Markdown (`> [!NOTE]`), in the
+  words that
+  [CONTRIBUTING.md](https://github.com/postflyhq/postfly/blob/main/CONTRIBUTING.md#sending-a-change)
+  gives.
+- Leave `CHANGELOG.md` and the homepage of the website alone: the maintainer changes them.
+
+## 7. Run the checks
 
 In `backend/`, with JDK 25 and Docker running:
 
@@ -448,7 +495,8 @@ In `backend/`, with JDK 25 and Docker running:
 ```
 
 The first command formats the code. The second compiles it, runs every test and checks the
-formatting. It must pass.
+formatting. It must pass. Among the tests are the receivers of `skills/postfly/examples`, which
+run with Node.js 24, Python 3.10 and Go when they are installed, and are skipped when not.
 
 At the repository root, for the web app:
 
@@ -460,9 +508,10 @@ pnpm --filter web e2e
 
 The last command runs the tests that take a browser. It needs JDK 25 and Docker too.
 
-## 7. Open the pull request
+## 8. Open the pull request
 
 - One pull request for the verifier, with a commit message such as
   `feat: add the Acme verifier`, signed off with `git commit -s`.
 - Link the provider's documentation in the description.
 - Say where the fixture's signature comes from: the provider's test values or OpenSSL.
+- Ask about what the documentation leaves out, as step 1 says.

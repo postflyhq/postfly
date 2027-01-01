@@ -23,5 +23,10 @@ describes the signature>.
 - `pnpm exec turbo run lint typecheck test build`: <passed>
 - `pnpm --filter web e2e`: <passed>
 
+## Questions for the review
+
+- <What the documentation of <Provider> leaves out, and what the verifier does meanwhile>, or:
+  none.
+
 This pull request was written with a coding agent and the skill `add-postfly-provider`. I have
 read every line of it, and checked it against the documentation of <Provider>.
