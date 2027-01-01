@@ -8,7 +8,9 @@ import { referenceSource } from "./openapi"
 import { DESCRIPTION } from "./site"
 
 const DOCS = new URL("../../../docs/", import.meta.url)
-const GUIDES = readdirSync(DOCS).filter((file) => file.endsWith(".md"))
+const GUIDES = readdirSync(DOCS, { recursive: true })
+  .map(String)
+  .filter((file) => file.endsWith(".md"))
 const APP = new URL("../app/", import.meta.url)
 
 const GUIDE = `---
@@ -56,9 +58,11 @@ describe("a guide in llms-full.txt", () => {
     })
 
     expect(linked).toEqual(relative.map(([, target]) => target))
-    for (const target of linked) expect(existsSync(new URL(target.split("#")[0]!, DOCS))).toBe(true)
+    for (const target of linked) {
+      expect(existsSync(new URL(target.split("#")[0]!, new URL(file, DOCS)))).toBe(true)
+    }
     expect(text).not.toMatch(/\]\((?!https?:|mailto:|#)/)
-    expect(text).toMatch(/^# .+\n\nURL: https:\/\/postfly\.org\/docs\/[a-z-]+\n\n/)
+    expect(text).toMatch(/^# .+\n\nURL: https:\/\/postfly\.org\/docs\/[a-z/-]+\n\n/)
   })
 })
 

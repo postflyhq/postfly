@@ -22,7 +22,7 @@ export default function DocsIndexPage() {
             <h2>{group.name}</h2>
             <Cards>
               {group.guides.map((guide) => {
-                const page = source.getPage([guide])
+                const page = source.getPage(guide.split("/"))
                 if (!page) throw new Error(`There is no guide ${guide}.`)
 
                 return (

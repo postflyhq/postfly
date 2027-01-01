@@ -576,7 +576,8 @@ Postfly serves an MCP server at `/mcp`, below [the public URL](#the-public-url).
 AI agent, such as Claude Code, reads and changes what Postfly has, with an API key: it lets in
 no sign-in of the web UI, and a key that may only read sees only the tools that read. A browser
 page gets in only from the public URL itself. An agent that calls more than 120 tools in a
-minute, with one key at one instance, is told to wait.
+minute, with one key at one instance, is told to wait. [AI agents (MCP)](agents/mcp.md) says how
+to connect an agent, and what its tools do.
 
 A tool that shows a webhook shows the start of its body, up to `POSTFLY_MCP_MAX_BODY_BYTES`
 bytes, and says whether it cut the rest. With `0` it shows none of it. What a webhook brought

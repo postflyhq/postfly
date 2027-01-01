@@ -16,12 +16,14 @@ export async function GET() {
   const guides = GROUPS.flatMap((group) => group.guides)
   const texts = await Promise.all(
     guides.map(async (guide) => {
-      const page = source.getPage([guide])
+      const page = source.getPage(guide.split("/"))
       if (!page) throw new Error(`There is no guide ${guide}.`)
 
       const markdown = await readFile(path.join(DOCS, `${guide}.md`), "utf8")
       return guideText(markdown, page.url, (file) => {
-        const linked = source.getPageByHref(fromHere(file))
+        // A link of a guide in a folder of docs/ starts from that folder.
+        const dir = path.posix.dirname(guide).replace(/^\.$/, "")
+        const linked = source.getPageByHref(fromHere(file), { dir })
         if (!linked) throw new Error(`The guide ${guide} links ${file}, which is no guide.`)
         return siteUrl(linked.page.url + (linked.hash ? `#${linked.hash}` : ""))
       })

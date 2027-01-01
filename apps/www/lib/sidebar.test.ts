@@ -6,7 +6,8 @@ import { describe, expect, test } from "vitest"
 import { GROUPS, sidebarOf } from "./sidebar"
 
 const DOCS = new URL("../../../docs/", import.meta.url)
-const GUIDES = readdirSync(DOCS)
+const GUIDES = readdirSync(DOCS, { recursive: true })
+  .map(String)
   .filter((file) => file.endsWith(".md"))
   .map((file) => file.replace(/\.md$/, ""))
 
@@ -38,7 +39,17 @@ describe("the sidebar of the docs", () => {
   test("shows the guides in their groups, each under its name", () => {
     const tree: PageTree.Root = {
       name: "Docs",
-      children: [REFERENCE, ...[...GUIDES].reverse().map(page)],
+      // A guide in a folder of docs/ is a page in a folder of the tree.
+      children: [
+        REFERENCE,
+        ...[...GUIDES]
+          .reverse()
+          .map((guide) =>
+            guide.includes("/")
+              ? folder(guide.slice(0, guide.indexOf("/")), page(guide))
+              : page(guide)
+          ),
+      ],
     }
     const shown = sidebarOf(tree).children.map((node) =>
       node.type === "separator"

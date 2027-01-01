@@ -94,7 +94,8 @@ Whole stack, built from the checkout:
   (`deliveries.md#sending-again`). `DocsLinksTests` follows every one, so reword a heading
   together with the links to it. A guide links a file outside `docs/`, such as `SECURITY.md`,
   by its address on GitHub (`https://github.com/postflyhq/postfly/blob/main/SECURITY.md`),
-  because the website publishes the guides alone. `DocsLinksTests` follows such a link too.
+  because the website publishes the guides alone. `DocsLinksTests` follows such a link too, and
+  fails on a link of a guide that leads out of `docs/` by a path.
 - A guide in `docs/` starts with front matter that has its `title` and a `description`, for the
   website that publishes the guides, and then with its heading, which is the title
   (`GuidesTests`). A description is one or two sentences, wrapped as YAML continues a line.
@@ -883,7 +884,10 @@ Whole stack, built from the checkout:
   `revalidate = false`, which the build answers once, such as the index of the search at
   `/api/search`. Nothing else that needs a server is there (`static-export.test.ts`).
 - The guides are the files of `docs/`, read where they are (`dir: "../../docs"` in
-  `lib/source.ts`) and never copied into `apps/www`. A file outside `apps/www` finds none of
+  `lib/source.ts`) and never copied into `apps/www`. A guide can be in a folder, such as
+  `docs/agents/mcp.md`: its page is `/docs/agents/mcp`, the sidebar names it by that path, and a
+  link from it to a guide outside the folder starts with `../`, as GitHub reads it. What lists
+  the guides lists the folders too. A file outside `apps/www` finds none of
   its packages, which pnpm installs in `apps/www/node_modules`, so a compiled guide imports
   nothing: a guide is Markdown without components, and the Markdown that Fumadocs renders
   again for each page is off (`includeProcessedMarkdown: false`).

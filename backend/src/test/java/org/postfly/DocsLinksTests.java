@@ -94,6 +94,13 @@ class DocsLinksTests {
             String file = hash < 0 ? target : target.substring(0, hash);
             to = file.isEmpty() ? page : page.resolveSibling(file).normalize();
             anchor = hash < 0 ? null : target.substring(hash + 1);
+            Path docs = ROOT.resolve("docs").normalize();
+            if (page.normalize().startsWith(docs) && !to.startsWith(docs)) {
+                return Optional.of(
+                        "%s: %s leads out of docs/, which the website publishes alone. Link it by"
+                                        .formatted(page, target)
+                                + " its address on GitHub.");
+            }
         }
         if (!Files.exists(to)) {
             return Optional.of("%s: %s is not there".formatted(page, target));
@@ -208,7 +215,7 @@ class DocsLinksTests {
         pages.add(ROOT.resolve("AGENTS.md"));
         pages.add(ROOT.resolve("deploy/loadtest/README.md"));
         pages.add(ROOT.resolve("apps/www/README.md"));
-        try (Stream<Path> docs = Files.list(ROOT.resolve("docs"))) {
+        try (Stream<Path> docs = Files.walk(ROOT.resolve("docs"))) {
             docs.filter(page -> page.toString().endsWith(".md")).sorted().forEach(pages::add);
         }
         return pages;

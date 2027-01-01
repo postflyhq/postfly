@@ -653,7 +653,7 @@ class DeployFilesTests {
         files.add(LOAD_TEST_SCRIPT);
         files.add(BUILD);
         files.add(CI);
-        try (Stream<Path> docs = Files.list(ROOT.resolve("docs"))) {
+        try (Stream<Path> docs = Files.walk(ROOT.resolve("docs"))) {
             docs.filter(page -> page.toString().endsWith(".md")).sorted().forEach(files::add);
         }
         return files;
