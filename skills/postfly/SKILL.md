@@ -45,7 +45,8 @@ look for no other way.
 ## Rules
 
 - **Ask before every change**, and say what it changes: every tool with the scope `write`, and
-  every `POST`, `PATCH` and `DELETE` of the API.
+  every `POST`, `PATCH` and `DELETE` of the API, but the test of filter rules, which changes
+  nothing.
 - **Retry in bulk in two steps.** Call `bulk_retry` without `confirmationToken` first. That is a
   dry run, which changes nothing: show the user how many deliveries it found, and its sample.
   Only when the user agrees, call it again with the same arguments and its
@@ -69,6 +70,7 @@ look for no other way.
 | `list_failed_deliveries` | The deliveries that failed and were not sent again, by destination, the latest first. | `read` |
 | `explain_failure` | What the attempts of a delivery came to: each status or error, how often and when. | `read` |
 | `get_stats` | The numbers of the dashboard, and the webhooks and attempts of the last day, week or month. | `read` |
+| `test_filter` | Tests filter rules against the recent webhooks of a source, and saves nothing: how many match, and which. | `read` |
 | `retry_delivery` | Sends a failed delivery again. | `write` |
 | `bulk_retry` | Sends the failed deliveries to a destination again, after a dry run. | `write` |
 | `replay_event` | Sends a webhook again, through the connections of its source or those that it names. | `write` |
@@ -91,7 +93,9 @@ look for no other way.
 4. **The destination:** `create_destination` with the URL of the endpoint of the user's app.
    The user enters a signing secret in its settings in Postfly, and gives the same one to the
    app, so that the app can check every request ([Writing a receiver](#writing-a-receiver)).
-5. **The connection:** `create_connection` from the source to the destination.
+5. **The connection:** `create_connection` from the source to the destination. Filter rules
+   can wait until the source has webhooks: `test_filter` tries them on those, and its answer
+   shows the user what the rules let through before they are saved.
 6. **The check:** the page of the source in Postfly has a `curl` command under **Send a test
    request**, signed as the provider signs. After it, `search_events` with the id of the
    source finds the webhook, and `get_event` shows its delivery.

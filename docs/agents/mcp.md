@@ -105,6 +105,7 @@ the headers of a destination and its signing secret are set in the web UI.
 | `list_failed_deliveries` | Lists the deliveries that failed and were not sent again, by destination. | `read` |
 | `explain_failure` | Says what the attempts of a delivery came to: each status or error, how often and when. | `read` |
 | `get_stats` | Gives the numbers of the dashboard, and the webhooks and attempts of the last 24 hours, 7 days or 30 days. | `read` |
+| `test_filter` | Tests filter rules against the recent webhooks of a source, as [the API](../api.md#a-test-of-filter-rules) does, and saves nothing: how many match, and which. | `read` |
 | `retry_delivery` | Sends a failed delivery again, as **Retry** on the page of an event does. | `write` |
 | `bulk_retry` | Sends the failed deliveries to a destination again, after a dry run: see [Retrying in bulk](#retrying-in-bulk). | `write` |
 | `replay_event` | Sends a webhook again, through the connections of its source or those that it names. | `write` |

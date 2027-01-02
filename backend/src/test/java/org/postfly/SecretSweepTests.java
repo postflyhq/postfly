@@ -545,6 +545,13 @@ class SecretSweepTests {
         bodyText.shownBy(event, Part.BODY);
         answerText.shownBy(event, Part.BODY);
         tool(agent, "get_stats", "{\"period\": \"7d\", \"timeZone\": \"Europe/Berlin\"}");
+        tool(
+                agent,
+                "test_filter",
+                """
+                {"sourceId": "%s", "filterRules": [{"path": "$.zen", "op": "exists"}]}
+                """
+                        .formatted(sourceId));
         String toA = "{\"destinationId\": \"%s\"}".formatted(destinationA);
         String toB = "{\"destinationId\": \"%s\"}".formatted(destinationB);
         tool(agent, "pause_destination", toA, "destination.pause ok");
