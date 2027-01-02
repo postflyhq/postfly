@@ -66,9 +66,6 @@ class AgentReceiverExamplesTests {
     /** The body of an acknowledgement in the skill, in a code span. */
     private static final Pattern ACK_BODY = Pattern.compile("`(\\{\"status\".*?\\})`");
 
-    private static final HttpClient CLIENT =
-            HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
-
     enum Example {
         TYPESCRIPT(
                 "agent-receiver.mts",
@@ -277,6 +274,13 @@ class AgentReceiverExamplesTests {
             return output.stream().filter(line -> line.startsWith(start)).toList();
         }
 
+        /**
+         * A client of the JDK for each request. The Python receivers answer as HTTP/1.0 and close
+         * the connection after the answer, with no header that says so. A client that the requests
+         * share keeps such a connection for the next request, which now and then goes out on it
+         * after it closed and gets no answer: 16 of 20,000 requests in a row on a Mac, none with a
+         * client each.
+         */
         int send(List<Header> headers, byte[] body) throws IOException, InterruptedException {
             HttpRequest.Builder request =
                     HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/"))
@@ -285,8 +289,11 @@ class AgentReceiverExamplesTests {
             for (Header header : headers) {
                 request.header(header.name(), header.value());
             }
-            return CLIENT.send(request.build(), HttpResponse.BodyHandlers.discarding())
-                    .statusCode();
+            try (HttpClient client =
+                    HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()) {
+                return client.send(request.build(), HttpResponse.BodyHandlers.discarding())
+                        .statusCode();
+            }
         }
     }
 
