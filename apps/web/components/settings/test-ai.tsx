@@ -5,6 +5,7 @@ import { Loader2Icon, SparklesIcon } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 
+import { SentText } from "@/components/sent-text"
 import { messageOf } from "@/lib/api/errors"
 import { $api } from "@/lib/api/query"
 import type { components } from "@/lib/api/schema"
@@ -12,21 +13,6 @@ import { formatDuration } from "@/lib/format"
 import { requestsOf, tokensOf } from "@/lib/settings/ai"
 
 type AiTest = components["schemas"]["AiTestView"]
-
-/** A text as it went or came, in a box of its own, as text and as nothing else. */
-function Sent({ label, text }: { label: string; text: string }) {
-  return (
-    <div className="grid gap-1">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <pre
-        aria-label={label}
-        className="max-h-64 overflow-auto rounded-md bg-muted/40 px-3 py-2 font-mono text-xs leading-5 wrap-anywhere whitespace-pre-wrap"
-      >
-        {text}
-      </pre>
-    </div>
-  )
-}
 
 /**
  * What came of a test: what the model answered, which is whatever it wrote and so text and
@@ -36,7 +22,7 @@ function Outcome({ test }: { test: AiTest }) {
   const tokens = tokensOf(test)
   return (
     <section aria-label="What came of the test" className="grid gap-3 rounded-lg border p-3">
-      <Sent label="The answer of the model" text={test.reply} />
+      <SentText label="The answer of the model" text={test.reply} />
       <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
         <div className="grid min-w-0 gap-0.5">
           <dt className="text-muted-foreground">Model</dt>
@@ -65,8 +51,8 @@ function Outcome({ test }: { test: AiTest }) {
           The instructions of the test, <code className="font-mono">{test.sent.prompt}</code>, and
           its message, as they went. The test sends no data of a webhook.
         </p>
-        <Sent label="The instructions" text={test.sent.system} />
-        <Sent label="The message" text={test.sent.user} />
+        <SentText label="The instructions" text={test.sent.system} />
+        <SentText label="The message" text={test.sent.user} />
       </section>
     </section>
   )

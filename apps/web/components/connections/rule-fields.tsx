@@ -16,6 +16,7 @@ import { Input } from "@workspace/ui/components/input"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import { type Choice, Choose } from "@/components/choose"
+import { DescribeFilter } from "@/components/connections/describe-filter"
 import { RulesTest } from "@/components/connections/rules-test"
 import { GuideLink } from "@/components/guide-link"
 import { addRule, changeRule, type ConnectionForm, dropRule } from "@/lib/connections/form"
@@ -155,7 +156,8 @@ function KeptRule({ row }: { row: RuleRow }) {
 /**
  * The filter rules of a connection, a row for each. A rule is what was typed into its row, and
  * a rule that the rows cannot show is kept as it came. The rules can be tested against the recent
- * events of the source before they are saved.
+ * events of the source before they are saved, and, while the AI features are on, suggested by the
+ * model for a description.
  *
  * @param error what the API or the form said about the rules, if anything
  */
@@ -180,6 +182,7 @@ export function RuleFields({
         An event goes to the destination when it matches every rule. Without rules, every event of
         the source goes. See <GuideLink href={FILTERS_GUIDE}>how a rule compares</GuideLink>.
       </FieldDescription>
+      <DescribeFilter form={form} onChange={onChange} />
       {form.rules.length === 0 ? (
         <p className="text-sm text-muted-foreground">No rules: every event goes.</p>
       ) : (

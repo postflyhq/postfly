@@ -96,6 +96,12 @@ export function connectionPages(page: Page) {
     ruleTest: main.getByRole("region", { name: "Test against recent events" }),
     stopTesting: main.getByRole("button", { name: "Stop testing" }),
     loadingTest: main.getByRole("status", { name: "Loading the test of the rules" }),
+    /** The description of a filter, from which the model suggests rules. */
+    describe: main.getByLabel("Describe the filter"),
+    suggestRules: main.getByRole("button", { name: "Suggest rules" }),
+    suggestion: main.getByRole("region", { name: "The suggestion" }),
+    putBack: main.getByRole("button", { name: "Put back the rules before" }),
+    sentToModel: main.getByText("What's sent to the model", { exact: true }),
     retries,
     maxAttempts: main.getByLabel("Attempts at most"),
     schedule: main.getByLabel("Waits", { exact: true }),
