@@ -152,14 +152,17 @@ Whole stack, built from the checkout:
   the note of an acknowledgement on its attempt (`noteAck`), the count of failed sign-ins for
   an email address (a sum over groups), the counts of the activity (`width_bucket`, the parts
   of a period), the two changes of an API key (written back as an entity, the note of its
-  use could undo its revocation) and the count of the requests to a model on a day
-  (`AiUsageRepository.reserve`, `ON CONFLICT DO UPDATE ... WHERE`). Don't turn one into changes
-  of an entity.
-- An entity that Hibernate never updates is `@Immutable`: `Event`, `Delivery`,
-  `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry`, `InstanceSetting`,
-  `McpConfirmation` and `AiUsage`. A delivery changes only through the statements in
-  `DeliveryRepository`, a session only through those in `SessionRepository`, an API key only
-  through those in `ApiKeyRepository`, and an attempt only by the note of its acknowledgement.
+  use could undo its revocation), the count of the requests to a model on a day
+  (`AiUsageRepository.reserve`, `ON CONFLICT DO UPDATE ... WHERE`), the latest delivery to a
+  destination that succeeded and how many did (`lastSucceededAt`, `countSucceeded`: `LIMIT`,
+  through the partial index `deliveries_succeeded`) and the explanation of a failure that is kept
+  (`DeliveryExplanationRepository.keep`, `INSERT ... SELECT` with `ON CONFLICT DO UPDATE`). Don't
+  turn one into changes of an entity.
+- An entity that Hibernate never updates is `@Immutable`: `Event`, `Delivery`, `DeliveryAttempt`,
+  `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry`, `InstanceSetting`, `McpConfirmation`,
+  `AiUsage` and `DeliveryExplanation`. A delivery changes only through the statements in
+  `DeliveryRepository`, a session only through those in `SessionRepository`, an API key only through
+  those in `ApiKeyRepository`, and an attempt only by the note of its acknowledgement.
 - The limits of a destination hold in the claim (`DeliveryRepository.claimDue`), which takes no
   more of its deliveries than they leave room for: the deliveries under way at the instance
   (`max_concurrency`), and the ones that the instance claimed for it in the last 60 seconds
@@ -479,9 +482,24 @@ Whole stack, built from the checkout:
   number that takes reading every delivery, such as how many succeeded, does not go there:
   the web UI asks again and again.
   What counts as failed is what a bulk retry retries, a failed delivery that nothing repeats
-  (`countFailedByDestination`, `findLatestFailed`, `retryFailed`, `lockEventsOfFailed`,
-  `countFailed`, `findFailedIds`, `retryFailedAmong` and `lockEventsOfFailedAmong` of
-  `DeliveryRepository` go by one condition).
+  (`countFailedByDestination`, `countFailedByDestinationAndOutcome`, `findLatestFailed`,
+  `retryFailed`, `lockEventsOfFailed`, `countFailed`, `findFailedIds`, `retryFailedAmong` and
+  `lockEventsOfFailedAmong` of `DeliveryRepository` go by one condition).
+- The diagnosis of a delivery (`GET /api/deliveries/{id}/diagnosis`, `DiagnosisService`) is
+  worked out when it is asked for and never kept, with no model, from the attempts of the
+  delivery and the other deliveries to its destination. Its category goes by the latest attempt
+  (`FailureCategory.of`): what came of the acknowledgement first, then the status, then the words
+  of what went wrong, which are Postfly's own and which it finds by the constants that wrote them
+  (`DeliverySender`, `DestinationGuard`). The suggestions of a category are a fixed table, which
+  `docs/deliveries.md` has too. Nothing of a diagnosis is what a destination answered: no word of
+  an answer and no value of a header. The deliveries to a destination that succeeded are found
+  through the partial index `deliveries_succeeded`, which only the worker writes to. A delivery
+  without an attempt, or whose latest attempt did not fail, has none (`delivery_not_failed`).
+- The failed deliveries by why they failed (`GET /api/deliveries/failed`) are those that the
+  stats count as failed, counted by destination and by the status and the words of the latest
+  attempt (`countFailedByDestinationAndOutcome`), and then joined by their category. A group is
+  about its destination (`scope`) unless a delivery to it succeeded in its time, as for the
+  diagnosis of one delivery.
 - The activity (`/api/stats/activity`) counts the webhooks and the attempts of a period, in
   parts that begin at the hours and the days of the time zone that the request names
   (`Period`). It is counted when it is asked for and never kept, like the stats. Each count
@@ -600,13 +618,14 @@ Whole stack, built from the checkout:
 - The limit of calls (`ToolCallLimit`, 120 a minute for a key) is kept in memory, at each
   instance: it keeps an agent in a loop from keeping the database busy, and guards nothing. A
   call that it refuses is not noted.
-- A tool answers a summary in a line and the result as structured content. No result has a
-  secret. What came from outside Postfly is under `untrustedPayload`, so that an agent reads it
-  as data: the path, the query, the headers and the body of a webhook, and what a destination
-  answered (`DeliveryRows`). A summary and the rest of a result have none of it. A body is cut
-  at `POSTFLY_MCP_MAX_BODY_BYTES`, before a character and never inside one, and is in Base64
-  where it is no UTF-8 (`ShownBody`). The calls are counted in `postfly_mcp_tool_calls_total`,
-  by tool and result (`ToolCallMetrics`).
+- A tool answers a summary in a line and the result as structured content. No result has a secret.
+  What came from outside Postfly is under `untrustedPayload`, so that an agent reads it as data: the
+  path, the query, the headers and the body of a webhook, what a destination answered
+  (`DeliveryRows`), and what a model wrote from that answer (the words of the `aiExplanation` of
+  `explain_failure`). A summary and the rest of a result have none of it. A body is cut at
+  `POSTFLY_MCP_MAX_BODY_BYTES`, before a character and never inside one, and is in Base64 where it
+  is no UTF-8 (`ShownBody`). The calls are counted in `postfly_mcp_tool_calls_total`, by tool and
+  result (`ToolCallMetrics`).
 
 ### AI
 
@@ -685,6 +704,18 @@ Whole stack, built from the checkout:
   The rules are checked as a connection's (`AnswerCheck`, `FilterPreview.checked`), and a second
   answer that fails is `502` with what was wrong. Nothing is saved: the rules come with their
   preview, and a connection has them when they are saved as its own.
+- The explanation of a failure (`org.postfly.ai.explain`, `POST /api/deliveries/{id}/explain`)
+  is there only while the features are on; its controller finds the delivery and its diagnosis
+  first, also while they are off. It changes nothing of Postfly, so it is a read by `POST`
+  (`ApiScopes.READS_BY_POST`) that names `ai.request`, and is noted as a question is.
+  `AuditedHandlersTests` lets such a read through. The model is told the diagnosis, the latest 10
+  attempts through `Redactor`, with an address in their texts as its scheme and its host alone
+  (`withoutPaths`), the host and the settings of the destination, how the deliveries to it went
+  in the 24 hours before (`DiagnosisService.recent`), and the body of the webhook as the
+  redaction gives it. Never the headers of the destination, the rest of its URL or its signing
+  secret. The answer is kept for the number of attempts of the delivery, with every prompt that
+  went (`delivery_explanations`, a row for each delivery, which goes with it), and answered as
+  `cached` until another attempt or `regenerate` asks the model again.
 
 ### Skills
 
@@ -848,10 +879,21 @@ Whole stack, built from the checkout:
 - An attempt that its destination acknowledged later shows the acknowledgement on a line of its
   own (`ackOf`): when, the words of its result (`ACK_WORDS`, whose test fails when the API has a
   result that they lack), and the message of the destination, as text and as nothing else.
+- A delivery whose latest attempt failed (`hasDiagnosis`) shows its diagnosis
+  (`DeliveryDiagnosis`), which its card gives a `key` of the number of attempts: it is asked for
+  when the card appears and after each attempt, and not with every look at the event. While
+  `/api/ai/status` says that the features are on, `Explain this failure` below it asks the model
+  (`ExplainFailure`), on a click alone: a question costs a request of the daily limit. The answer
+  is shown as the `AI explanation`, its words as text and nothing else, with what went to the
+  model (`SentToModel`, which the suggestion of filter rules shares), and stays on the screen
+  while `Regenerate` asks again. Each question asks for the status again.
 - The failed deliveries are a row for each destination, as `/api/stats` counts them and in
   its order. The sidebar asks for the stats every 5 seconds, and the page shows what it gets,
   so that nothing asks twice. A destination is asked for by the question of its page
-  (`useDestination`), so that one that is new since the page opened has its name too.
+  (`useDestination`), so that one that is new since the page opened has its name too. Each row
+  says why its deliveries failed, by the groups of `/api/deliveries/failed`, which are asked for
+  again only when what the stats say of the failed deliveries changes (`failedSeen`, in the key
+  of the question).
 - The dashboard is the page that a visitor starts at (`HOME_PATH`), and the first item of the
   sidebar: the address of Postfly alone, the logo, and a sign-in that names no page lead
   there. It has how many deliveries are in each state that asks for a look, as `/api/stats`
