@@ -168,6 +168,35 @@ public class TestData {
     }
 
     /**
+     * A delivery of a new event of the source of the connection that failed for good, as the worker
+     * leaves it, after one attempt that the destination answered with the status.
+     *
+     * @return the id of the delivery
+     */
+    public UUID failedDelivery(Connection connection, int status) {
+        UUID id = delivery(event(connection.getSource()), connection).getId();
+        jdbc.sql(
+                        """
+                        UPDATE deliveries
+                        SET state = 'FAILED', attempt_count = 1, next_attempt_at = NULL,
+                            last_status = ?, updated_at = now()
+                        WHERE id = ?
+                        """)
+                .params(status, id)
+                .update();
+        jdbc.sql(
+                        """
+                        INSERT INTO delivery_attempts
+                          (delivery_id, attempt_number, attempted_at, status_code, duration_ms)
+                        VALUES (?, 1, now(), ?, 12)
+                        """)
+                .params(id, status)
+                .update();
+        entityManager.clear();
+        return id;
+    }
+
+    /**
      * Claims the delivery for its next attempt, as a worker does. The delivery must be due.
      *
      * <p>This makes Hibernate forget what the test has read so far, because a claim returns a

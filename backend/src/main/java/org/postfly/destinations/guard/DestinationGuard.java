@@ -28,6 +28,23 @@ public final class DestinationGuard {
 
     static final String ALLOW_PRIVATE_VARIABLE = "POSTFLY_DESTINATIONS_ALLOW_PRIVATE";
 
+    // The words of the verdicts, which an attempt stores as what went wrong. Nothing else says
+    // what the guard decided, so a diagnosis of the attempt asks for them (isBlocked).
+
+    static final String NO_HOST = "The destination has no host.";
+
+    static final String NOT_AN_ADDRESS = " is not a valid IP address.";
+
+    static final String NOT_ALLOWED = " is not in " + Allowlist.VARIABLE + ".";
+
+    static final String NEVER = ". Postfly never sends to such addresses.";
+
+    static final String NOT_PRIVATE = ", and " + ALLOW_PRIVATE_VARIABLE + " is false.";
+
+    private static final String UNRESOLVED_START = "The host name ";
+
+    private static final String UNRESOLVED_END = " could not be resolved.";
+
     /** What the guard says about a host. */
     public sealed interface Verdict {
 
@@ -76,14 +93,14 @@ public final class DestinationGuard {
     public Verdict check(String host) {
         String name = host == null ? "" : withoutBrackets(Allowlist.normalized(host));
         if (name.isEmpty()) {
-            return new Verdict.Blocked("The destination has no host.");
+            return new Verdict.Blocked(NO_HOST);
         }
         Optional<InetAddress> literal = Cidr.address(name);
         List<InetAddress> addresses;
         if (literal.isPresent()) {
             addresses = List.of(literal.get());
         } else if (name.contains(":")) {
-            return new Verdict.Blocked(name + " is not a valid IP address.");
+            return new Verdict.Blocked(name + NOT_AN_ADDRESS);
         } else {
             try {
                 addresses = resolver.resolve(name);
@@ -91,11 +108,11 @@ public final class DestinationGuard {
                 addresses = List.of();
             }
             if (addresses.isEmpty()) {
-                return new Verdict.Unresolved("The host name " + name + " could not be resolved.");
+                return new Verdict.Unresolved(UNRESOLVED_START + name + UNRESOLVED_END);
             }
         }
         if (!allowlist.isEmpty() && !allowlist.has(name, addresses)) {
-            return new Verdict.Blocked(name + " is not in " + Allowlist.VARIABLE + ".");
+            return new Verdict.Blocked(name + NOT_ALLOWED);
         }
         for (InetAddress address : addresses) {
             AddressRules.Verdict verdict = AddressRules.classify(address);
@@ -104,19 +121,33 @@ public final class DestinationGuard {
                             ? name + " is "
                             : name + " resolves to " + address.getHostAddress() + ", ";
             if (verdict.kind() == Kind.NEVER) {
-                return new Verdict.Blocked(
-                        subject + verdict.what() + ". Postfly never sends to such addresses.");
+                return new Verdict.Blocked(subject + verdict.what() + NEVER);
             }
             if (verdict.kind() == Kind.PRIVATE && !allowPrivate) {
-                return new Verdict.Blocked(
-                        subject
-                                + verdict.what()
-                                + ", and "
-                                + ALLOW_PRIVATE_VARIABLE
-                                + " is false.");
+                return new Verdict.Blocked(subject + verdict.what() + NOT_PRIVATE);
             }
         }
         return new Verdict.Allowed(addresses);
+    }
+
+    /**
+     * Whether a text is the reason of a verdict that blocked a host ({@link Verdict.Blocked}), as
+     * an attempt that the guard stopped stores it.
+     */
+    public static boolean isBlocked(String text) {
+        return text.equals(NO_HOST)
+                || text.endsWith(NOT_AN_ADDRESS)
+                || text.endsWith(NOT_ALLOWED)
+                || text.endsWith(NEVER)
+                || text.endsWith(NOT_PRIVATE);
+    }
+
+    /**
+     * Whether a text is the reason of a verdict that found no address for a host name ({@link
+     * Verdict.Unresolved}), as an attempt that the guard stopped stores it.
+     */
+    public static boolean isUnresolved(String text) {
+        return text.startsWith(UNRESOLVED_START) && text.endsWith(UNRESOLVED_END);
     }
 
     private static String withoutBrackets(String host) {

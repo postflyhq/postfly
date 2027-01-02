@@ -905,6 +905,158 @@
         ]
       }
     },
+    "/api/deliveries/failed": {
+      "get": {
+        "tags": [
+          "deliveries"
+        ],
+        "operationId": "listFailedDeliveries",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailedDeliveries"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error. Every error of the API has this form, whatever its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/deliveries/{id}/diagnosis": {
+      "get": {
+        "tags": [
+          "deliveries"
+        ],
+        "operationId": "getDeliveryDiagnosis",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Diagnosis"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error. Every error of the API has this form, whatever its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/deliveries/{id}/explain": {
+      "post": {
+        "tags": [
+          "deliveries"
+        ],
+        "operationId": "explainDeliveryFailure",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FailureExplanationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureExplanationView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error. Every error of the API has this form, whatever its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "csrfToken": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
+          }
+        ]
+      }
+    },
     "/api/deliveries/{id}/retry": {
       "post": {
         "tags": [
@@ -3158,6 +3310,67 @@
           "url"
         ]
       },
+      "Diagnosis": {
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "destinationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "attemptCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "category": {
+            "$ref": "#/components/schemas/FailureCategory"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/FailureScope"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSucceededAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "attemptCount",
+          "category",
+          "deliveryId",
+          "destinationId",
+          "evidence",
+          "lastSucceededAt",
+          "scope",
+          "since",
+          "suggestions",
+          "summary"
+        ]
+      },
       "EmailAndPassword": {
         "type": "object",
         "additionalProperties": false,
@@ -3333,6 +3546,14 @@
           "verified"
         ]
       },
+      "ExplanationConfidence": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ]
+      },
       "Failed": {
         "type": "object",
         "properties": {
@@ -3350,6 +3571,195 @@
         "required": [
           "byDestination",
           "total"
+        ]
+      },
+      "FailedAtDestination": {
+        "type": "object",
+        "properties": {
+          "destinationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FailureGroup"
+            }
+          }
+        },
+        "required": [
+          "count",
+          "destinationId",
+          "groups"
+        ]
+      },
+      "FailedDeliveries": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "byDestination": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FailedAtDestination"
+            }
+          }
+        },
+        "required": [
+          "byDestination",
+          "total"
+        ]
+      },
+      "FailureCategory": {
+        "type": "string",
+        "enum": [
+          "dns_failure",
+          "connection_refused",
+          "tls_error",
+          "timeout",
+          "ssrf_blocked",
+          "auth_rejected",
+          "not_found",
+          "payload_rejected",
+          "rate_limited",
+          "server_error",
+          "ack_failed",
+          "ack_timeout",
+          "unknown"
+        ]
+      },
+      "FailureExplanationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "regenerate": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FailureExplanationView": {
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "attemptCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "likelyCause": {
+            "type": "string"
+          },
+          "suggestedFixes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/ExplanationConfidence"
+          },
+          "cached": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "model": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inputTokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "outputTokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "sent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiDisclosure"
+            }
+          }
+        },
+        "required": [
+          "attemptCount",
+          "cached",
+          "confidence",
+          "createdAt",
+          "deliveryId",
+          "durationMs",
+          "inputTokens",
+          "likelyCause",
+          "model",
+          "outputTokens",
+          "requests",
+          "sent",
+          "suggestedFixes",
+          "summary"
+        ]
+      },
+      "FailureGroup": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/FailureCategory"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/FailureScope"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "firstFailedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastFailedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "category",
+          "count",
+          "firstFailedAt",
+          "lastFailedAt",
+          "scope"
+        ]
+      },
+      "FailureScope": {
+        "type": "string",
+        "enum": [
+          "event",
+          "destination"
         ]
       },
       "FilterDescription": {

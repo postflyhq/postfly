@@ -171,6 +171,35 @@ what was wrong with them. The rules of a connection all have to match: when what
 needs one of two conditions at two places, such as the pushes and every issue, the model says so
 and suggests two connections.
 
+## An explanation of a failure
+
+On the page of an event, a delivery whose latest attempt failed says why, as Postfly finds it by
+itself: [Why a delivery fails](deliveries.md#why-a-delivery-fails). With the AI features on,
+**Explain this failure** asks the model too, and shows its answer as the **AI explanation**,
+beside what Postfly found: what happened, what most likely causes it, what to do about it, and
+how sure the model is. The answer is kept for the attempts of the delivery, so that it is asked
+for once, and **Regenerate** asks again. A program asks with
+[`POST /api/deliveries/{id}/explain`](api.md#an-explanation-of-a-failure), and an agent with the
+tool `explain_failure` of [the MCP server](agents/mcp.md) and `withAi`.
+
+The model is told:
+
+- the diagnosis of Postfly: the category, whether the failure is about the delivery or about its
+  destination, since when, and what the diagnosis goes by,
+- the latest 10 attempts of the delivery: when, the status, how long it took, what went wrong,
+  and what the destination answered, the headers of its answer and the start of its body, and the
+  message of an acknowledgement. An address in these texts goes as its scheme and its host alone,
+- the host of the destination, without the path and the query of its URL, and its settings: the
+  timeout, the limits, whether it acknowledges later and whether it is paused,
+- how many deliveries to the destination succeeded in the 24 hours up to the latest attempt, and
+  how many others failed or wait for a retry,
+- the body of the webhook, as [its shape](#the-shape-of-a-body), or its values masked with
+  `POSTFLY_AI_INCLUDE_VALUES=true`.
+
+Never the headers of the destination or its signing secret. What the destination answered is
+always masked, as [its values](#the-values-of-a-body) are, whatever the setting says, and a
+header of its answer that carries a secret goes neither with its name nor with its value.
+
 ## What is sent, and what never is
 
 What goes to the model is the instructions of the feature and a message. The instructions are a
@@ -282,7 +311,8 @@ Each request to the model is one of the provider, which it charges by its tokens
   with the same words, and that is a second request. Filter rules that a connection could not
   have are asked for once more too, with what was wrong. A question has two requests at most.
 - A test of the connection is a few dozen tokens. A suggestion of filter rules is a few thousand,
-  most of them the paths of the bodies.
+  most of them the paths of the bodies, and so is an explanation of a failure, most of them the
+  attempts. An explanation that is kept costs nothing.
 
 Set a limit of spending at the provider too. Postfly counts requests, and the provider counts
 what they cost.

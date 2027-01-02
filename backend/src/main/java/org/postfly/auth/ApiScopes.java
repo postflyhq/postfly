@@ -35,9 +35,11 @@ public final class ApiScopes implements AuthorizationManager<RequestAuthorizatio
     /**
      * The requests with {@code POST} that change nothing, and that a key with the scope {@code
      * read} may send, as patterns of their paths. Their handlers name no action for the audit log,
-     * as those of the other reads do.
+     * as those of the other reads do, but the one that asks the model, which names {@code
+     * ai.request}: the explanation of a delivery that fails.
      */
-    public static final List<String> READS_BY_POST = List.of("/api/connections/test-filter");
+    public static final List<String> READS_BY_POST =
+            List.of("/api/connections/test-filter", "/api/deliveries/{id}/explain");
 
     private static final List<PathPatternRequestMatcher> READ_REQUESTS =
             READS_BY_POST.stream()

@@ -416,6 +416,144 @@ web UI shows them, and a program can watch them with an API key.
   all deliveries that ever succeeded. What became of one event shows at the event. The
   [metrics](configuration.md#metrics) count, for each instance, what it did since it started.
 
+## Why a delivery fails
+
+> [!NOTE]
+> Coming in the next release: the diagnosis of a delivery that fails.
+
+When the latest attempt of a delivery failed, Postfly says why: at the delivery, on the page of
+its event, and through the API (`GET /api/deliveries/{id}/diagnosis`). The diagnosis comes from
+the attempts of the delivery and from the other deliveries to its destination. It is there
+with the [AI features](ai.md) off, and no model writes any of it: the same attempts give the
+same diagnosis.
+
+```json
+{
+  "deliveryId": "019b1f6d-2a4c-7e10-8b3f-9c0d1e2f3a4b",
+  "destinationId": "019b1f6c-9d3e-7a10-b2c4-5d6e7f8091a2",
+  "attemptCount": 3,
+  "category": "auth_rejected",
+  "summary": "billing-api refused the delivery with 401 in all 3 attempts.",
+  "scope": "destination",
+  "since": "2026-03-01T14:02:11.408Z",
+  "lastSucceededAt": "2026-03-01T14:01:58.120Z",
+  "evidence": [
+    "No delivery to billing-api succeeded since this one first failed.",
+    "36 other deliveries to billing-api failed since the last success before this one, all of them the same way.",
+    "billing-api sends headers of its own: Authorization.",
+    "billing-api signs its deliveries with its signing secret."
+  ],
+  "suggestions": [
+    "Check the headers of the destination, such as Authorization: a token can be wrong or expired.",
+    "If the destination checks the signature of Postfly, check that it has the signing secret of the destination.",
+    "Check whether the way the destination lets callers in changed, such as in a recent deploy."
+  ]
+}
+```
+
+`category` says why the latest attempt failed: by the status of the answer, by what went wrong
+when there was none, or by what came of the [acknowledgement](#acknowledging-later). Each
+category has its suggestions, which are the same for every delivery of the category:
+
+| Category | The latest attempt | What to look at |
+|---|---|---|
+| `dns_failure` | The host name of the destination has no address. | Check the host name in the URL of the destination for a typo. Check that the machine of Postfly can look the host name up. A name of a private network needs the DNS server of that network. |
+| `connection_refused` | Nothing took the connection at the host and the port of the URL. | Check that the service of the destination runs and listens on the port of its URL. Check the host and the port in the URL of the destination. If the destination runs in a container, check that the container of Postfly reaches it by that host name. |
+| `tls_error` | The secure connection could not be set up, such as for a certificate that Java does not trust. | Check that the destination speaks HTTPS on the port of its URL. A service that speaks plain HTTP takes a URL with http://. Check that the certificate of the destination has not expired, and that it is for the host name of the URL. A certificate of an authority of your own has to be one that the Java of Postfly trusts. |
+| `timeout` | No answer came within [the timeout](#the-timeout) of the destination, or it answered `408`. | Raise the timeout of the destination if its work takes longer. Let the destination answer at once and do its work afterwards, or have it acknowledge the delivery later. Check whether the destination is overloaded, or waits for something that does not answer. |
+| `ssrf_blocked` | Postfly may not send to the address of the destination, see [Where Postfly sends](#where-postfly-sends). | Read what went wrong in the last attempt: it says which rule the address breaks. To send to an address of a private network, set `POSTFLY_DESTINATIONS_ALLOW_PRIVATE` to true. If `POSTFLY_DESTINATIONS_ALLOWLIST` is set, add the host of the destination to it. |
+| `auth_rejected` | `401` or `403`. | Check the headers of the destination, such as `Authorization`: a token can be wrong or expired. If the destination checks the signature of Postfly, check that it has the signing secret of the destination. Check whether the way the destination lets callers in changed, such as in a recent deploy. |
+| `not_found` | `404`. | Check the path in the URL of the destination. Check that the service of the destination still has this path, also after a recent deploy. |
+| `payload_rejected` | `400`, `413` or `422`. | Read the answer of the destination: it often says what it did not take. Check whether the destination expects this kind of event. Filter rules keep out of the connection what it does not take. A 413 means that the body is larger than the destination takes: raise its limit. |
+| `rate_limited` | `429`. | Set a limit on the deliveries in a minute for the destination, below what it takes. Lower the limit on the requests at once of the destination. |
+| `server_error` | A `5xx` status. | Read the answer of the destination and its own log: the error is on its side. Check whether the destination is down, or was deployed just now. When it works again, retry the failed deliveries. |
+| `ack_failed` | The destination took the delivery, and acknowledged it later as failed. | Read the message of the acknowledgement: the destination says there why its work failed. Fix the work of the destination, and retry the delivery. |
+| `ack_timeout` | The destination took the delivery, and did not acknowledge it in time. | Check that the destination sends its acknowledgement to the `Postfly-Ack-Url` that it gets, with the `Postfly-Ack-Token`. Check that the destination can reach the public URL of Postfly (`POSTFLY_PUBLIC_URL`). Raise the time that the destination has for an acknowledgement if its work takes longer. |
+| `unknown` | Anything else, such as a redirect, another `4xx` status, or a URL that cannot be used. | Read what went wrong in the last attempt, or the answer of the destination. Send a test request from the page of the destination, and compare. |
+
+- **`scope` says what the failure is about.** `event` is this delivery, such as its payload:
+  the destination takes other deliveries. `destination` is everything to the destination.
+  Postfly goes by the other deliveries to the destination. If one of them succeeded between
+  the first attempt of this delivery that failed and its latest, it is `event`. Otherwise, if
+  others failed since the last success before this one, it is `destination`. Otherwise nothing
+  else tells, and the category does: `payload_rejected` and `ack_failed` are `event`, because
+  the destination took the request, and every other category is `destination`.
+- **`since` is when the failure began:** the first attempt of this delivery that failed, or for
+  `destination` the first attempt to the destination that failed after its last success, if
+  that came before.
+- **`lastSucceededAt` is when the latest delivery to the destination succeeded,** or `null` if
+  Postfly keeps none: a delivery goes with its event, when that is deleted as an
+  [old one](configuration.md#old-events).
+- **`evidence` says in sentences what the diagnosis goes by:** the other deliveries to the
+  destination, and what the destination has that fits the category, such as the names of its
+  headers for `auth_rejected`, its timeout for `timeout`, or the wait that it asked for with
+  `Retry-After` for `rate_limited`.
+- **Nothing of it comes from the destination.** The summary and the evidence have no word of
+  its answers and no value of their headers: those are at the attempts.
+- **A delivery without an attempt, or whose latest attempt did not fail, has no diagnosis.**
+  The API answers it with `409` and `delivery_not_failed`.
+- **It is worked out when you ask.** The other deliveries that fail are read each time, so it
+  takes longer the more deliveries to the destination fail.
+- **A model can explain it too.** With the AI features on, **Explain this failure** below the
+  diagnosis asks a model why the delivery fails, and shows its answer as the **AI explanation**,
+  with what went to the model: see
+  [An explanation of a failure](ai.md#an-explanation-of-a-failure). The diagnosis stays as it is.
+
+### The failed deliveries by why they failed
+
+The page of the failed deliveries has, for each destination, the failed deliveries grouped by
+their category and their scope. The API has them at `GET /api/deliveries/failed`:
+
+```json
+{
+  "total": 41,
+  "byDestination": [
+    {
+      "destinationId": "019b1f6c-9d3e-7a10-b2c4-5d6e7f8091a2",
+      "count": 38,
+      "groups": [
+        {
+          "category": "auth_rejected",
+          "scope": "destination",
+          "count": 37,
+          "firstFailedAt": "2026-03-01T14:02:11.408Z",
+          "lastFailedAt": "2026-03-01T14:49:30.277Z"
+        },
+        {
+          "category": "payload_rejected",
+          "scope": "event",
+          "count": 1,
+          "firstFailedAt": "2026-03-01T14:05:02.913Z",
+          "lastFailedAt": "2026-03-01T14:05:02.913Z"
+        }
+      ]
+    },
+    {
+      "destinationId": "019b1f6d-0b7e-7c20-9a41-2e3f4a5b6c7d",
+      "count": 3,
+      "groups": [
+        {
+          "category": "timeout",
+          "scope": "destination",
+          "count": 3,
+          "firstFailedAt": "2026-03-01T13:20:45.016Z",
+          "lastFailedAt": "2026-03-01T13:31:12.550Z"
+        }
+      ]
+    }
+  ]
+}
+```
+
+- **It counts the deliveries that `GET /api/stats` counts as failed,** which a retry or a replay
+  has not repeated, with the destinations in the same order. A delivery is in the group of the
+  category of its latest attempt, and the group with the most comes first.
+- **The `scope` of a group is that of its deliveries together.** It is `event` if a delivery to
+  the destination succeeded between the first attempt of one of them and the time the last of
+  them failed. Otherwise, if other deliveries to the destination failed too, in the group or in
+  another one, it is `destination`. Otherwise the category says, as for one delivery.
+- **`firstFailedAt` and `lastFailedAt` say when the first and the last of them failed.**
+
 ## What came in and how it went
 
 `GET /api/stats/activity` counts the webhooks that arrived and the attempts that were made in a

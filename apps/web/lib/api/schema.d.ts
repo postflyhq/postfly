@@ -228,6 +228,54 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/deliveries/failed": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations["listFailedDeliveries"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/deliveries/{id}/diagnosis": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations["getDeliveryDiagnosis"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/deliveries/{id}/explain": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post: operations["explainDeliveryFailure"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/deliveries/{id}/retry": {
     parameters: {
       query?: never
@@ -799,6 +847,23 @@ export interface components {
       /** Format: date-time */
       updatedAt: string
     }
+    Diagnosis: {
+      /** Format: uuid */
+      deliveryId: string
+      /** Format: uuid */
+      destinationId: string
+      /** Format: int32 */
+      attemptCount: number
+      category: components["schemas"]["FailureCategory"]
+      summary: string
+      scope: components["schemas"]["FailureScope"]
+      /** Format: date-time */
+      since: string
+      /** Format: date-time */
+      lastSucceededAt: string | null
+      evidence: string[]
+      suggestions: string[]
+    }
     EmailAndPassword: {
       email: string
       password: string
@@ -842,11 +907,78 @@ export interface components {
       receivedAt: string
       deliveryCounts: components["schemas"]["DeliveryCounts"]
     }
+    /** @enum {string} */
+    ExplanationConfidence: "low" | "medium" | "high"
     Failed: {
       /** Format: int64 */
       total: number
       byDestination: components["schemas"]["AtDestination"][]
     }
+    FailedAtDestination: {
+      /** Format: uuid */
+      destinationId: string
+      /** Format: int64 */
+      count: number
+      groups: components["schemas"]["FailureGroup"][]
+    }
+    FailedDeliveries: {
+      /** Format: int64 */
+      total: number
+      byDestination: components["schemas"]["FailedAtDestination"][]
+    }
+    /** @enum {string} */
+    FailureCategory:
+      | "dns_failure"
+      | "connection_refused"
+      | "tls_error"
+      | "timeout"
+      | "ssrf_blocked"
+      | "auth_rejected"
+      | "not_found"
+      | "payload_rejected"
+      | "rate_limited"
+      | "server_error"
+      | "ack_failed"
+      | "ack_timeout"
+      | "unknown"
+    FailureExplanationRequest: {
+      regenerate?: boolean
+    }
+    FailureExplanationView: {
+      /** Format: uuid */
+      deliveryId: string
+      /** Format: int32 */
+      attemptCount: number
+      summary: string
+      likelyCause: string
+      suggestedFixes: string[]
+      confidence: components["schemas"]["ExplanationConfidence"]
+      cached: boolean
+      /** Format: date-time */
+      createdAt: string
+      model: string
+      /** Format: int64 */
+      durationMs: number
+      /** Format: int32 */
+      requests: number
+      /** Format: int64 */
+      inputTokens: number | null
+      /** Format: int64 */
+      outputTokens: number | null
+      sent: components["schemas"]["AiDisclosure"][]
+    }
+    FailureGroup: {
+      category: components["schemas"]["FailureCategory"]
+      scope: components["schemas"]["FailureScope"]
+      /** Format: int64 */
+      count: number
+      /** Format: date-time */
+      firstFailedAt: string
+      /** Format: date-time */
+      lastFailedAt: string
+    }
+    /** @enum {string} */
+    FailureScope: "event" | "destination"
     FilterDescription: {
       /** Format: uuid */
       sourceId: string
@@ -1642,6 +1774,101 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["BulkRetried"]
+        }
+      }
+      /** @description An error. Every error of the API has this form, whatever its status. */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ApiError"]
+        }
+      }
+    }
+  }
+  listFailedDeliveries: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["FailedDeliveries"]
+        }
+      }
+      /** @description An error. Every error of the API has this form, whatever its status. */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ApiError"]
+        }
+      }
+    }
+  }
+  getDeliveryDiagnosis: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Diagnosis"]
+        }
+      }
+      /** @description An error. Every error of the API has this form, whatever its status. */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ApiError"]
+        }
+      }
+    }
+  }
+  explainDeliveryFailure: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["FailureExplanationRequest"]
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["FailureExplanationView"]
         }
       }
       /** @description An error. Every error of the API has this form, whatever its status. */

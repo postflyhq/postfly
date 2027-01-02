@@ -101,9 +101,9 @@ the headers of a destination and its signing secret are set in the web UI.
 | `get_overview` | Lists the sources, with the URL that takes their webhooks, the destinations and the connections, with their ids, and how many deliveries wait, are being sent, wait for a retry and failed. A good first call. | `read` |
 | `search_events` | Finds webhooks by source, by the state of a delivery, by when they arrived, or by their id, dedupe key or the exact value of a header, the newest first, a page at a time. | `read` |
 | `get_event` | Shows one webhook, with its headers, the start of its body, and each delivery and attempt. | `read` |
-| `get_delivery` | Shows one delivery, with each attempt and what the destination answered. | `read` |
+| `get_delivery` | Shows one delivery, with each attempt and what the destination answered, and while its latest attempt failed, its diagnosis. | `read` |
 | `list_failed_deliveries` | Lists the deliveries that failed and were not sent again, by destination. | `read` |
-| `explain_failure` | Says what the attempts of a delivery came to: each status or error, how often and when. | `read` |
+| `explain_failure` | Says why a delivery fails, as [its diagnosis](../deliveries.md#why-a-delivery-fails) does, and what its attempts came to: each status or error, how often and when. With `withAi` `true`, and [the AI features](../ai.md#an-explanation-of-a-failure) on, a model explains the failure too. | `read` |
 | `get_stats` | Gives the numbers of the dashboard, and the webhooks and attempts of the last 24 hours, 7 days or 30 days. | `read` |
 | `test_filter` | Tests filter rules against the recent webhooks of a source, as [the API](../api.md#a-test-of-filter-rules) does, and saves nothing: how many match, and which. | `read` |
 | `retry_delivery` | Sends a failed delivery again, as **Retry** on the page of an event does. | `write` |
@@ -140,8 +140,9 @@ to 10,000 deliveries, the oldest first.
 Anyone who knows the URL of a source can send it a webhook, with whatever text they like in its
 headers and its body. A destination answers what it likes too. So a tool shows what came from
 outside Postfly only under `untrustedPayload` in its answer: the path, the query, the headers and
-the body of a webhook, and what a destination answered. The rest of the answer, and the summary of
-a tool in a line, have none of it.
+the body of a webhook, and what a destination answered. So are the words of a model that explains
+a failure, which it wrote from what the destination answered. The rest of the answer, and the
+summary of a tool in a line, have none of it.
 
 > [!WARNING]
 > What is under `untrustedPayload` can be written to look like instructions to the agent, such

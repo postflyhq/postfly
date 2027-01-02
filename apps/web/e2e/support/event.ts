@@ -7,6 +7,8 @@ export function eventPage(page: Page) {
   const deliveries = part("Deliveries")
   const delivery = (number: number) =>
     deliveries.getByRole("listitem", { name: `Delivery ${number}`, exact: true })
+  const attemptList = (number: number) =>
+    delivery(number).getByRole("list", { name: `Attempts of delivery ${number}` })
   const headers = main.getByRole("table", { name: "Headers of the request" })
   const dialog = page.getByRole("dialog", { name: "Replay this event" })
   return {
@@ -24,13 +26,12 @@ export function eventPage(page: Page) {
     all: deliveries.locator("ol > li[aria-label^='Delivery ']"),
     delivery,
     state: (number: number) => delivery(number).locator('[data-slot="badge"]'),
-    attempts: (number: number) =>
-      delivery(number)
-        .getByRole("list", { name: `Attempts of delivery ${number}` })
-        .getByRole("listitem"),
+    attempts: (number: number) => attemptList(number).getByRole("listitem"),
+    /** The lines that open what the destination answered, one for each attempt it answered. */
+    answerOpeners: (number: number) => attemptList(number).locator("summary"),
     /** The answer of the destination to an attempt, which a click on its line opens. */
     answer: (number: number, attempt = 1) => ({
-      opener: delivery(number)
+      opener: attemptList(number)
         .locator("summary")
         .nth(attempt - 1),
       body: delivery(number).getByLabel(
@@ -42,6 +43,18 @@ export function eventPage(page: Page) {
     }),
     retry: (number: number) =>
       delivery(number).getByRole("button", { name: `Retry delivery #${number}` }),
+    /** Why a delivery fails, while its latest attempt failed. */
+    diagnosis: (number: number) =>
+      delivery(number).getByRole("region", { name: `Why delivery ${number} fails`, exact: true }),
+    /** The button that asks a model why a delivery fails, while the AI features are on. */
+    explain: (number: number) =>
+      delivery(number).getByRole("button", { name: "Explain this failure", exact: true }),
+    /** What the model said about a failure. */
+    explanation: (number: number) =>
+      delivery(number).getByRole("region", {
+        name: `AI explanation of delivery ${number}`,
+        exact: true,
+      }),
     /** What the audit log has about the event and its deliveries, the newest first. */
     activity: part("Activity"),
     activityRows: part("Activity")

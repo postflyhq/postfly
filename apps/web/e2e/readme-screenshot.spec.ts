@@ -16,9 +16,10 @@ import { eventPage } from "./support/event"
 
 /**
  * The screenshot at the top of the README, in the light and in the dark theme: the page of a
- * Stripe webhook, delivered to one destination and tried again at another, down to where its body
- * begins. The homepage of postfly.org shows the same files. It is made only when asked for, after
- * a change of the pages:
+ * Stripe webhook, delivered to one destination and tried again at another, down to where its
+ * activity begins. The window is taller than that, so that the sidebar goes down the whole
+ * picture, without the menu of the user at its foot. The homepage of postfly.org shows the same
+ * files. It is made only when asked for, after a change of the pages:
  *
  *   POSTFLY_SCREENSHOTS=1 pnpm --filter web e2e readme-screenshot
  */
@@ -52,7 +53,7 @@ const BODY = `{
 
 test.skip(!process.env.POSTFLY_SCREENSHOTS, "Made only when POSTFLY_SCREENSHOTS is set.")
 
-test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 })
+test.use({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 2 })
 
 test("the page of a webhook, for the README", async ({ page }) => {
   const request = page.request
@@ -85,9 +86,11 @@ test("the page of a webhook, for the README", async ({ page }) => {
       await expect(eventPage(page).all).toHaveCount(2)
       await expect(page.getByRole("status")).toHaveCount(0)
       await page.evaluate(() => document.fonts.ready)
-      const body = await eventPage(page).body.boundingBox()
-      expect(body).not.toBeNull()
-      const height = Math.floor(body!.y)
+      const activity = await eventPage(page).activity.boundingBox()
+      expect(activity).not.toBeNull()
+      const height = Math.floor(activity!.y)
+      // A clip stops at the window, and the menu of the user is at its foot.
+      expect(height).toBeLessThan(page.viewportSize()!.height - 100)
       await page.screenshot({
         path: `${ASSETS}screenshot-${colorScheme}.png`,
         clip: { x: 0, y: 0, width: page.viewportSize()!.width, height },

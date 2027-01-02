@@ -47,11 +47,11 @@ curl -H 'Authorization: Bearer pf_...' http://localhost:8080/api/sources
   for nothing. A key that is wrong or revoked is answered with `401`, whatever the request
   asks for.
 - **A key has scopes, which say what it may do: `read`, `write` or both.** `read` lets it ask
-  for everything that only reads: every `GET`, and
-  [the test of filter rules](#a-test-of-filter-rules), which changes nothing. `write` lets it
-  change things: every other `POST`, `PATCH` and `DELETE`. A request that takes a scope that its
-  key does not have is answered with `403` and the code `insufficient_scope`, and
-  `details.scope` names the scope. The OpenAPI document names the scope of every operation.
+  for everything that only reads: every `GET`, [the test of filter rules](#a-test-of-filter-rules)
+  and [the explanation of a failure](#an-explanation-of-a-failure), which change nothing.
+  `write` lets it change things: every other `POST`, `PATCH` and `DELETE`. A request that takes
+  a scope that its key does not have is answered with `403` and the code `insufficient_scope`,
+  and `details.scope` names the scope. The OpenAPI document names the scope of every operation.
 - **A new key may only read, unless its request names its scopes.** The scopes of a key stay as
   they were made. For a key that may do more or less, create another one and revoke this one.
   A key that was created before keys had scopes may read and write, as it could before.
@@ -215,7 +215,7 @@ Every error of the API has one form:
 | `409` | `destination_in_use` | A destination that a connection uses cannot be deleted. Delete its connections first. |
 | `409` | `headers_unreadable` | The headers of a destination cannot be changed one by one, because they were stored with another encryption key. Take them all away with `null` and set them again. |
 | `409` | `no_enabled_connection` | A replay of an event whose source has no enabled connection. |
-| `409` | `delivery_not_failed` | A retry of a delivery that did not fail. |
+| `409` | `delivery_not_failed` | A retry of a delivery that did not fail, or a diagnosis or an explanation of a delivery whose latest attempt did not fail. |
 | `409` | `delivery_already_repeated` | A retry of a delivery that was sent again already. |
 | `409` | `ai_disabled` | A request of [an AI feature](#ai) while the AI features are off. |
 | `413` | `body_too_large` | The body has more than 1 MiB. |
@@ -484,6 +484,8 @@ A page has up to `limit` events: 50 by itself, 200 at most.
 | Request | What it does |
 |---|---|
 | `POST /api/deliveries/{id}/retry` | Sends a failed delivery again, see [Sending again](deliveries.md#sending-again). |
+| `GET /api/deliveries/{id}/diagnosis` | Says why a delivery fails, see [Why a delivery fails](deliveries.md#why-a-delivery-fails). |
+| `GET /api/deliveries/failed` | Lists the failed deliveries of each destination by why they failed, see [The failed deliveries by why they failed](deliveries.md#the-failed-deliveries-by-why-they-failed). |
 | `POST /api/deliveries/bulk-retry` | Does that for the failed deliveries to one destination, see [Retrying everything that failed at a destination](deliveries.md#retrying-everything-that-failed-at-a-destination). |
 | `GET /api/stats` | Says how many deliveries wait and how many failed, see [What waits and what failed](deliveries.md#what-waits-and-what-failed). |
 | `GET /api/stats/activity` | Counts the webhooks and the attempts of a period, see [What came in and how it went](deliveries.md#what-came-in-and-how-it-went). |
@@ -531,6 +533,7 @@ A page has up to `limit` events: 50 by itself, 200 at most.
 | `GET /api/ai/status` | Says whether the AI features are on, and with what. |
 | `POST /api/ai/test` | Asks the model a tiny question, to see that it answers. |
 | `POST /api/ai/filters/suggest` | Asks the model for filter rules that do what a description says, and saves nothing. |
+| `POST /api/deliveries/{id}/explain` | Asks the model why a delivery fails, beside its diagnosis. |
 
 ```json
 {
@@ -660,6 +663,62 @@ verifier of the source, and what the 50 most recent webhooks of the source were 
 
 Nothing is saved: a connection has the rules only when they are saved as its own, with
 `PATCH /api/connections/{id}` or in the web UI.
+
+### An explanation of a failure
+
+`POST /api/deliveries/{id}/explain` asks the model why a delivery fails, beside
+[its diagnosis](deliveries.md#why-a-delivery-fails), and keeps the answer. The model is told the
+diagnosis, the latest attempts and how the deliveries to the destination went, as
+[The AI features](ai.md#an-explanation-of-a-failure) says.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `regenerate` | `false` | Whether to ask the model again, also when an explanation is kept for the attempts of the delivery. |
+
+```json
+{
+  "deliveryId": "019b1f6d-2a4c-7e10-8b3f-9c0d1e2f3a4b",
+  "attemptCount": 3,
+  "summary": "billing-api refused all 3 attempts with 401, and answered that the token expired.",
+  "likelyCause": "The token in the Authorization header of the destination has expired.",
+  "suggestedFixes": [
+    "Set a new token in the Authorization header of the destination.",
+    "Retry the failed deliveries to billing-api once a test request gets through."
+  ],
+  "confidence": "high",
+  "cached": false,
+  "createdAt": "2026-03-01T14:06:40.118Z",
+  "model": "gpt-6-luna",
+  "durationMs": 3120,
+  "requests": 1,
+  "inputTokens": 2240,
+  "outputTokens": 118,
+  "sent": [
+    {
+      "prompt": "failure-explanation.v1",
+      "system": "You explain why a delivery of Postfly, a webhook gateway, fails. …",
+      "user": "Postfly could not deliver a webhook to a destination, and the admin asks you why. …"
+    }
+  ]
+}
+```
+
+- It changes nothing of Postfly, so it takes the scope `read`, and an agent with a key that may
+  only read can ask for it. A question to the model costs a request of the daily limit. While
+  the AI features are off, it is answered `409` with `ai_disabled`, once the delivery has been
+  found, and when the model gives no answer, with one of the errors `ai_` of [Errors](#errors).
+- A delivery without an attempt, or whose latest attempt did not fail, has nothing to explain. It
+  is answered `409` with `delivery_not_failed`, as for its diagnosis.
+- **An explanation is kept, for the number of attempts of the delivery.** When it is asked for
+  again, the one that is kept is answered, with `cached` `true`, and no model is asked. After
+  another attempt of the delivery, or with `regenerate` `true`, the model is asked again, and its
+  answer is kept in the place of the one before. It goes with the delivery.
+- `summary`, `likelyCause` and `suggestedFixes` are in the words of the model, at most 1000
+  characters each, and at most 5 fixes. `confidence` is `low`, `medium` or `high`, as the model
+  says.
+- `createdAt` is when the model answered. `model`, `durationMs`, `requests`, `inputTokens` and
+  `outputTokens` are those of that question, as in [A test of the model](#a-test-of-the-model),
+  and `sent` is what went to the model, as it went.
 
 ## The audit log
 

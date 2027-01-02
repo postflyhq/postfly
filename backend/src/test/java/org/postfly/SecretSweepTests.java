@@ -78,7 +78,7 @@ class SecretSweepTests {
      * features are on.
      */
     private static final Set<String> WITH_THE_AI_FEATURES_ON =
-            Set.of("testAiConnection", "suggestFilterRules");
+            Set.of("testAiConnection", "suggestFilterRules", "explainDeliveryFailure");
 
     private static final String PASSWORD = "sweep-password-Vy4nQ8sK2mXw";
     private static final String WRONG_PASSWORD = "sweep-wrong-password-Jd7hT1bN5cRz";
@@ -470,6 +470,9 @@ class SecretSweepTests {
         deliverWhatIsDue();
         Exchange failed = admin(mvc.get().uri("/api/events/" + eventId));
         answerText.shownBy(failed, Part.BODY);
+        // Why one of them failed, in the words of Postfly and none of the destination.
+        admin(mvc.get().uri("/api/deliveries/" + deliveryTo(destinationA, failed) + "/diagnosis"));
+        admin(mvc.get().uri("/api/deliveries/failed"));
         stub.answer(answered(200), answered(200));
         admin(mvc.post().uri("/api/deliveries/" + deliveryTo(destinationA, failed) + "/retry"));
         admin(
@@ -531,6 +534,14 @@ class SecretSweepTests {
                                 {"sourceId": "%s", "description": "Only the pushes to main."}
                                 """
                                         .formatted(sourceId))));
+        refused(
+                409,
+                admin(
+                        mvc.post()
+                                .uri(
+                                        "/api/deliveries/"
+                                                + deliveryTo(destinationA, failed)
+                                                + "/explain")));
         admin(mvc.get().uri("/api/audit-log"));
         admin(mvc.get().uri("/api/audit-log?event=" + eventId));
         withKey(mvc.get().uri("/api/audit-log?result=denied&limit=1"), key);

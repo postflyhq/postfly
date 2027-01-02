@@ -7,6 +7,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.postfly.common.RedactedHeaders;
 import org.postfly.events.EventDeliveries;
@@ -80,6 +81,22 @@ class DeliveryHistory implements EventDeliveries {
                                 delivery,
                                 List.copyOf(attemptsOf.getOrDefault(delivery.getId(), List.of()))))
                 .toList();
+    }
+
+    /**
+     * One delivery with its attempts, as the API shows it.
+     *
+     * @return the delivery, or empty if there is none with this id
+     */
+    Optional<DeliveryView> find(UUID deliveryId) {
+        return deliveries
+                .findById(deliveryId)
+                .map(delivery ->
+                        viewOf(
+                                delivery,
+                                attempts.findByDeliveryIds(List.of(deliveryId)).stream()
+                                        .map(this::viewOf)
+                                        .toList()));
     }
 
     private static DeliveryCounts countsOf(Map<DeliveryState, Long> byState) {

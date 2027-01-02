@@ -332,8 +332,10 @@ class AiRequestsTests {
                                     counter.getId().getTag("feature"), f -> new ArrayList<>())
                             .add(counter.getId().getTag("result"));
                 });
-        assertThat(results).containsOnlyKeys("test", "filter_suggestion");
+        assertThat(results).containsOnlyKeys("test", "filter_suggestion", "failure_explanation");
         assertThat(results.get("filter_suggestion"))
+                .containsExactlyInAnyOrderElementsOf(results.get("test"));
+        assertThat(results.get("failure_explanation"))
                 .containsExactlyInAnyOrderElementsOf(results.get("test"));
         assertThat(results.get("test"))
                 .containsExactlyInAnyOrder(

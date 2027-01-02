@@ -7,12 +7,14 @@ import { toast } from "sonner"
 import { Button } from "@workspace/ui/components/button"
 
 import { DeliveryStateBadge } from "@/components/delivery-state-badge"
+import { DeliveryDiagnosis } from "@/components/events/delivery-diagnosis"
 import { HeaderTable } from "@/components/events/header-table"
 import { useEventRefresh } from "@/hooks/use-event-refresh"
 import { messageOf } from "@/lib/api/errors"
 import { $api } from "@/lib/api/query"
 import type { components } from "@/lib/api/schema"
 import { ackOf } from "@/lib/deliveries/acks"
+import { hasDiagnosis } from "@/lib/deliveries/diagnosis"
 import {
   canRetry,
   type Delivery,
@@ -238,6 +240,15 @@ function DeliveryCard({
         <Outlook delivery={delivery} paused={destination?.paused ?? false} now={now} />
         {wrong ? <p className={WRONG}>{wrong}</p> : null}
       </div>
+      {hasDiagnosis(delivery) ? (
+        <DeliveryDiagnosis
+          // Asked anew after each attempt, and not again by itself.
+          key={delivery.attemptCount}
+          deliveryId={delivery.id}
+          number={number}
+          now={now}
+        />
+      ) : null}
       {delivery.attempts.length > 0 ? (
         <ol aria-label={`Attempts of delivery ${number}`} className="divide-y border-t text-sm">
           {delivery.attempts.map((attempt) => (

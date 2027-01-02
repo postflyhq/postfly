@@ -76,6 +76,7 @@ class PersistenceMappingTests {
                         "AuditEntry",
                         "InstanceSetting",
                         "McpConfirmation",
-                        "AiUsage");
+                        "AiUsage",
+                        "DeliveryExplanation");
     }
 }

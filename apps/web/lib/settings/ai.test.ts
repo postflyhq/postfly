@@ -10,6 +10,7 @@ import {
   OLLAMA_SETTINGS,
   PROVIDER_NAMES,
   requestsOf,
+  sentOf,
   tokensOf,
   usageOf,
 } from "./ai"
@@ -76,5 +77,20 @@ describe("the numbers of the page", () => {
   test("say why a test took a second request", () => {
     expect(requestsOf(1)).toBe("1 request")
     expect(requestsOf(2)).toMatch(/^2 requests: the first answer could not be used/)
+  })
+})
+
+describe("what went to the model", () => {
+  const sent = (user: string) => ({ prompt: "filter-suggestion.v1", system: "You suggest…", user })
+
+  test("has the instructions once, and each message that went", () => {
+    expect(sentOf([sent("First."), sent("Again.")])).toEqual({
+      prompt: "filter-suggestion.v1",
+      system: "You suggest…",
+      messages: [
+        { label: "The message", text: "First." },
+        { label: "The message that asked again", text: "Again." },
+      ],
+    })
   })
 })

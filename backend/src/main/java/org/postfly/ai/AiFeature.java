@@ -10,7 +10,10 @@ public enum AiFeature {
     TEST("test"),
 
     /** {@code POST /api/ai/filters/suggest}, which suggests filter rules for a description. */
-    FILTER_SUGGESTION("filter_suggestion");
+    FILTER_SUGGESTION("filter_suggestion"),
+
+    /** {@code POST /api/deliveries/{id}/explain}, which explains why a delivery fails. */
+    FAILURE_EXPLANATION("failure_explanation");
 
     private final String value;
 

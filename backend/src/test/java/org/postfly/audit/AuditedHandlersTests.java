@@ -20,10 +20,14 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 /**
  * The handlers of the API, as the audit log knows them: every one that changes something names its
  * action, and no other does. A request with {@code POST} that changes nothing ({@link
- * ApiScopes#READS_BY_POST}) is a read. What asks the model names {@code ai.request}, each of them.
+ * ApiScopes#READS_BY_POST}) is a read. What asks the model names {@code ai.request}, each of them:
+ * those under {@code /api/ai/}, and the explanation of a delivery, which only reads otherwise.
  */
 @IntegrationTest
 class AuditedHandlersTests {
+
+    /** The one request that asks the model outside {@code /api/ai/}: about a delivery. */
+    private static final String EXPLAIN = "/api/deliveries/{id}/explain";
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
@@ -47,7 +51,8 @@ class AuditedHandlersTests {
                     methods.equals(Set.of(RequestMethod.POST))
                             && ApiScopes.READS_BY_POST.containsAll(
                                     entry.getKey().getPathPatternsCondition().getPatternValues());
-            if (methods.equals(Set.of(RequestMethod.GET)) || readsByPost) {
+            boolean asksTheModel = audited != null && audited.value() == AuditAction.AI_REQUEST;
+            if (methods.equals(Set.of(RequestMethod.GET)) || (readsByPost && !asksTheModel)) {
                 if (audited != null) {
                     problems.add(handler + " only reads, and names an action");
                 }
@@ -60,7 +65,7 @@ class AuditedHandlersTests {
                 // What asks the model: a refusal and a fault are noted as the question would be.
                 named.add(audited.value());
                 if (entry.getKey().getPathPatternsCondition().getPatternValues().stream()
-                        .anyMatch(path -> !path.startsWith("/api/ai/"))) {
+                        .anyMatch(path -> !path.startsWith("/api/ai/") && !path.equals(EXPLAIN))) {
                     problems.add(handler + " asks the model outside /api/ai/");
                 }
             } else if (!named.add(audited.value()) || audited.value() == AuditAction.READ) {

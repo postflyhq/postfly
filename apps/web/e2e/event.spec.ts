@@ -697,8 +697,100 @@ test.describe("the deliveries of an event", () => {
     )
     await expect(event.attempts(number)).not.toContainText("Status")
     // Nothing to open where nothing was answered, and the words are there once.
-    await expect(event.delivery(number).locator("summary")).toHaveCount(0)
+    await expect(event.answerOpeners(number)).toHaveCount(0)
     await expect(event.delivery(number).getByText("did not answer within")).toHaveCount(1)
+  })
+
+  test("say why one fails whose latest attempt failed, as the API diagnoses it", async ({
+    page,
+  }) => {
+    const { deliveries } = await (await page.request.get(`/api/events/${stage.order}`)).json()
+    const failed = deliveries.find(
+      (each: { destinationId: string }) => each.destinationId === stage.failing.id
+    )
+    const diagnosis = await (
+      await page.request.get(`/api/deliveries/${failed.id}/diagnosis`)
+    ).json()
+    await page.goto(pathOf(stage.order))
+    const event = eventPage(page)
+    const why = event.diagnosis(await numberOf(page, stage.failing))
+
+    // Nothing else fails at the destination, and nothing there got through: a 5xx is its own.
+    await expect(why).toContainText("Server error")
+    await expect(why).toContainText("About the destination, since")
+    await expect(why.locator(`time[datetime="${diagnosis.since}"]`)).toHaveText(A_TIME)
+    await expect(why.getByText(diagnosis.summary, { exact: true })).toBeVisible()
+    await expect(
+      why.getByRole("list", { name: "What this goes by" }).getByRole("listitem")
+    ).toHaveText(diagnosis.evidence)
+    const suggestions = why.locator("details li")
+    await expect(suggestions.first()).toBeHidden()
+
+    await why.getByText("What to look at").click()
+
+    await expect(suggestions).toHaveText(diagnosis.suggestions)
+    // Also while it waits for another attempt.
+    await expect(event.diagnosis(await numberOf(page, stage.retrying))).toContainText(
+      "Server error"
+    )
+  })
+
+  test("say nothing of why for one whose latest attempt did not fail", async ({ page }) => {
+    await page.goto(pathOf(stage.order))
+    const event = eventPage(page)
+    await expect(event.diagnosis(await numberOf(page, stage.failing))).toBeVisible()
+
+    for (const destination of [stage.ok, stage.paused, stage.filtered]) {
+      await expect(event.diagnosis(await numberOf(page, destination))).toHaveCount(0)
+    }
+  })
+
+  test("ask why once, and again after another attempt", async ({ page }) => {
+    const real = await (await page.request.get(`/api/events/${stage.order}`)).json()
+    const failed = real.deliveries.find(
+      (each: { destinationId: string }) => each.destinationId === stage.failing.id
+    )
+    const asked = requestsTo(page, `/api/deliveries/${failed.id}/diagnosis`)
+    const followed = eventRequests(page, stage.order)
+    await page.clock.install()
+    await page.goto(pathOf(stage.order))
+    const event = eventPage(page)
+    const number = await numberOf(page, stage.failing)
+    await expect(event.diagnosis(number)).toContainText("Server error")
+
+    // Some looks at the event, 5 seconds apart, while its other deliveries are under way.
+    await expect(async () => {
+      await page.clock.fastForward(5_500)
+      expect(followed.length).toBeGreaterThan(2)
+    }).toPass()
+    expect(asked).toHaveLength(1)
+
+    // The next look finds another attempt.
+    const again = {
+      ...failed,
+      attemptCount: failed.attemptCount + 1,
+      attempts: [
+        ...failed.attempts,
+        { ...failed.attempts.at(-1), id: randomUUID(), attemptNumber: failed.attemptCount + 1 },
+      ],
+    }
+    await page.route(`**/api/events/${stage.order}`, (route) =>
+      route.fulfill({
+        json: {
+          ...real,
+          deliveries: real.deliveries.map((each: { id: string }) =>
+            each.id === failed.id ? again : each
+          ),
+        },
+      })
+    )
+    await expect(async () => {
+      await page.clock.fastForward(5_500)
+      await expect(event.attempts(number)).toHaveCount(2, { timeout: 1_000 })
+    }).toPass()
+
+    await expect.poll(() => asked.length).toBe(2)
+    await expect(event.diagnosis(number)).toContainText("Server error")
   })
 
   test("say what is going to happen to one that is not at an end", async ({ page }) => {

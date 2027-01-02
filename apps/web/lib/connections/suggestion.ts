@@ -4,7 +4,6 @@ import { fieldsOf, type RuleRow } from "./rules"
 
 export type FilterDescription = components["schemas"]["FilterDescription"]
 export type FilterSuggestion = components["schemas"]["FilterSuggestionView"]
-type Disclosure = components["schemas"]["AiDisclosure"]
 
 /**
  * The form with the rules of a suggestion in the place of its own. Each rule has a row that shows
@@ -28,19 +27,4 @@ export function withSuggestion(
     came: rule,
   }))
   return { ...form, rules }
-}
-
-/**
- * What went to the model, as the disclosure shows it: the instructions, which are the same for
- * every prompt of a suggestion, and the messages, the one that asked again after it.
- */
-export function sentOf(sent: readonly Disclosure[]) {
-  return {
-    prompt: sent[0]?.prompt ?? "",
-    system: sent[0]?.system ?? "",
-    messages: sent.map((prompt, index) => ({
-      label: index === 0 ? "The message" : "The message that asked again",
-      text: prompt.user,
-    })),
-  }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { newConnectionForm } from "./form"
 import { NEW_RULE, rulesOf } from "./rules"
-import { type FilterSuggestion, sentOf, withSuggestion } from "./suggestion"
+import { type FilterSuggestion, withSuggestion } from "./suggestion"
 
 const SOURCE = "0193a6b2-7c1e-7000-8000-000000000001"
 
@@ -103,18 +103,5 @@ describe("withSuggestion", () => {
     }
 
     expect(withSuggestion(form, suggestion({ filterRules: [] }), 2).rules).toEqual([])
-  })
-})
-
-describe("sentOf", () => {
-  it("has the instructions once, and each message that went", () => {
-    expect(sentOf([sent("First."), sent("Again.")])).toEqual({
-      prompt: "filter-suggestion.v1",
-      system: "You suggest…",
-      messages: [
-        { label: "The message", text: "First." },
-        { label: "The message that asked again", text: "Again." },
-      ],
-    })
   })
 })
