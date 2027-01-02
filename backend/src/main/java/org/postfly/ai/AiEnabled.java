@@ -10,7 +10,7 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
  * there only then is not even made while they are off. A value that is neither {@code true} nor
  * {@code false} stops the start in {@link AiSettings}.
  */
-class AiEnabled implements Condition {
+public class AiEnabled implements Condition {
 
     @Override
     public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {

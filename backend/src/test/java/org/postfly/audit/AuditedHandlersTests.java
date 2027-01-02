@@ -20,7 +20,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 /**
  * The handlers of the API, as the audit log knows them: every one that changes something names its
  * action, and no other does. A request with {@code POST} that changes nothing ({@link
- * ApiScopes#READS_BY_POST}) is a read.
+ * ApiScopes#READS_BY_POST}) is a read. What asks the model names {@code ai.request}, each of them.
  */
 @IntegrationTest
 class AuditedHandlersTests {
@@ -56,6 +56,13 @@ class AuditedHandlersTests {
             changing++;
             if (audited == null) {
                 problems.add(handler + " names no action");
+            } else if (audited.value() == AuditAction.AI_REQUEST) {
+                // What asks the model: a refusal and a fault are noted as the question would be.
+                named.add(audited.value());
+                if (entry.getKey().getPathPatternsCondition().getPatternValues().stream()
+                        .anyMatch(path -> !path.startsWith("/api/ai/"))) {
+                    problems.add(handler + " asks the model outside /api/ai/");
+                }
             } else if (!named.add(audited.value()) || audited.value() == AuditAction.READ) {
                 problems.add(handler + " names " + audited.value() + ", which is not its own");
             }

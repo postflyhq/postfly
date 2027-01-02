@@ -226,7 +226,7 @@ Every error of the API has one form:
 | `500` | `internal_error` | Postfly failed. Its log says how. The answer does not. |
 | `502` | `ai_unreachable` | The provider of the model could not be reached. |
 | `502` | `ai_refused` | The provider answered with an error, such as for a key that it does not take. `details.status` is its status. |
-| `502` | `ai_invalid_answer` | The model answered with no JSON, or not with the JSON that the feature asked for, and again when it was asked once more. |
+| `502` | `ai_invalid_answer` | The model answered with no JSON, or not with the JSON that the feature asked for, such as filter rules that a connection cannot have, and again when it was asked once more. |
 | `503` | `ai_rate_limited` | The provider has too many requests. `details.status` is its status, and `details.retryAfterSeconds` the wait that it asked for, if it did. |
 | `504` | `ai_timeout` | The model did not answer within `POSTFLY_AI_TIMEOUT_MS`. |
 
@@ -530,6 +530,7 @@ A page has up to `limit` events: 50 by itself, 200 at most.
 |---|---|
 | `GET /api/ai/status` | Says whether the AI features are on, and with what. |
 | `POST /api/ai/test` | Asks the model a tiny question, to see that it answers. |
+| `POST /api/ai/filters/suggest` | Asks the model for filter rules that do what a description says, and saves nothing. |
 
 ```json
 {
@@ -594,6 +595,71 @@ answers what came back:
 - `sent` is what went to the model, as it went: `prompt` names the instructions and their
   version, `system` is their text, and `user` is the message. The web UI shows it as "What's
   sent to the model".
+
+### A suggestion of filter rules
+
+`POST /api/ai/filters/suggest` asks the model for filter rules that deliver what a description
+says, for a connection of the source, and saves nothing. The model is told the description, the
+verifier of the source, and what the 50 most recent webhooks of the source were like, as
+[The AI features](ai.md#a-suggestion-of-filter-rules) says.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `sourceId` | none, required | The source whose webhooks the rules are for. |
+| `description` | none, required | What the connection is to deliver, in words, up to 1000 characters. |
+
+```json
+{
+  "filterRules": [
+    {"header": "X-GitHub-Event", "op": "eq", "value": "push"},
+    {"path": "$.ref", "op": "eq", "value": "refs/heads/main"}
+  ],
+  "explanation": "Pushes to the main branch.",
+  "unsupported": null,
+  "preview": {
+    "evaluated": 3,
+    "matched": 1,
+    "sampleMatchedIds": ["01980f6e-7a1b-7c3d-9e4f-5a6b7c8d9e0f"],
+    "sampleUnmatchedIds": [
+      "01980f6e-9b2c-7d4e-8f5a-6b7c8d9e0f1a",
+      "01980f6e-8c3d-7e5f-9a6b-7c8d9e0f1a2b"
+    ]
+  },
+  "model": "gpt-6-luna",
+  "durationMs": 2406,
+  "requests": 1,
+  "inputTokens": 1812,
+  "outputTokens": 96,
+  "sent": [
+    {
+      "prompt": "filter-suggestion.v1",
+      "system": "You suggest filter rules for a connection of Postfly, a webhook gateway. …",
+      "user": "The admin describes the webhooks that the connection is to deliver: …"
+    }
+  ]
+}
+```
+
+- A suggestion costs requests of the daily limit, so it takes the scope `write`. While the AI
+  features are off, it is answered `409` with `ai_disabled`, once its fields have been checked,
+  and when the model gives no answer, with one of the errors `ai_` of [Errors](#errors).
+- `filterRules` are the rules, as a connection takes them. They are checked as those of a
+  connection: when a connection could not have them, the model is asked once more, and told
+  what was wrong. When its second answer cannot be used either, the suggestion is answered
+  `502` with `ai_invalid_answer`, and the message says what was wrong with the rules.
+- `explanation` is what the rules deliver, in the words of the model, at most 1000 characters.
+- `unsupported` is `null` when the rules do what the description says. Otherwise it is why they
+  cannot, in the words of the model, and `filterRules` is `[]`: the rules of a connection are all
+  to match, so what needs one of two conditions at two places takes two connections.
+- `preview` is what the rules make of the 100 most recent events of the source, as
+  [A test of filter rules](#a-test-of-filter-rules) answers it, or `null` with `unsupported`.
+- `model`, `durationMs`, `requests`, `inputTokens` and `outputTokens` are as in
+  [A test of the model](#a-test-of-the-model), for both requests when there were two.
+- `sent` is what went to the model, as it went: the first prompt, and the prompt that asked once
+  more with what was wrong with the rules, if there was one.
+
+Nothing is saved: a connection has the rules only when they are saved as its own, with
+`PATCH /api/connections/{id}` or in the web UI.
 
 ## The audit log
 

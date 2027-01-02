@@ -7,7 +7,10 @@ package org.postfly.ai;
 public enum AiFeature {
 
     /** {@code POST /api/ai/test}, which asks a tiny question to see whether the model answers. */
-    TEST("test");
+    TEST("test"),
+
+    /** {@code POST /api/ai/filters/suggest}, which suggests filter rules for a description. */
+    FILTER_SUGGESTION("filter_suggestion");
 
     private final String value;
 

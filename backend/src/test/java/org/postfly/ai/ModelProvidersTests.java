@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -298,6 +299,83 @@ class ModelProvidersTests {
         assertThat(answer.inputTokens()).isEqualTo(24);
         assertThat(guards.asked)
                 .containsExactly("admit test", "reserve", "reserve", "over test ok 2 24 10");
+    }
+
+    /** An answer that fits its schema and fails the check of its feature is asked for again. */
+    @ParameterizedTest
+    @EnumSource(Fake.class)
+    void answerThatFailsTheCheckIsAskedForOnceMoreWithTheWordsOfTheCheck(Fake fake) {
+        server.stubFor(
+                post(urlPathEqualTo(fake.path))
+                        .inScenario("checked")
+                        .whenScenarioStateIs(Scenario.STARTED)
+                        .willReturn(json(200, fake.answer("{\"ok\": false, \"reply\": \"pang\"}")))
+                        .willSetStateTo("asked"));
+        server.stubFor(
+                post(urlPathEqualTo(fake.path))
+                        .inScenario("checked")
+                        .whenScenarioStateIs("asked")
+                        .willReturn(json(200, fake.answer("{\"ok\": true, \"reply\": \"pong\"}"))));
+        Check check = new Check();
+
+        AiAnswer answer = client(fake, KEY).generate(AiFeature.TEST, PROMPT, SCHEMA, check);
+
+        assertThat(answer.value().get("reply").stringValue()).isEqualTo("pong");
+        assertThat(answer.requests()).isEqualTo(2);
+        assertThat(check.checked).containsExactly("pang", "pong");
+        List<LoggedRequest> requests = requests(fake);
+        assertThat(requests).hasSize(2);
+        assertThat(fake.user(JSON.readTree(requests.get(0).getBodyAsString())))
+                .isEqualTo(PROMPT.user());
+        assertThat(fake.user(JSON.readTree(requests.get(1).getBodyAsString())))
+                .isEqualTo(Check.AGAIN.user());
+        // One question, noted once, by its first prompt.
+        assertThat(guards.asked)
+                .containsExactly("admit test", "reserve", "reserve", "over test ok 2 24 10");
+    }
+
+    @ParameterizedTest
+    @EnumSource(Fake.class)
+    void answerThatFailsTheCheckTwiceIsRefused(Fake fake) {
+        answer(fake, 200, fake.answer("{\"ok\": false, \"reply\": \"pang\"}"));
+        Check check = new Check();
+
+        assertThatThrownBy(() -> client(fake, KEY).generate(AiFeature.TEST, PROMPT, SCHEMA, check))
+                .isInstanceOfSatisfying(
+                        AiException.class,
+                        e -> assertThat(e.reason()).isEqualTo(Reason.INVALID_ANSWER));
+        assertThat(requests(fake)).hasSize(DefaultAiClient.MOST_REQUESTS);
+        assertThat(check.checked).containsExactly("pang", "pang");
+        assertThat(check.askedAgain).isEqualTo(1);
+        assertThat(guards.asked)
+                .containsExactly(
+                        "admit test", "reserve", "reserve", "over test invalid_answer 2 24 10");
+    }
+
+    /** Takes an answer that is ok, and asks again with a prompt of its own. */
+    private static final class Check implements AnswerCheck {
+
+        static final AiPrompt AGAIN =
+                new AiPrompt("test.v1", PROMPT.system(), "Your reply was not ok. Say pong.");
+
+        final List<String> checked = new ArrayList<>();
+        int askedAgain;
+
+        @Override
+        public Optional<String> problemOf(JsonNode answer) {
+            checked.add(answer.get("reply").stringValue());
+            return answer.get("ok").booleanValue()
+                    ? Optional.empty()
+                    : Optional.of("It is not ok.");
+        }
+
+        @Override
+        public AiPrompt again(AiPrompt asked, JsonNode answer, String problem) {
+            assertThat(asked).isSameAs(PROMPT);
+            assertThat(problem).isEqualTo("It is not ok.");
+            askedAgain++;
+            return AGAIN;
+        }
     }
 
     /** No answer within the timeout of the settings. The SDK tries nothing again. */

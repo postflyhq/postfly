@@ -12,5 +12,17 @@ public interface AiClient {
      *
      * @throws AiException if the model gave no answer that can be used
      */
-    AiAnswer generate(AiFeature feature, AiPrompt prompt, AnswerSchema schema);
+    default AiAnswer generate(AiFeature feature, AiPrompt prompt, AnswerSchema schema) {
+        return generate(feature, prompt, schema, AnswerCheck.NONE);
+    }
+
+    /**
+     * Sends the prompt, and answers what the model answered, held to the schema and to the check.
+     * An answer that does not fit the schema is asked for once more with the same prompt, and one
+     * that fails the check with the prompt that the check makes. Either way, there are at most two
+     * requests.
+     *
+     * @throws AiException if the model gave no answer that can be used
+     */
+    AiAnswer generate(AiFeature feature, AiPrompt prompt, AnswerSchema schema, AnswerCheck check);
 }

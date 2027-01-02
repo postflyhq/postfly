@@ -109,6 +109,68 @@ When the model gives no answer, the page says why, in Postfly's words: the provi
 reached, did not answer in time, refused the request, had too many requests, or the model
 returned an invalid answer. The errors of the API are in [The API](api.md#errors).
 
+## A suggestion of filter rules
+
+In the form of a connection, **Describe the filter** asks the model for
+[filter rules](filters.md) that deliver what you describe, such as "only the pushes to main".
+The rules fill the rows of the form, with what the model says they do and a test of them against
+the 100 most recent events of the source. Nothing is saved: the connection has the rules when you
+save them, as it has rules that you typed. A program asks with
+[`POST /api/ai/filters/suggest`](api.md#a-suggestion-of-filter-rules).
+
+The model is told your description, the verifier of the source, and what the 50 most recent
+webhooks of the source were like, together:
+
+- how many there were, and how many of their bodies were JSON, text, something else or empty,
+- the types of event that the verifier names, with how many webhooks had each: the header
+  `X-GitHub-Event` of GitHub and the `type` of a body of Stripe. A type goes when it is a name of
+  up to 64 letters, digits and `._:-`, masked, and up to 50 types go,
+- the names of their headers, with how many webhooks had each, but those that never go,
+- the paths of their JSON bodies, with the types of the values and how many webhooks had each.
+
+Two webhooks of GitHub, a push to `main` and a new issue, go as follows. The header of the
+signature is left out, as it always is:
+
+```json
+{
+  "webhooks": 2,
+  "eventTypes": [
+    {"type": "issues", "webhooks": 1},
+    {"type": "push", "webhooks": 1}
+  ],
+  "headers": [
+    {"name": "Content-Type", "webhooks": 2},
+    {"name": "User-Agent", "webhooks": 2},
+    {"name": "X-GitHub-Event", "webhooks": 2},
+    {"name": "X-GitHub-Delivery", "webhooks": 2}
+  ],
+  "bodies": {"json": 2, "text": 0, "binary": 0, "empty": 0},
+  "paths": [
+    {"path": "$", "types": "object", "webhooks": 2},
+    {"path": "$.ref", "types": "string", "webhooks": 1},
+    {"path": "$.commits", "types": "array(1)", "webhooks": 1},
+    {"path": "$.commits[*]", "types": "object", "webhooks": 1},
+    {"path": "$.commits[*].id", "types": "string", "webhooks": 1},
+    {"path": "$.commits[*].message", "types": "string", "webhooks": 1},
+    {"path": "$.pusher", "types": "object", "webhooks": 1},
+    {"path": "$.pusher.email", "types": "string", "webhooks": 1},
+    {"path": "$.action", "types": "string", "webhooks": 1},
+    {"path": "$.issue", "types": "object", "webhooks": 1},
+    {"path": "$.issue.number", "types": "number", "webhooks": 1},
+    {"path": "$.issue.title", "types": "string", "webhooks": 1}
+  ]
+}
+```
+
+No value of a header or a body goes, unless `POSTFLY_AI_INCLUDE_VALUES=true`: then up to 5 values
+of each header and each path go too, masked as the values of a body are. A type of event goes
+also without it, because it is what the rules of a connection most often go by.
+
+Rules that a connection could not have, such as a path with `[*]`, are asked for once more, with
+what was wrong with them. The rules of a connection all have to match: when what you describe
+needs one of two conditions at two places, such as the pushes and every issue, the model says so
+and suggests two connections.
+
 ## What is sent, and what never is
 
 What goes to the model is the instructions of the feature and a message. The instructions are a
@@ -217,8 +279,10 @@ Each request to the model is one of the provider, which it charges by its tokens
   together: 500 unless you set it. Then the features say that the daily limit is reached, until
   the day is over.
 - An answer that is no JSON, or not the JSON that the feature asked for, is asked for once more,
-  with the same words, and that is a second request.
-- A test of the connection is a few dozen tokens.
+  with the same words, and that is a second request. Filter rules that a connection could not
+  have are asked for once more too, with what was wrong. A question has two requests at most.
+- A test of the connection is a few dozen tokens. A suggestion of filter rules is a few thousand,
+  most of them the paths of the bodies.
 
 Set a limit of spending at the provider too. Postfly counts requests, and the provider counts
 what they cost.

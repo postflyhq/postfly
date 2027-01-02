@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -199,7 +200,8 @@ class AiRequestsTests {
                 .doesNotContain(PROMPT.system())
                 .doesNotContain(PROMPT.user());
         assertThat(count("ok")).isEqualTo(1);
-        assertThat(meters.get("postfly.ai.request.duration").timer().count()).isEqualTo(1);
+        assertThat(meters.get("postfly.ai.request.duration").tag("feature", "test").timer().count())
+                .isEqualTo(1);
     }
 
     @Test
@@ -254,7 +256,8 @@ class AiRequestsTests {
         assertThat(entries.count()).isZero();
         assertThat(count("feature_limit")).isEqualTo(1);
         assertThat(count("daily_limit")).isEqualTo(1);
-        assertThat(meters.get("postfly.ai.request.duration").timer().count()).isZero();
+        assertThat(meters.get("postfly.ai.request.duration").tag("feature", "test").timer().count())
+                .isZero();
     }
 
     /** A count that the provider gave and that cannot be one is left out, not noted wrong. */
@@ -320,15 +323,19 @@ class AiRequestsTests {
     void everyFeatureAndResultIsThereFromTheStart() {
         requests(500);
 
-        List<String> results = new ArrayList<>();
+        Map<String, List<String>> results = new TreeMap<>();
         meters.get("postfly.ai.requests")
                 .counters()
                 .forEach(counter -> {
-                    assertThat(counter.getId().getTag("feature")).isEqualTo("test");
                     assertThat(counter.count()).isZero();
-                    results.add(counter.getId().getTag("result"));
+                    results.computeIfAbsent(
+                                    counter.getId().getTag("feature"), f -> new ArrayList<>())
+                            .add(counter.getId().getTag("result"));
                 });
-        assertThat(results)
+        assertThat(results).containsOnlyKeys("test", "filter_suggestion");
+        assertThat(results.get("filter_suggestion"))
+                .containsExactlyInAnyOrderElementsOf(results.get("test"));
+        assertThat(results.get("test"))
                 .containsExactlyInAnyOrder(
                         "ok",
                         "unreachable",
@@ -362,7 +369,11 @@ class AiRequestsTests {
     }
 
     private double count(String result) {
-        return meters.get("postfly.ai.requests").tag("result", result).counter().count();
+        return meters.get("postfly.ai.requests")
+                .tag("feature", "test")
+                .tag("result", result)
+                .counter()
+                .count();
     }
 
     private static void signIn() {

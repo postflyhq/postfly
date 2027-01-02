@@ -155,6 +155,23 @@ arrives.
 The API has the same test, [`POST /api/connections/test-filter`](api.md#a-test-of-filter-rules),
 and the MCP server has it as the tool `test_filter`.
 
+## Describing a filter
+
+> [!NOTE]
+> Coming in the next release: the suggestion of filter rules.
+
+While [the AI features](ai.md) are on, the form of a connection has **Describe the filter**
+above the rules. Describe what the connection is to deliver, such as "only the pushes to main",
+and **Suggest rules** asks the model for rules that do it. They fill the rows of the form,
+marked **AI-generated**, with what the model says they do and a test of them against the recent
+events of the source. Nothing is saved until you save the connection, and you can change the
+rows first, as any other rules.
+
+The rules of a connection all have to match. When what you describe needs one of two conditions
+at two places, such as the pushes and every issue, the model says so, fills no rows, and
+suggests two connections. [The AI features](ai.md#a-suggestion-of-filter-rules) says what the
+model is told of the webhooks of the source.
+
 ## Examples
 
 Pushes to the main branch of a GitHub repository:

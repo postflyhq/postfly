@@ -8,9 +8,11 @@ import org.postfly.common.InvalidInputException;
 import org.postfly.common.JsonFields;
 import org.postfly.connections.filter.FilterRules;
 import org.postfly.connections.filter.FilterSubject;
+import org.postfly.connections.filter.InvalidFilterRulesException;
 import org.postfly.events.EventService;
 import org.postfly.sources.SourceRepository;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Holds filter rules against the most recent events of a source, and saves nothing: which of them a
@@ -68,12 +70,20 @@ public class FilterPreview {
         if (!fields.has(ConnectionService.FILTER_RULES)) {
             throw new InvalidInputException(ConnectionService.FILTER_RULES, NEEDS_RULES_MESSAGE);
         }
-        FilterRules rules =
-                FilterRules.parse(
-                        ConnectionService.checkedRules(
-                                fields.list(ConnectionService.FILTER_RULES)));
+        FilterRules rules = checked(fields.list(ConnectionService.FILTER_RULES));
         Integer size = fields.wholeNumber(SAMPLE_SIZE, 1, MAX_SAMPLE_SIZE);
         return preview(sourceId, rules, size == null ? DEFAULT_SAMPLE_SIZE : size);
+    }
+
+    /**
+     * The rules, checked as those of a connection are when it is saved.
+     *
+     * @param rules a JSON list of rules, or {@code null} for none
+     * @throws InvalidFilterRulesException if a connection could not have the rules. The message
+     *     says which rule is wrong and why, and repeats no value of it.
+     */
+    public static FilterRules checked(JsonNode rules) {
+        return FilterRules.parse(ConnectionService.checkedRules(rules));
     }
 
     /**

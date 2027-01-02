@@ -279,6 +279,7 @@ class ApiGuideTests {
         "The fields of a destination, NewDestination",
         "The fields of a connection, NewConnection",
         "A test of filter rules, FilterTest",
+        "A suggestion of filter rules, FilterDescription",
     })
     void fieldsOfTheGuideAreTheOnesThatTheApiTakes(String heading, String schema) {
         JsonNode taken = document.at("/components/schemas/" + schema);

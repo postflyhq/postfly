@@ -765,13 +765,14 @@ actuator.
   own. A call whose arguments do not fit the tool, such as one that the tool does not take, is
   refused before the tool and not counted.
 - **The metrics of the AI features are there while the features are on.** The `feature` of a
-  question is `test`, the test of the connection. The `result` of a question to the model is
-  `ok`, `unreachable`, `timeout`, `refused`, `rate_limited`, `invalid_answer`, `daily_limit`,
-  `feature_limit` or `error`: the model answered; the provider could not be reached; it did
-  not answer in time; it answered with an error, such as for a key that it does not take; it
-  had too many requests; the answer could not be used, also when it was asked for again; the
-  daily limit was reached; the feature asked more than 20 times in a minute; or Postfly failed
-  at it, by a fault of its own. A question whose answer was asked for again is counted once.
+  question is `test`, the test of the connection, or `filter_suggestion`, a suggestion of filter
+  rules. The `result` of a question to the model is `ok`, `unreachable`, `timeout`, `refused`,
+  `rate_limited`, `invalid_answer`, `daily_limit`, `feature_limit` or `error`: the model
+  answered; the provider could not be reached; it did not answer in time; it answered with an
+  error, such as for a key that it does not take; it had too many requests; the answer could not
+  be used, also when it was asked for again; the daily limit was reached; the feature asked more
+  than 20 times in a minute; or Postfly failed at it, by a fault of its own. A question whose
+  answer was asked for again is counted once.
   The histogram has the questions that went to the model, with the request that was asked
   again, and its buckets go from half a second to 20 minutes.
 

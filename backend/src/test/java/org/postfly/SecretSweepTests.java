@@ -77,7 +77,8 @@ class SecretSweepTests {
      * They are asked and refused, and AiTestEndpointTests and AiSecretsTests ask them where the
      * features are on.
      */
-    private static final Set<String> WITH_THE_AI_FEATURES_ON = Set.of("testAiConnection");
+    private static final Set<String> WITH_THE_AI_FEATURES_ON =
+            Set.of("testAiConnection", "suggestFilterRules");
 
     private static final String PASSWORD = "sweep-password-Vy4nQ8sK2mXw";
     private static final String WRONG_PASSWORD = "sweep-wrong-password-Jd7hT1bN5cRz";
@@ -521,6 +522,15 @@ class SecretSweepTests {
         admin(mvc.get().uri("/api/ai/status"));
         // The AI features are off here: AiSecretsTests sends to the model where they are on.
         refused(409, admin(mvc.post().uri("/api/ai/test")));
+        refused(
+                409,
+                admin(
+                        json(
+                                mvc.post().uri("/api/ai/filters/suggest"),
+                                """
+                                {"sourceId": "%s", "description": "Only the pushes to main."}
+                                """
+                                        .formatted(sourceId))));
         admin(mvc.get().uri("/api/audit-log"));
         admin(mvc.get().uri("/api/audit-log?event=" + eventId));
         withKey(mvc.get().uri("/api/audit-log?result=denied&limit=1"), key);
