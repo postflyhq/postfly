@@ -78,6 +78,13 @@ export function failedPage(page: Page) {
     cell: (name: string, column: number) => row(name).locator("td").nth(column),
     retry: (name: string) =>
       main.getByRole("button", { name: `Retry the failed deliveries to ${name}`, exact: true }),
+    /** Why the deliveries to a destination failed: a line for each group. */
+    why: (name: string) =>
+      main
+        .getByRole("list", { name: `Why the deliveries to ${name} failed`, exact: true })
+        .getByRole("listitem"),
+    whyLoading: (name: string) =>
+      main.getByRole("status", { name: `Loading why the deliveries to ${name} failed` }),
     nothing: main.locator('[data-slot="empty"]'),
     loading: main.getByRole("status", { name: "Loading failed deliveries" }),
     problem: main.getByRole("alert"),

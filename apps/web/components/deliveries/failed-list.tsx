@@ -1,5 +1,6 @@
 "use client"
 
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { CircleCheckIcon } from "lucide-react"
 import { useCallback, useMemo, useState } from "react"
 
@@ -22,6 +23,7 @@ import { RetryFailed } from "@/components/deliveries/retry-failed"
 import { Problem } from "@/components/problem"
 import { useMinute } from "@/hooks/use-minute"
 import { $api } from "@/lib/api/query"
+import { failedSeen, groupsAt } from "@/lib/deliveries/diagnosis"
 
 const rowId = (row: FailedRow) => row.failed.destinationId
 
@@ -32,8 +34,29 @@ interface Asked {
 }
 
 /**
+ * Why the failed deliveries of each destination failed, in groups by category and scope.
+ *
+ * They are asked for when the stats have come, and again when the failed deliveries that the
+ * stats count change, and only then: what they were asked for by is a part of the question.
+ * What was there stays on the screen while the next answer is on its way.
+ */
+function useFailureGroups(byDestination: Parameters<typeof failedSeen>[0] | undefined) {
+  const seen = failedSeen(byDestination ?? [])
+  const question = $api.queryOptions("get", "/api/deliveries/failed", {})
+  return useQuery({
+    ...question,
+    // The question goes by the first three parts of its key, and the one added after them is
+    // for the cache alone. openapi-react-query types a key without room for it.
+    queryKey: [...question.queryKey, seen] as unknown as typeof question.queryKey,
+    // With nothing failed there are no groups to ask for.
+    enabled: byDestination !== undefined && byDestination.length > 0,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/**
  * The destinations where deliveries failed that nothing repeats, the one with the most first,
- * as the API counts them.
+ * as the API counts them, each with why its deliveries failed.
  */
 export function FailedList() {
   const now = useMinute()
@@ -41,6 +64,7 @@ export function FailedList() {
   // shows what it gets. Asking here as well would ask twice.
   const stats = $api.useQuery("get", "/api/stats")
   const byDestination = stats.data?.failed.byDestination
+  const groups = useFailureGroups(byDestination)
 
   const [asked, setAsked] = useState<Asked | null>(null)
   const [open, setOpen] = useState(false)
@@ -50,8 +74,15 @@ export function FailedList() {
     setOpen(true)
   }, [])
   const rows = useMemo(
-    () => byDestination?.map((failed) => ({ failed, now, ask })),
-    [byDestination, now, ask]
+    () =>
+      byDestination?.map((failed) => ({
+        failed,
+        now,
+        ask,
+        groups: groupsAt(groups.data, failed.destinationId),
+        groupsLoading: groups.isPending,
+      })),
+    [byDestination, now, ask, groups.data, groups.isPending]
   )
 
   // Stays while it closes, with what it asked about.
@@ -91,6 +122,9 @@ export function FailedList() {
   }
   return (
     <>
+      {groups.isError ? (
+        <Problem error={groups.error} onRetry={() => void groups.refetch()} />
+      ) : null}
       <DataTable
         label="Failed deliveries by destination"
         columns={FAILED_COLUMNS}

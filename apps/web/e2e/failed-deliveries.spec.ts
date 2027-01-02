@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs"
+
 import { expect, test } from "@playwright/test"
 
 import { send, signIn } from "./support/admin"
 import { bodiesTo, holdBack, refuse } from "./support/auth"
 import { comeBack, scrollsSideways, SMALL_PHONE } from "./support/browser"
-import { createDestination, startDestination, unique } from "./support/data"
+import { createDestination, sendWebhook, startDestination, unique } from "./support/data"
 import {
   failedAt,
   failedCount,
@@ -56,6 +58,58 @@ test.describe("the list of failed deliveries", () => {
       "datetime",
       counted?.firstFailedAt ?? ""
     )
+    await expect(list.retry(destination.name)).toBeEnabled()
+  })
+
+  test("says why the deliveries of a destination failed, in groups", async ({ page }) => {
+    const { destination } = await failingDestination(page.request, hook.url("/fail"), 2)
+    await page.goto(PATH)
+    const list = failedPage(page)
+
+    // Both failed with 500, and nothing at the destination got through.
+    await expect(list.why(destination.name)).toHaveText(["2 Server error, about the destination"])
+  })
+
+  test("asks why again when the failed deliveries change", async ({ page }) => {
+    const { source, destination } = await failingDestination(page.request, hook.url("/fail"), 1)
+    await page.goto(PATH)
+    const list = failedPage(page)
+    await expect(list.why(destination.name)).toHaveText(["1 Server error, about the destination"])
+
+    await sendWebhook(page.request, source)
+    await expect.poll(() => failedCount(page.request, destination.id)).toBe(2)
+
+    // The next time that the sidebar asks for the stats.
+    await expect(list.why(destination.name)).toHaveText(["2 Server error, about the destination"], {
+      timeout: 10_000,
+    })
+  })
+
+  test("has gray bars where the groups go until they come", async ({ page }) => {
+    const { destination } = await failingDestination(page.request, hook.url("/fail"), 1)
+    const letGo = await holdBack(page, "**/api/deliveries/failed")
+    await page.goto(PATH)
+    const list = failedPage(page)
+
+    await expect(list.row(destination.name)).toHaveCount(1)
+    await expect(list.whyLoading(destination.name)).toBeVisible()
+
+    letGo()
+
+    await expect(list.why(destination.name)).toHaveText(["1 Server error, about the destination"])
+    await expect(list.whyLoading(destination.name)).toHaveCount(0)
+  })
+
+  test("shows the words of the API when it refuses the groups, with the rows", async ({ page }) => {
+    const { destination } = await failingDestination(page.request, hook.url("/fail"), 1)
+    await refuse(page, "**/api/deliveries/failed", "GET", "The groups are refused for the test.")
+    await page.goto(PATH)
+    const list = failedPage(page)
+
+    await expect(list.problem).toHaveText("The groups are refused for the test.")
+    await expect(list.problem.getByRole("button", { name: "Try again" })).toHaveCount(0)
+    await expect(list.row(destination.name)).toHaveCount(1)
+    await expect(list.why(destination.name)).toHaveCount(0)
     await expect(list.retry(destination.name)).toBeEnabled()
   })
 
@@ -185,11 +239,39 @@ test.describe("the list of failed deliveries", () => {
     const { destination } = await failingDestination(page.request, hook.url("/fail"), 1, {
       name: unique("A destination with a name that is far too long for the width of a phone"),
     })
+    // The widest row that there can be: a group of every category, with the longer words.
+    const categories = (
+      JSON.parse(readFileSync(new URL("../lib/api/openapi.json", import.meta.url), "utf8")) as {
+        components: { schemas: { FailureCategory: { enum: string[] } } }
+      }
+    ).components.schemas.FailureCategory.enum
+    await page.route("**/api/deliveries/failed", async (route) => {
+      const real = (await (await route.fetch()).json()) as {
+        byDestination: { destinationId: string; groups: unknown[] }[]
+      }
+      const at = new Date().toISOString()
+      const groups = categories.map((category) => ({
+        category,
+        scope: "event",
+        count: 100_000,
+        firstFailedAt: at,
+        lastFailedAt: at,
+      }))
+      await route.fulfill({
+        json: {
+          ...real,
+          byDestination: real.byDestination.map((row) =>
+            row.destinationId === destination.id ? { ...row, groups } : row
+          ),
+        },
+      })
+    })
     await page.setViewportSize(SMALL_PHONE)
     await page.goto(PATH)
     const list = failedPage(page)
 
     await expect(list.row(destination.name)).toHaveCount(1)
+    await expect(list.why(destination.name)).toHaveCount(categories.length)
     expect(await scrollsSideways(page)).toBe(false)
     // Nor does the table, so that every button is in view: the times are left out, and a
     // long name is cut off.
