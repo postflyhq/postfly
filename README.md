@@ -25,7 +25,7 @@ next to PostgreSQL: no Redis, no Kafka, no other services.
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/screenshot-dark.png">
     <img src=".github/assets/screenshot-light.png" width="880"
-         alt="The page of a Stripe webhook in Postfly: when it came, that its signature was checked, and its deliveries to two destinations, one of which succeeded while the other is being tried again">
+         alt="The page of a Stripe webhook in Postfly: when it came, that its signature was checked, and its deliveries to two destinations, one of which succeeded while the other is being tried again, with why it fails">
   </picture>
 </p>
 

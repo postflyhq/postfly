@@ -2,11 +2,11 @@ import { Eyebrow, SECTION, SectionTitle, WRAP } from "@/components/home/parts"
 import { cn } from "@workspace/ui/lib/utils"
 
 /** The screenshots of the README, in pixels, which are twice what they show. */
-export const SCREENSHOT = { width: 2560, height: 1344 }
+export const SCREENSHOT = { width: 2560, height: 1650 }
 
 /** What the screenshots show, as the README says it. */
 export const SCREENSHOT_ALT =
-  "The page of a Stripe webhook in Postfly: when it came, that its signature was checked, and its deliveries to two destinations, one of which succeeded while the other is being tried again"
+  "The page of a Stripe webhook in Postfly: when it came, that its signature was checked, and its deliveries to two destinations, one of which succeeded while the other is being tried again, with why it fails"
 
 /** A screenshot, as wide as its window. */
 const SHOT = "block h-auto w-full"
