@@ -50,6 +50,18 @@ public interface SignatureVerifier {
     }
 
     /**
+     * The type of event that the provider says the webhook is, such as {@code push} or {@code
+     * invoice.paid}, if it says one. A model that suggests filter rules is told the types of the
+     * recent webhooks of a source, masked ({@code org.postfly.ai}).
+     *
+     * <p>Without this method a verifier names no type. It is called for webhooks that were stored,
+     * so return an empty result for one that has no type, and do not throw.
+     */
+    default Optional<String> eventType(WebhookRequest request) {
+        return Optional.empty();
+    }
+
+    /**
      * The headers that carry the signature of a webhook for a source with these options. The API
      * shows such a header of an event by its name and leaves its value out: with the body, a
      * signature is what it takes to send the webhook again.

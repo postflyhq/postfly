@@ -244,6 +244,23 @@ class GitHubVerifierTests {
         assertThat(verifier.providerEventId(request)).isEmpty();
     }
 
+    @Test
+    void typeOfTheEventIsTheNameThatGitHubSendsInItsHeader() {
+        assertThat(verifier.eventType(pingDelivery())).contains("ping");
+        assertThat(
+                        verifier.eventType(
+                                new WebhookRequest(
+                                        List.of(new Header("x-github-event", " push ")),
+                                        PING_BODY)))
+                .contains("push");
+        assertThat(verifier.eventType(new WebhookRequest(List.of(), PING_BODY))).isEmpty();
+        assertThat(
+                        verifier.eventType(
+                                new WebhookRequest(
+                                        List.of(new Header("X-GitHub-Event", "  ")), PING_BODY)))
+                .isEmpty();
+    }
+
     /** The fixture must stay as it is. This fails with a clear message if an editor changed it. */
     @Test
     void pingFixtureIsUnchanged() {

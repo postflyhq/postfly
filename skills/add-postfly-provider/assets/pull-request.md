@@ -11,6 +11,7 @@ Adds a verifier for <Provider>: <what it checks, in one sentence>.
 - **The signature:** <the header, what is signed, the hash and the key>
 - **The timestamp:** <where it is, and how old a request may be>, or: there is none.
 - **A webhook sent twice:** <what identifies it>
+- **The type of a webhook:** <where the provider names it>, or: it names none.
 
 ## Where the signature of the fixture comes from
 

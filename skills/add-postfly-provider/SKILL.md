@@ -50,6 +50,7 @@ says it:
 | The hash, and what its key is | HMAC-SHA256, with the secret of the endpoint |
 | The timestamp: where it is, in what unit, and how old a request may be | `Acme-Timestamp`, in seconds, 5 minutes |
 | What identifies a webhook, so that one that is sent again is known, and whether a retry keeps it | The header `Acme-Event-Id`, the same in a retry |
+| Where the provider names the type of a webhook, if it does | The header `Acme-Event`, such as `order.created` |
 | Test values that the provider publishes: a secret, a body and their signature | None |
 | Where the user enters the URL and finds the secret, in the words of the provider's dashboard | **Settings**, **Webhooks** |
 

@@ -27,6 +27,7 @@ class GitHubVerifier implements SignatureVerifier {
     static final String SIGNATURE_HEADER = "X-Hub-Signature-256";
     static final String OLDER_SIGNATURE_HEADER = "X-Hub-Signature";
     static final String DELIVERY_HEADER = "X-GitHub-Delivery";
+    static final String EVENT_HEADER = "X-GitHub-Event";
 
     private static final String SIGNATURE_PREFIX = "sha256=";
 
@@ -62,6 +63,12 @@ class GitHubVerifier implements SignatureVerifier {
     @Override
     public Optional<String> providerEventId(WebhookRequest request) {
         return request.header(DELIVERY_HEADER).map(String::strip).filter(id -> !id.isEmpty());
+    }
+
+    /** The name of the event that GitHub says the delivery is, such as {@code push}. */
+    @Override
+    public Optional<String> eventType(WebhookRequest request) {
+        return request.header(EVENT_HEADER).map(String::strip).filter(type -> !type.isEmpty());
     }
 
     /** Also the older header: GitHub still sends it, signed with the same secret. */

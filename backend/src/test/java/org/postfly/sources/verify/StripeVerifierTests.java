@@ -368,6 +368,25 @@ class StripeVerifierTests {
     }
 
     @Test
+    void typeOfTheEventIsItsTopLevelType() {
+        StripeVerifier verifier = verifierAt(TIMESTAMP);
+
+        assertThat(verifier.eventType(request(BODY, HEADER))).contains("payment_intent.succeeded");
+        assertThat(
+                        verifier.eventType(
+                                request(
+                                        utf8(
+                                                "{\"data\":{\"object\":{\"type\":\"card\"}},"
+                                                        + "\"type\":\" invoice.paid \"}"),
+                                        HEADER)))
+                .as("the type of the object inside is not the event's")
+                .contains("invoice.paid");
+        for (String body : List.of("", "not json", "{}", "{\"type\":7}", "{\"type\":\" \"}")) {
+            assertThat(verifier.eventType(request(utf8(body), HEADER))).as(body).isEmpty();
+        }
+    }
+
+    @Test
     void bodyNestedTooDeeplyToReadHasNoProviderEventId() {
         String body = "{\"a\":" + "[".repeat(5000) + "]".repeat(5000) + ",\"id\":\"evt_1\"}";
 
