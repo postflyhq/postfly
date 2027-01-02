@@ -91,6 +91,11 @@ export function connectionPages(page: Page) {
     values: (n: number) => rule(n).getByLabel("Values, one per line"),
     removeRule: (n: number) => main.getByRole("button", { name: `Remove rule ${n}` }),
     addRule: main.getByRole("button", { name: "Add rule" }),
+    /** The test of the rules against the recent events of the source. */
+    testRules: main.getByRole("button", { name: "Test against recent events" }),
+    ruleTest: main.getByRole("region", { name: "Test against recent events" }),
+    stopTesting: main.getByRole("button", { name: "Stop testing" }),
+    loadingTest: main.getByRole("status", { name: "Loading the test of the rules" }),
     retries,
     maxAttempts: main.getByLabel("Attempts at most"),
     schedule: main.getByLabel("Waits", { exact: true }),

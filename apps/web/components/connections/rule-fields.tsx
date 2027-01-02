@@ -1,7 +1,7 @@
 "use client"
 
-import { PlusIcon, XIcon } from "lucide-react"
-import { useId } from "react"
+import { FlaskConicalIcon, PlusIcon, XIcon } from "lucide-react"
+import { useId, useState } from "react"
 
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -16,6 +16,7 @@ import { Input } from "@workspace/ui/components/input"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import { type Choice, Choose } from "@/components/choose"
+import { RulesTest } from "@/components/connections/rules-test"
 import { GuideLink } from "@/components/guide-link"
 import { addRule, changeRule, type ConnectionForm, dropRule } from "@/lib/connections/form"
 import {
@@ -153,7 +154,8 @@ function KeptRule({ row }: { row: RuleRow }) {
 
 /**
  * The filter rules of a connection, a row for each. A rule is what was typed into its row, and
- * a rule that the rows cannot show is kept as it came.
+ * a rule that the rows cannot show is kept as it came. The rules can be tested against the recent
+ * events of the source before they are saved.
  *
  * @param error what the API or the form said about the rules, if anything
  */
@@ -167,6 +169,7 @@ export function RuleFields({
   error?: string
 }) {
   const headingId = useId()
+  const [testing, setTesting] = useState(false)
   // A key that no row has: the rows that came from the API have keys below 0.
   const nextKey = Math.max(0, ...form.rules.map((row) => row.key)) + 1
 
@@ -215,12 +218,21 @@ export function RuleFields({
           ))}
         </div>
       )}
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => onChange(addRule(form, nextKey))}>
           <PlusIcon aria-hidden="true" />
           Add rule
         </Button>
+        {testing ? null : (
+          <Button type="button" variant="outline" onClick={() => setTesting(true)}>
+            <FlaskConicalIcon aria-hidden="true" />
+            Test against recent events
+          </Button>
+        )}
       </div>
+      {testing ? (
+        <RulesTest sourceId={form.sourceId} rows={form.rules} onStop={() => setTesting(false)} />
+      ) : null}
       <FieldError>{error}</FieldError>
     </FieldSet>
   )
