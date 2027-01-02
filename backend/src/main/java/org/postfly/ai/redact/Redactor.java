@@ -85,6 +85,11 @@ public final class Redactor {
         return redaction.includeValues();
     }
 
+    /** The places of a body whose values are replaced as a whole, while values go. */
+    List<RedactPath> redactPaths() {
+        return redaction.paths();
+    }
+
     /**
      * A body of a webhook: what it is ({@code format}: {@code json}, {@code text}, {@code binary}
      * or {@code empty}) and how many bytes it has, and then the shape of its JSON ({@code shape}),
@@ -227,7 +232,8 @@ public final class Redactor {
         return text.substring(0, text.offsetByCodePoints(0, max - 1)) + CUT;
     }
 
-    private static JsonNode json(byte[] body) {
+    /** The body as JSON, read as the filter rules read it, or {@code null} if it is none. */
+    static JsonNode json(byte[] body) {
         if (body.length == 0) {
             return null;
         }
@@ -240,7 +246,7 @@ public final class Redactor {
     }
 
     /** The body as text, or {@code null} if it is no UTF-8 or has characters of control. */
-    private static String textOf(byte[] body) {
+    static String textOf(byte[] body) {
         String text;
         try {
             text =
