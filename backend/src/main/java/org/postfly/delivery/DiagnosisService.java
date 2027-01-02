@@ -11,12 +11,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.postfly.common.ApiError;
+import org.postfly.common.ApiException;
 import org.postfly.common.RedactedHeaders.HeaderView;
 import org.postfly.destinations.Destination;
 import org.postfly.destinations.DestinationService;
 import org.postfly.destinations.TimeoutLimit;
 import org.postfly.events.EventDeliveries.AttemptView;
 import org.postfly.events.EventDeliveries.DeliveryView;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
@@ -44,6 +47,18 @@ public class DiagnosisService {
     /** Successes are counted up to this many. */
     static final int MOST_COUNTED = 1000;
 
+    /**
+     * How long up to the latest attempt of a delivery its destination is looked at by {@link
+     * #recent}.
+     */
+    public static final Duration RECENT = Duration.ofHours(24);
+
+    static final String NO_ATTEMPT_MESSAGE =
+            "This delivery has no attempt yet, so there is nothing to diagnose.";
+
+    static final String NOT_FAILED_MESSAGE =
+            "The latest attempt of this delivery did not fail, so there is nothing to diagnose.";
+
     /** A moment after every moment that a delivery can have, to ask for the latest success by. */
     private static final Instant NO_END = Instant.parse("9999-12-31T00:00:00Z");
 
@@ -68,6 +83,61 @@ public class DiagnosisService {
     /** A delivery with its attempts, as the API shows it, or empty if there is none with the id. */
     public Optional<DeliveryView> find(UUID deliveryId) {
         return history.find(deliveryId);
+    }
+
+    /** A delivery whose latest attempt failed, with its diagnosis. */
+    public record Diagnosed(DeliveryView delivery, Diagnosis diagnosis) {}
+
+    /**
+     * The diagnosis of a delivery, as the API answers it.
+     *
+     * @throws ApiException {@code 404} if there is no delivery with the id, and {@code 409} with
+     *     {@code delivery_not_failed} if it has no attempt or its latest attempt did not fail
+     */
+    public Diagnosed diagnose(UUID deliveryId) {
+        DeliveryView delivery =
+                find(deliveryId)
+                        .orElseThrow(() ->
+                                new ApiException(
+                                        HttpStatus.NOT_FOUND,
+                                        ApiError.NOT_FOUND,
+                                        RedeliveryController.NO_SUCH_DELIVERY_MESSAGE));
+        Diagnosis diagnosis =
+                of(delivery)
+                        .orElseThrow(() ->
+                                new ApiException(
+                                        HttpStatus.CONFLICT,
+                                        RedeliveryService.NOT_FAILED,
+                                        delivery.attempts().isEmpty()
+                                                ? NO_ATTEMPT_MESSAGE
+                                                : NOT_FAILED_MESSAGE));
+        return new Diagnosed(delivery, diagnosis);
+    }
+
+    /**
+     * The deliveries to a destination in the {@link #RECENT} hours up to a moment.
+     *
+     * @param hours how many hours they were counted over
+     * @param succeeded how many of them succeeded, up to {@value #MOST_COUNTED}
+     * @param othersFailing how many others than the one that is asked about failed or wait for a
+     *     retry after an attempt in that time
+     */
+    public record Recent(long hours, long succeeded, long othersFailing) {}
+
+    /**
+     * Counts the deliveries to a destination of the {@link #RECENT} hours up to a moment, through
+     * the partial indexes of those that succeeded and of those that failed.
+     *
+     * @param except the delivery that is asked about, which is not counted
+     */
+    public Recent recent(UUID destinationId, UUID except, Instant upTo) {
+        Instant from = upTo.minus(RECENT);
+        return new Recent(
+                RECENT.toHours(),
+                deliveries.countSucceeded(destinationId, from, upTo, MOST_COUNTED),
+                deliveries.failingAfter(destinationId, except, from).stream()
+                        .mapToLong(FailingGroup::count)
+                        .sum());
     }
 
     /**

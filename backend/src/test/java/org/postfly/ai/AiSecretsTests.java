@@ -9,21 +9,25 @@ import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.postfly.TestData;
+import org.postfly.ai.explain.FailureExplanations;
 import org.postfly.ai.redact.RedactPath;
 import org.postfly.ai.redact.Redaction;
 import org.postfly.ai.redact.Redactor;
 import org.postfly.ai.redact.WebhookSample;
 import org.postfly.common.Header;
 import org.postfly.common.RedactedHeaders;
+import org.postfly.delivery.DiagnosisService;
 import org.postfly.events.Event;
 import org.postfly.sources.DedupeMode;
 import org.postfly.sources.Source;
 import org.postfly.sources.SourceService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -107,6 +111,12 @@ class AiSecretsTests {
     @Autowired private SourceService sources;
 
     @Autowired private TestData data;
+
+    @Autowired private JdbcClient jdbc;
+
+    @Autowired private DiagnosisService diagnoses;
+
+    @Autowired private FailureExplanations explanations;
 
     @BeforeEach
     void startEmpty() {
@@ -223,6 +233,83 @@ class AiSecretsTests {
                 .contains("[redacted]")
                 .contains("[secret]");
         assertThat(sent.get(0).getBodyAsString()).doesNotContain("[card]");
+    }
+
+    /**
+     * What the explanation of a failure is told: the attempts of a delivery with what the
+     * destination answered, the address of the destination and the body of its webhook, as the
+     * feature sends them.
+     */
+    @Test
+    void noSecretOfADeliveryGetsToTheModelInAnExplanationOfItsFailure() {
+        ModelFake.server()
+                .stubFor(
+                        post(urlPathEqualTo(ModelFake.PATH))
+                                .willReturn(
+                                        aResponse()
+                                                .withStatus(200)
+                                                .withHeader("Content-Type", "application/json")
+                                                .withBody(
+                                                        ModelFake.answer(
+                                                                """
+                                                                {"summary": "It fails.",
+                                                                 "likelyCause": "A fault.",
+                                                                 "suggestedFixes": [],
+                                                                 "confidence": "low"}
+                                                                """))));
+        Event event = webhookWithASecretOfEveryKind();
+        String url = "https://shop.test/hooks/" + API_KEY + "?token=" + QUERY_TOKEN;
+        UUID delivery =
+                data.delivery(event, data.connection(event.getSource(), data.destination(url)))
+                        .getId();
+        jdbc.sql(
+                        """
+                        UPDATE deliveries
+                        SET state = 'FAILED', attempt_count = 1, next_attempt_at = NULL,
+                            last_status = 500, updated_at = now()
+                        WHERE id = ?
+                        """)
+                .param(delivery)
+                .update();
+        jdbc.sql(
+                        """
+                        INSERT INTO delivery_attempts
+                          (delivery_id, attempt_number, status_code, duration_ms,
+                           response_headers, response_snippet, error, ack_status, ack_message)
+                        VALUES (?, 1, 500, 40, CAST(? AS jsonb), ?, ?, 'failed', ?)
+                        """)
+                .params(
+                        delivery,
+                        "[[\"Content-Type\", \"application/json\"], [\"Set-Cookie\", \"%s\"],"
+                                        .formatted(COOKIE)
+                                + " [\"X-Api-Key\", \"%s\"]]".formatted(API_KEY),
+                        "{\"error\": \"The key %s of %s is not valid: %s, %s.\"}"
+                                .formatted(ANSWER_TOKEN, EMAIL, JWT, CARD),
+                        "The request to %s failed.".formatted(url),
+                        "Bearer " + BEARER + " was refused.")
+                .update();
+        DiagnosisService.Diagnosed diagnosed = diagnoses.diagnose(delivery);
+
+        explanations.explain(diagnosed.delivery(), diagnosed.diagnosis(), true);
+
+        List<LoggedRequest> sent = ModelFake.requests();
+        assertThat(sent).hasSize(1);
+        String body = sent.getFirst().getBodyAsString();
+        for (String secret : SECRETS) {
+            assertThat(body).as("what went to the model").doesNotContain(secret);
+        }
+        for (String left : SECRET_HEADERS) {
+            assertThat(body).as("what went to the model").doesNotContainIgnoringCase(left);
+        }
+        assertThat(body)
+                .doesNotContain("/hooks")
+                .doesNotContain("/in/ai-secrets")
+                .contains("https://shop.test")
+                .contains("[email]")
+                .contains("[jwt]")
+                .contains("[card]")
+                .contains("[secret]")
+                .contains("customer.note");
     }
 
     private Event webhookWithASecretOfEveryKind() {

@@ -407,7 +407,8 @@ class ApiGuideTests {
                         "| `sampleSize` | `%d` |".formatted(FilterPreview.DEFAULT_SAMPLE_SIZE),
                         "from 1 to %d.".formatted(FilterPreview.MAX_SAMPLE_SIZE),
                         "up to %d events of each kind".formatted(FilterPreview.SAMPLE_IDS));
-        assertThat(ApiScopes.READS_BY_POST).containsExactly("/api/connections/test-filter");
+        assertThat(ApiScopes.READS_BY_POST)
+                .containsExactly("/api/connections/test-filter", "/api/deliveries/{id}/explain");
     }
 
     @Test

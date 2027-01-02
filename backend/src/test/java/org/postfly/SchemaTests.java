@@ -66,7 +66,8 @@ class SchemaTests {
                         "delivery_attempts",
                         "audit_log",
                         "mcp_confirmations",
-                        "ai_usage");
+                        "ai_usage",
+                        "delivery_explanations");
     }
 
     @Test

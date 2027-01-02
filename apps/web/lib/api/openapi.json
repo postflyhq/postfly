@@ -996,6 +996,67 @@
         ]
       }
     },
+    "/api/deliveries/{id}/explain": {
+      "post": {
+        "tags": [
+          "deliveries"
+        ],
+        "operationId": "explainDeliveryFailure",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FailureExplanationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureExplanationView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error. Every error of the API has this form, whatever its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "csrfToken": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
+          }
+        ]
+      }
+    },
     "/api/deliveries/{id}/retry": {
       "post": {
         "tags": [
@@ -3485,6 +3546,14 @@
           "verified"
         ]
       },
+      "ExplanationConfidence": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ]
+      },
       "Failed": {
         "type": "object",
         "properties": {
@@ -3563,6 +3632,97 @@
           "ack_failed",
           "ack_timeout",
           "unknown"
+        ]
+      },
+      "FailureExplanationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "regenerate": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FailureExplanationView": {
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "attemptCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "likelyCause": {
+            "type": "string"
+          },
+          "suggestedFixes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/ExplanationConfidence"
+          },
+          "cached": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "model": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inputTokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "outputTokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "sent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiDisclosure"
+            }
+          }
+        },
+        "required": [
+          "attemptCount",
+          "cached",
+          "confidence",
+          "createdAt",
+          "deliveryId",
+          "durationMs",
+          "inputTokens",
+          "likelyCause",
+          "model",
+          "outputTokens",
+          "requests",
+          "sent",
+          "suggestedFixes",
+          "summary"
         ]
       },
       "FailureGroup": {

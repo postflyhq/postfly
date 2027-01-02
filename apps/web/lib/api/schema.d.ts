@@ -260,6 +260,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/deliveries/{id}/explain": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post: operations["explainDeliveryFailure"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/deliveries/{id}/retry": {
     parameters: {
       query?: never
@@ -891,6 +907,8 @@ export interface components {
       receivedAt: string
       deliveryCounts: components["schemas"]["DeliveryCounts"]
     }
+    /** @enum {string} */
+    ExplanationConfidence: "low" | "medium" | "high"
     Failed: {
       /** Format: int64 */
       total: number
@@ -923,6 +941,32 @@ export interface components {
       | "ack_failed"
       | "ack_timeout"
       | "unknown"
+    FailureExplanationRequest: {
+      regenerate?: boolean
+    }
+    FailureExplanationView: {
+      /** Format: uuid */
+      deliveryId: string
+      /** Format: int32 */
+      attemptCount: number
+      summary: string
+      likelyCause: string
+      suggestedFixes: string[]
+      confidence: components["schemas"]["ExplanationConfidence"]
+      cached: boolean
+      /** Format: date-time */
+      createdAt: string
+      model: string
+      /** Format: int64 */
+      durationMs: number
+      /** Format: int32 */
+      requests: number
+      /** Format: int64 */
+      inputTokens: number | null
+      /** Format: int64 */
+      outputTokens: number | null
+      sent: components["schemas"]["AiDisclosure"][]
+    }
     FailureGroup: {
       category: components["schemas"]["FailureCategory"]
       scope: components["schemas"]["FailureScope"]
@@ -1790,6 +1834,41 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["Diagnosis"]
+        }
+      }
+      /** @description An error. Every error of the API has this form, whatever its status. */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ApiError"]
+        }
+      }
+    }
+  }
+  explainDeliveryFailure: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["FailureExplanationRequest"]
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["FailureExplanationView"]
         }
       }
       /** @description An error. Every error of the API has this form, whatever its status. */

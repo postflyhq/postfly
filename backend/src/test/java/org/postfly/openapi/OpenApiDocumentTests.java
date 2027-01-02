@@ -71,11 +71,16 @@ class OpenApiDocumentTests {
                     Map.entry("changeConnection", "ConnectionChange"),
                     Map.entry("testFilter", "FilterTest"),
                     Map.entry("suggestFilterRules", "FilterDescription"),
+                    Map.entry("explainDeliveryFailure", "FailureExplanationRequest"),
                     Map.entry("replayEvent", "Replay"),
                     Map.entry("retryFailedDeliveries", "BulkRetry"));
 
-    /** The one body that can be left out: a replay without one goes through every connection. */
-    private static final Set<String> BODIES_THAT_CAN_BE_LEFT_OUT = Set.of("replayEvent");
+    /**
+     * The bodies that can be left out: a replay without one goes through every connection, and an
+     * explanation without one is the one that is kept, if there is one.
+     */
+    private static final Set<String> BODIES_THAT_CAN_BE_LEFT_OUT =
+            Set.of("replayEvent", "explainDeliveryFailure");
 
     /**
      * The schemas of an answer that have fields which can be left out: the rules are answered as
@@ -525,6 +530,7 @@ class OpenApiDocumentTests {
         expected.put("AuditEntryView.details", "AuditDetails");
         expected.put("Diagnosis.category", "FailureCategory");
         expected.put("Diagnosis.scope", "FailureScope");
+        expected.put("FailureExplanationView.confidence", "ExplanationConfidence");
         expected.put("FailureGroup.category", "FailureCategory");
         expected.put("FailureGroup.scope", "FailureScope");
         assertThat(pointing).isEqualTo(expected);

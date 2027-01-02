@@ -53,6 +53,15 @@ final class Arguments {
     }
 
     /**
+     * @return the value, or the fallback if the call does not give the argument
+     * @throws InvalidInputException if the value is not {@code true} or {@code false}
+     */
+    boolean truth(String name, boolean fallback) {
+        Boolean value = fields.truth(name);
+        return value == null ? fallback : value;
+    }
+
+    /**
      * @throws InvalidInputException if the call does not give the argument, or its value is not an
      *     id
      */

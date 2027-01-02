@@ -72,6 +72,7 @@ class RequestSchemaTests {
         operations.put("changeConnection", this::changeConnection);
         operations.put("testFilter", this::testFilter);
         operations.put("suggestFilterRules", this::suggestFilterRules);
+        operations.put("explainDeliveryFailure", this::explainDeliveryFailure);
         operations.put("replayEvent", this::replayEvent);
         operations.put("retryFailedDeliveries", this::retryFailedDeliveries);
     }
@@ -158,7 +159,10 @@ class RequestSchemaTests {
      * of {@code AiIntegrationTest} send it where they are on.
      */
     private static int takenAs(Operation operation, Walk walk) {
-        return operation.path().startsWith("/api/ai/") ? 409 : walk.success;
+        return operation.path().startsWith("/api/ai/")
+                        || operation.path().equals("/api/deliveries/{id}/explain")
+                ? 409
+                : walk.success;
     }
 
     /** The setup and a sign-in each need an instance of their own: one creates the admin. */
@@ -280,6 +284,15 @@ class RequestSchemaTests {
         ObjectNode full = object("{\"description\": \"Only the paid orders.\"}");
         full.put("sourceId", source.getId().toString());
         return new Prepared("/api/ai/filters/suggest", admin(), full);
+    }
+
+    private Prepared explainDeliveryFailure() {
+        Source source = data.source("orders-" + ++count);
+        Connection connection = data.connection(source, data.destination());
+        return new Prepared(
+                "/api/deliveries/" + data.failedDelivery(connection, 500) + "/explain",
+                admin(),
+                object("{\"regenerate\": true}"));
     }
 
     private Prepared replayEvent() {

@@ -338,6 +338,31 @@ class ReadToolsTests {
         assertThat(explained.at("/outcomes/1/outcome").asString()).isEqualTo(REFUSED);
         // The last attempt got no answer.
         assertThat(explained.get("untrustedPayload").isNull()).isTrue();
+        assertThat(explained.get("aiExplanation").isNull()).isTrue();
+    }
+
+    /** A model explains a failure only while the AI features are on, and they are off here. */
+    @Test
+    void failureIsNotExplainedByAModelWhileTheAiFeaturesAreOff() {
+        Connection connection = data.connection(data.source("billing"), data.destination());
+        UUID delivery = data.failedDelivery(connection, 401);
+
+        assertThat(
+                        error(
+                                ExplainFailureTool.NAME,
+                                Map.of("deliveryId", delivery, ExplainFailureTool.WITH_AI, true)))
+                .isEqualTo("ai_disabled");
+        assertThat(
+                        call(
+                                        ExplainFailureTool.NAME,
+                                        Map.of(
+                                                "deliveryId",
+                                                delivery,
+                                                ExplainFailureTool.WITH_AI,
+                                                false))
+                                .get("aiExplanation")
+                                .isNull())
+                .isTrue();
     }
 
     @Test
