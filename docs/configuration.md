@@ -35,6 +35,15 @@ In a checkout of the repository that is `deploy/.env`.
 | `POSTFLY_DESTINATIONS_ALLOWLIST` | empty | If set, the only hosts and addresses that Postfly sends to. See below. |
 | `POSTFLY_MCP_ENABLED` | `true` | Whether Postfly serves its MCP server at `/mcp`, for AI agents. See below. |
 | `POSTFLY_MCP_MAX_BODY_BYTES` | `8192` | How many bytes of the body of a webhook a tool of the MCP server shows, at most. See below. |
+| `POSTFLY_AI_ENABLED` | `false` | Whether the AI features are on. See below. |
+| `POSTFLY_AI_PROVIDER` | none | Whom the AI features ask: `openai` or `anthropic`. See below. |
+| `POSTFLY_AI_BASE_URL` | the API of the provider | Address that the requests to the model go to. See below. |
+| `POSTFLY_AI_API_KEY` | none | Key of the provider. See below. |
+| `POSTFLY_AI_MODEL` | none | Name of the model. See below. |
+| `POSTFLY_AI_TIMEOUT_MS` | `60000` (1 minute) | How long a request to the model may take, in milliseconds. See below. |
+| `POSTFLY_AI_DAILY_REQUEST_LIMIT` | `500` | How many requests may go to the model on a day. See below. |
+| `POSTFLY_AI_INCLUDE_VALUES` | `false` | Whether the values of webhooks go to the model, masked, and not their shape alone. See below. |
+| `POSTFLY_AI_REDACT_PATHS` | none | Places in the JSON of a body whose values never go to the model. See below. |
 | `POSTFLY_METRICS_TOKEN` | empty | Token with which Prometheus reads the metrics. Without it, they are closed. See below. |
 | `POSTFLY_LOG_FORMAT` | `text` | Form of the log: `text`, or `json` for a JSON object on each line. See below. |
 
@@ -604,6 +613,67 @@ who knows the URL of a source can send one.
 With `POSTFLY_MCP_ENABLED=false`, Postfly has no MCP server, and the API takes its keys as
 before.
 
+## The AI features
+
+> [!NOTE]
+> Coming in the next release: the AI features.
+
+The AI features are off unless `POSTFLY_AI_ENABLED` is `true`. While they are off, Postfly
+reads none of the other settings of this section, and asks no model. To turn them on, name a
+provider and a model:
+
+```
+POSTFLY_AI_ENABLED=true
+POSTFLY_AI_PROVIDER=openai
+POSTFLY_AI_MODEL=gpt-6-luna
+POSTFLY_AI_API_KEY='sk-...'
+```
+
+- `POSTFLY_AI_PROVIDER` is `openai`, for the API of OpenAI or a server that answers as it does,
+  or `anthropic`, for the API of Anthropic.
+- `POSTFLY_AI_BASE_URL` is where the requests go. Left out, it is the API of the provider:
+  `https://api.openai.com/v1` or `https://api.anthropic.com`. For a model on a server of your
+  own, it is the address of that server, such as `http://ollama:11434/v1`.
+- `POSTFLY_AI_API_KEY` is the key of the provider, which Postfly sends as a bearer token. The
+  API of Anthropic takes one, and Postfly does not start with `anthropic` and no key. A server of
+  your own, such as Ollama, can be without one. Postfly takes the key as it is, and never shows,
+  logs or stores it. In the `.env` file, put it in single quotes, as
+  [the password of the admin](#the-admin-account).
+- `POSTFLY_AI_MODEL` is the name of the model, as the provider names it, without spaces.
+- `POSTFLY_AI_TIMEOUT_MS` is how long a request to the model may take, in milliseconds, from
+  `1000` to `600000`.
+- `POSTFLY_AI_DAILY_REQUEST_LIMIT` is how many requests may go to the model on a day, from `1`
+  to `1000000`. The day is the one of UTC, and the count is that of all instances together, in
+  the database, so a restart does not start it again. A request counts when it goes, also when
+  no answer comes back.
+- `POSTFLY_AI_INCLUDE_VALUES` is whether the values of webhooks go to the model: `true` or
+  `false`. While it is `false`, a body goes as its shape: the paths of its JSON, each with the
+  type of its values, and how many entries each list has, in a range such as `2-10`. With `true`,
+  the values go too, masked: addresses of email, phone numbers, numbers of cards, IBANs, JWTs and
+  keys are replaced with a word such as `[email]`, and a text is cut at 200 characters.
+- `POSTFLY_AI_REDACT_PATHS` names places in the JSON of a body whose values never go, with commas
+  between them, such as `$.customer.email, $.items[*].address`. A path is `$` and then `.name`,
+  `['name']`, `[0]` or `[*]`, which is every entry of a list. The value at such a place is
+  replaced as a whole, with what is inside it.
+
+The base URL starts with `http://` or `https://`. It can have a port and a path, and a slash at
+its end is left out. It has no user name, no password, no query string and no fragment. With a
+setting that cannot be used, Postfly does not start and says why.
+
+The web UI and the API show the host of the base URL and nothing else of it. Postfly sends to it
+whatever address it is: it is a setting of the admin, and not of the API, so
+[Where Postfly may send](#where-postfly-may-send) does not hold for it.
+
+A feature asks the model at most 20 times a minute at an instance. A question whose answer is no
+JSON, or not the JSON that the feature asked for, is asked once more, with the same words, and
+that request counts for the daily limit too. Every question to the model is noted in
+[the audit log](api.md#the-audit-log), with the feature, the model, how long it took and how many
+tokens it had, and never with what was sent or answered. The metrics count them too
+([Metrics](#metrics)).
+
+[AI features](ai.md) has an example for each provider, runs Ollama next to Postfly, and shows
+what goes to the model of a webhook.
+
 ## Metrics
 
 Postfly answers its metrics at `/actuator/prometheus`, in the text format of Prometheus. They
@@ -643,10 +713,13 @@ actuator.
 | `postfly_acks_total` | `result` | What came of the acknowledgements that destinations were to send. |
 | `postfly_delivery_deferrals_total` | `reason` | The looks at the queue at which a limit of a destination held its due deliveries back. |
 | `postfly_mcp_tool_calls_total` | `tool`, `result` | Calls of the tools of [the MCP server](#the-mcp-server), by what came of them. |
+| `postfly_ai_requests_total` | `feature`, `result` | Questions of [the AI features](#the-ai-features) to the model, by what came of them. |
+| `postfly_ai_request_duration_seconds` | `feature` | How long the questions to the model took, a histogram. |
 
 > [!NOTE]
 > Coming in the next release: `postfly_deliveries_awaiting_ack`, `postfly_acks_total`,
-> `postfly_delivery_deferrals_total` and the state `awaiting_ack`.
+> `postfly_delivery_deferrals_total`, the state `awaiting_ack`, `postfly_ai_requests_total` and
+> `postfly_ai_request_duration_seconds`.
 
 - **`source` is the id of the source,** as the API and the log name it. It is never the slug:
   the slug is the address that the webhooks of the source go to. A webhook to a slug that
@@ -691,6 +764,16 @@ actuator.
   the tool takes; the key called too many tools; or Postfly failed at it, by a fault of its
   own. A call whose arguments do not fit the tool, such as one that the tool does not take, is
   refused before the tool and not counted.
+- **The metrics of the AI features are there while the features are on.** The `feature` of a
+  question is `test`, the test of the connection. The `result` of a question to the model is
+  `ok`, `unreachable`, `timeout`, `refused`, `rate_limited`, `invalid_answer`, `daily_limit`,
+  `feature_limit` or `error`: the model answered; the provider could not be reached; it did
+  not answer in time; it answered with an error, such as for a key that it does not take; it
+  had too many requests; the answer could not be used, also when it was asked for again; the
+  daily limit was reached; the feature asked more than 20 times in a minute; or Postfly failed
+  at it, by a fault of its own. A question whose answer was asked for again is counted once.
+  The histogram has the questions that went to the model, with the request that was asked
+  again, and its buckets go from half a second to 20 minutes.
 
 A queue that grows, or a delivery that is due for long, means that the workers do not keep up
 or that a destination takes them no faster: a destination has a limit on the requests under

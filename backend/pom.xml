@@ -34,8 +34,24 @@
         <springdoc.version>3.3.0</springdoc.version>
         <spring-ai.version>2.1.1</spring-ai.version>
         <mcp-sdk.version>2.2.1</mcp-sdk.version>
+        <json-schema-validator.version>3.0.9</json-schema-validator.version>
+        <!-- The version of swagger-core that springdoc is built on. -->
+        <swagger.version>3.0.0</swagger.version>
+        <wiremock.version>3.13.3</wiremock.version>
         <spotless.version>3.12.0</spotless.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <!-- The annotations of springdoc's swagger-core. The SDK of OpenAI asks for an
+                     older version, nearer in the tree, which lacks what springdoc reads. -->
+                <groupId>io.swagger.core.v3</groupId>
+                <artifactId>swagger-annotations</artifactId>
+                <version>${swagger.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -102,6 +118,52 @@
             <version>${mcp-sdk.version}</version>
         </dependency>
         <dependency>
+            <!-- The chat models of the AI features, which org.postfly.ai builds only while they
+                 are on: without their Boot starters, nothing else configures them. Spring AI
+                 brings a second copy of the swagger annotations (-jakarta), whose classes would
+                 hide or be hidden by those of springdoc, as the order of the classpath has it:
+                 it is left out, and the annotations are springdoc's (dependencyManagement). -->
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-openai</artifactId>
+            <version>${spring-ai.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations-jakarta</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-anthropic</artifactId>
+            <version>${spring-ai.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations-jakarta</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <!-- ChatClient, which asks either of the models. -->
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-client-chat</artifactId>
+            <version>${spring-ai.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations-jakarta</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <!-- Holds every answer of a model to the JSON Schema that it was asked for. The MCP
+                 SDK checks the arguments of the tools with it too. -->
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <version>${json-schema-validator.version}</version>
+        </dependency>
+        <dependency>
             <!-- Answers the metrics at /actuator/prometheus. -->
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
@@ -159,6 +221,14 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- Fake model servers, of OpenAI and of Anthropic, for the tests of org.postfly.ai.
+                 The standalone jar has its own Jetty and Jackson inside. -->
+            <groupId>org.wiremock</groupId>
+            <artifactId>wiremock-standalone</artifactId>
+            <version>${wiremock.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

@@ -111,6 +111,7 @@ describe("the name of an operation", () => {
     ["getEventBody", "Get event body", "get-event-body"],
     ["retryFailedDeliveries", "Retry failed deliveries", "retry-failed-deliveries"],
     ["login", "Login", "login"],
+    ["getAiStatus", "Get AI status", "get-ai-status"],
   ])("%s is %s, at %s", (id, title, slug) => {
     expect(titleOf(id)).toBe(title)
     expect(slugOf(id)).toBe(slug)
@@ -118,6 +119,7 @@ describe("the name of an operation", () => {
 
   test.each([
     ["api-keys", "API keys"],
+    ["ai", "AI"],
     ["stats", "Stats"],
   ])("of the tag %s is %s", (tag, title) => {
     expect(titleOf(tag)).toBe(title)

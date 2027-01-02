@@ -43,6 +43,9 @@ export const API_KEYS_PATH = "/settings#api-keys"
 /** The page of the audit log: what was done through the API. */
 export const ACTIVITY_PATH = "/settings/activity"
 
+/** The page of the AI features: the model that Postfly asks, and a test of it. */
+export const AI_PATH = "/settings/ai"
+
 /** The page that connects an AI agent to the MCP server. */
 export const AGENTS_PATH = "/settings/agents"
 
@@ -52,6 +55,7 @@ export type SettingsTab = { title: string; href: string }
 /** The pages of the settings, in the order of their tabs. */
 export const SETTINGS_TABS: readonly SettingsTab[] = [
   { title: "General", href: SETTINGS_NAV.href },
+  { title: "AI", href: AI_PATH },
   { title: "AI agents", href: AGENTS_PATH },
   { title: "Activity", href: ACTIVITY_PATH },
 ]
@@ -101,6 +105,12 @@ export const API_KEY_GUIDE = `${DOCS_URL}/api#an-api-key`
 /** Where the guides say how an AI agent connects to the MCP server of Postfly. */
 export const AGENTS_GUIDE = `${DOCS_URL}/agents/mcp#connecting-an-agent`
 
+/** Where the guides say how to turn the AI features on, for each provider. */
+export const AI_GUIDE = `${DOCS_URL}/ai#turning-them-on`
+
+/** Where the guides say what goes to the model of a webhook, and what never does. */
+export const AI_SENT_GUIDE = `${DOCS_URL}/ai#what-is-sent-and-what-never-is`
+
 /** Where the guides say how long Postfly keeps an event, and how to change it. */
 export const OLD_EVENTS_GUIDE = `${DOCS_URL}/configuration#old-events`
 
@@ -117,6 +127,8 @@ export const GUIDES = [
   RETRY_GUIDE,
   API_KEY_GUIDE,
   AGENTS_GUIDE,
+  AI_GUIDE,
+  AI_SENT_GUIDE,
   OLD_EVENTS_GUIDE,
 ]
 
@@ -215,6 +227,7 @@ export type Crumb = { title: string; href?: string; named?: Named }
  */
 const BELOW: Record<string, (params: URLSearchParams) => Crumb> = {
   [EVENT_PATH]: (params) => ({ title: shortId(params.get("id") ?? "") || "Event" }),
+  [AI_PATH]: () => ({ title: "AI" }),
   [AGENTS_PATH]: () => ({ title: "AI agents" }),
   [ACTIVITY_PATH]: () => ({ title: "Activity" }),
   [NEW_SOURCE_PATH]: () => ({ title: "New source" }),

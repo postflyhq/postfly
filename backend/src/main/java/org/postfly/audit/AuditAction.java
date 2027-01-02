@@ -38,6 +38,12 @@ public enum AuditAction {
     MCP_TOOL_CALL("mcp.tool_call", null),
 
     /**
+     * A question of an AI feature to the model. The details name the feature, the model and what
+     * came of it, and never what was sent or answered.
+     */
+    AI_REQUEST("ai.request", null),
+
+    /**
      * A request that only reads. It is noted only when it is refused, and the details name its
      * operation.
      */

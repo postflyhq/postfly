@@ -102,6 +102,27 @@ postfly:
     enabled: ${POSTFLY_MCP_ENABLED:true}
     # How many bytes of the body of a webhook a tool shows, at most. 0 shows none of it.
     max-body-bytes: ${POSTFLY_MCP_MAX_BODY_BYTES:8192}
+  ai:
+    # Whether the AI features are on. They are off unless this is true, and then need a provider
+    # and a model. With them off, Postfly reads none of the settings below. The key of the
+    # provider, POSTFLY_AI_API_KEY, is not in this file: Postfly reads it as it is (RawSettings).
+    enabled: ${POSTFLY_AI_ENABLED:false}
+    # openai, for the API of OpenAI or a server that answers as it does, or anthropic.
+    provider: ${POSTFLY_AI_PROVIDER:}
+    # Where the requests go. Empty: the address of the provider's API.
+    base-url: ${POSTFLY_AI_BASE_URL:}
+    # The name of the model, as the provider names it.
+    model: ${POSTFLY_AI_MODEL:}
+    # How long a request to the model may take, in milliseconds: from 1000 to 600000.
+    timeout-ms: ${POSTFLY_AI_TIMEOUT_MS:60000}
+    # How many requests may go to the model on a day, in UTC, at all instances together.
+    daily-request-limit: ${POSTFLY_AI_DAILY_REQUEST_LIMIT:500}
+    # Whether the values of a webhook go to the model, masked. false: its shape alone, the paths
+    # of its JSON with the types of their values.
+    include-values: ${POSTFLY_AI_INCLUDE_VALUES:false}
+    # The places in the JSON of a body whose values never go, such as $.customer.email, with
+    # commas between them.
+    redact-paths: ${POSTFLY_AI_REDACT_PATHS:}
   log:
     # text, or json for a JSON object on each line (Spring Boot's ECS format), with the ids that
     # a line is about as fields of their own. LogFormatPostProcessor turns it on.
@@ -131,6 +152,11 @@ logging:
     # agent gets the error, as a request of the API that cannot be used does, and the log does
     # not: what it repeats of the arguments is whatever the agent wrote.
     io.modelcontextprotocol.util.ToolInputValidator: "off"
+    # Spring AI and the SDKs of OpenAI and Anthropic write what they send into some of their
+    # lines of debug: prompts, with the data of webhooks. Their warnings and errors stay.
+    org.springframework.ai: warn
+    com.openai: warn
+    com.anthropic: warn
   structured:
     ecs:
       service:

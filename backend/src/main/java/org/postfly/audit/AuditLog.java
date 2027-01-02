@@ -70,6 +70,28 @@ public class AuditLog {
     /** The name in the details of what a tool answered when it did not do what it was asked. */
     public static final String TOOL_ERROR = "toolError";
 
+    /**
+     * The names in the details of a question of an AI feature to the model: the feature, the
+     * provider and the model of the settings, the version of the system prompt, how many requests
+     * went and how many tokens they had, and why there is no answer. Never what was sent or
+     * answered.
+     */
+    public static final String FEATURE = "feature";
+
+    public static final String PROVIDER = "provider";
+
+    public static final String MODEL = "model";
+
+    public static final String PROMPT = "prompt";
+
+    public static final String REQUESTS = "requests";
+
+    public static final String INPUT_TOKENS = "inputTokens";
+
+    public static final String OUTPUT_TOKENS = "outputTokens";
+
+    public static final String AI_ERROR = "aiError";
+
     private static final JsonMapper JSON = JsonMapper.shared();
 
     private final AuditEntryRepository entries;

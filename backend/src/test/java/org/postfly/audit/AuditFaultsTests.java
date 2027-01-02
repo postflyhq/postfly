@@ -69,6 +69,19 @@ class AuditFaultsTests {
         verifyNoInteractions(audit);
     }
 
+    /** What asked a server that failed, such as the provider of a model, notes that itself. */
+    @Test
+    void serverThatPostflyAskedAndThatFailedIsNoFaultOfPostfly() throws Exception {
+        signedIn();
+        for (int status : new int[] {502, 503, 504}) {
+            response.setStatus(status);
+
+            faults.afterCompletion(request, response, handler("deleteSource"), null);
+        }
+
+        verifyNoInteractions(audit);
+    }
+
     @Test
     void readThatFailsIsNotNoted() throws Exception {
         signedIn();

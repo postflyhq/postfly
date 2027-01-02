@@ -14,6 +14,87 @@
     }
   ],
   "paths": {
+    "/api/ai/status": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "getAiStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiStatusView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error. Every error of the API has this form, whatever its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/ai/test": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "testAiConnection",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTestView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error. Every error of the API has this form, whatever its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "csrfToken": []
+          },
+          {
+            "apiKey": [
+              "write"
+            ]
+          }
+        ]
+      }
+    },
     "/api/api-keys": {
       "get": {
         "tags": [
@@ -1905,6 +1986,143 @@
           "timeZone"
         ]
       },
+      "AiDisclosure": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string"
+          },
+          "system": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "system",
+          "user"
+        ]
+      },
+      "AiProvider": {
+        "type": "string",
+        "enum": [
+          "openai",
+          "anthropic"
+        ]
+      },
+      "AiStatusView": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AiProvider"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "baseUrlHost": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestsToday": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dailyLimit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "includeValues": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "redactPaths": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "baseUrlHost",
+          "dailyLimit",
+          "enabled",
+          "includeValues",
+          "model",
+          "provider",
+          "redactPaths",
+          "requestsToday"
+        ]
+      },
+      "AiTestView": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inputTokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "outputTokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "reply": {
+            "type": "string"
+          },
+          "sent": {
+            "$ref": "#/components/schemas/AiDisclosure"
+          }
+        },
+        "required": [
+          "durationMs",
+          "inputTokens",
+          "model",
+          "outputTokens",
+          "reply",
+          "requests",
+          "sent"
+        ]
+      },
       "ApiError": {
         "type": "object",
         "additionalProperties": false,
@@ -2104,6 +2322,7 @@
           "delivery.retry",
           "delivery.bulk_retry",
           "mcp.tool_call",
+          "ai.request",
           "read"
         ]
       },
@@ -2182,6 +2401,36 @@
             "minimum": 0
           },
           "toolError": {
+            "type": "string"
+          },
+          "feature": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "integer",
+            "maximum": 2147483647,
+            "minimum": 1
+          },
+          "inputTokens": {
+            "type": "integer",
+            "maximum": 2147483647,
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "maximum": 2147483647,
+            "minimum": 0
+          },
+          "aiError": {
             "type": "string"
           }
         }

@@ -14,7 +14,10 @@ export const GROUPS: { name: string; guides: string[]; reference?: true }[] = [
     name: "Guides",
     guides: ["providers", "adding-a-verifier", "filters", "deliveries", "retries"],
   },
-  { name: "AI agents", guides: ["agents/mcp", "agents/skills", "agents/github", "agents/stripe"] },
+  {
+    name: "AI",
+    guides: ["ai", "agents/mcp", "agents/skills", "agents/github", "agents/stripe"],
+  },
   { name: "Operations", guides: ["configuration", "security", "backup-and-upgrade"] },
   { name: "API reference", guides: ["api"], reference: true },
 ]

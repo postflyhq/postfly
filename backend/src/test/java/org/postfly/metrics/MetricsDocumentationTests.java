@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.postfly.IntegrationTest;
 import org.postfly.TestData;
+import org.postfly.ai.AiMeters;
 import org.postfly.delivery.AckStatus;
 import org.postfly.delivery.DeliveryState;
 import org.postfly.mcp.ToolCallMetrics;
@@ -99,7 +100,7 @@ class MetricsDocumentationTests {
         }
 
         assertThat(table).isEqualTo(scrape.labelsByMetric());
-        assertThat(table).hasSize(9);
+        assertThat(table).hasSize(11);
     }
 
     @Test
@@ -130,6 +131,14 @@ class MetricsDocumentationTests {
         assertThat(scrape.valuesOf("postfly_mcp_tool_calls_total", "tool"))
                 .containsExactlyInAnyOrderElementsOf(
                         calls.all().stream().map(tool -> tool.spec().name()).toList());
+        assertThat(scrape.valuesOf("postfly_ai_requests_total", "result"))
+                .containsExactlyInAnyOrderElementsOf(
+                        inBackticksAfter("The `result` of a question to the model is"));
+        assertThat(scrape.valuesOf("postfly_ai_requests_total", "feature"))
+                .containsExactlyInAnyOrderElementsOf(
+                        inBackticksAfter("The `feature` of a question is"))
+                .containsExactlyInAnyOrderElementsOf(
+                        scrape.valuesOf("postfly_ai_request_duration_seconds", "feature"));
     }
 
     @Test
@@ -140,6 +149,13 @@ class MetricsDocumentationTests {
         assertThat(bounds.get(bounds.size() - 2)).isEqualTo("600.0");
         assertThat(bounds.getLast()).isEqualTo("+Inf");
         assertThat(flat).contains("Its buckets go from 5 milliseconds to 10 minutes");
+
+        List<String> ofTheAiFeatures =
+                scrapeAfterAWebhookOfEveryResult()
+                        .valuesOf("postfly_ai_request_duration_seconds", "le");
+        assertThat(ofTheAiFeatures.getFirst()).isEqualTo("0.5");
+        assertThat(ofTheAiFeatures.get(ofTheAiFeatures.size() - 2)).isEqualTo("1200.0");
+        assertThat(flat).contains("its buckets go from half a second to 20 minutes");
     }
 
     @Test
@@ -178,7 +194,10 @@ class MetricsDocumentationTests {
         }
     }
 
-    /** A source whose webhooks are accepted, are duplicates, and are rejected for their size. */
+    /**
+     * A source whose webhooks are accepted, are duplicates, and are rejected for their size. With
+     * the metrics of the AI features, which are there while they are on ({@link AiMeters}).
+     */
     private Scrape scrapeAfterAWebhookOfEveryResult() {
         data.source(
                 "docs-metrics",
@@ -197,7 +216,7 @@ class MetricsDocumentationTests {
                     .content(sent)
                     .exchange();
         }
-        return scrape();
+        return new Scrape(scrape().text() + AiMeters.scrape());
     }
 
     private Scrape scrape() {

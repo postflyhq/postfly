@@ -19,6 +19,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.postfly.ai.AiErrors;
+import org.postfly.ai.AiException;
 import org.postfly.common.ApiError;
 import org.postfly.connections.Connection;
 import org.postfly.events.Event;
@@ -113,6 +115,11 @@ class ApiGuideTests {
         Set<String> withAWay = new TreeSet<>(ways.keySet());
         // Nothing that a test may do makes Postfly fail.
         withAWay.add(ApiError.INTERNAL_ERROR);
+        // The AI features are off here. AiErrorsTests holds their errors to the guide, and
+        // AiTestEndpointTests asks for them where they are on.
+        for (AiException.Reason reason : AiException.Reason.values()) {
+            withAWay.add(AiErrors.codeOf(reason));
+        }
         assertThat(listed.keySet()).containsExactlyInAnyOrderElementsOf(withAWay);
         assertThat(listed).containsEntry(ApiError.INTERNAL_ERROR, 500);
 
@@ -179,6 +186,7 @@ class ApiGuideTests {
                     Event event = data.event(data.source("lonely"));
                     return admin(mvc.post().uri("/api/events/" + event.getId() + "/replay"));
                 });
+        ways.put("ai_disabled", () -> admin(mvc.post().uri("/api/ai/test")));
         ways.put("delivery_not_failed", () -> admin(retryOf(delivery("waiting"))));
         ways.put(
                 "delivery_already_repeated",

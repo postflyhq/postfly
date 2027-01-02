@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+  "/api/ai/status": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations["getAiStatus"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/ai/test": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post: operations["testAiConnection"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/api-keys": {
     parameters: {
       query?: never
@@ -431,6 +463,38 @@ export interface components {
       timeZone: string
       parts: components["schemas"]["Part"][]
     }
+    AiDisclosure: {
+      prompt: string
+      system: string
+      user: string
+    }
+    /** @enum {string} */
+    AiProvider: "openai" | "anthropic"
+    AiStatusView: {
+      enabled: boolean
+      provider: components["schemas"]["AiProvider"] | null
+      model: string | null
+      baseUrlHost: string | null
+      /** Format: int32 */
+      requestsToday: number
+      /** Format: int32 */
+      dailyLimit: number | null
+      includeValues: boolean | null
+      redactPaths: string[] | null
+    }
+    AiTestView: {
+      model: string
+      /** Format: int64 */
+      durationMs: number
+      /** Format: int32 */
+      requests: number
+      /** Format: int64 */
+      inputTokens: number | null
+      /** Format: int64 */
+      outputTokens: number | null
+      reply: string
+      sent: components["schemas"]["AiDisclosure"]
+    }
     ApiError: {
       error: {
         code: string
@@ -503,6 +567,7 @@ export interface components {
       | "delivery.retry"
       | "delivery.bulk_retry"
       | "mcp.tool_call"
+      | "ai.request"
       | "read"
     /** @enum {string} */
     AuditActorType: "user" | "api_key" | "mcp" | "system"
@@ -526,6 +591,14 @@ export interface components {
       arguments?: string[]
       durationMs?: number
       toolError?: string
+      feature?: string
+      provider?: string
+      model?: string
+      prompt?: string
+      requests?: number
+      inputTokens?: number
+      outputTokens?: number
+      aiError?: string
     }
     AuditEntryList: {
       items: components["schemas"]["AuditEntryView"][]
@@ -945,6 +1018,64 @@ export interface components {
 }
 export type $defs = Record<string, never>
 export interface operations {
+  getAiStatus: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AiStatusView"]
+        }
+      }
+      /** @description An error. Every error of the API has this form, whatever its status. */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ApiError"]
+        }
+      }
+    }
+  }
+  testAiConnection: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AiTestView"]
+        }
+      }
+      /** @description An error. Every error of the API has this form, whatever its status. */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ApiError"]
+        }
+      }
+    }
+  }
   listApiKeys: {
     parameters: {
       query?: never

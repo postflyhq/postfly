@@ -114,11 +114,13 @@ Whole stack, built from the checkout:
   a relative link leads nowhere from an issue. The guides as a whole are read on the website:
   the chooser and the Compose file lead to their pages there.
 - A guide says what Postfly does in the words of the web UI, and the tests hold it to the code:
-  `ProvidersGuideTests` what `docs/providers.md` says about the verifiers, and
-  `DeployFilesTests` the commands of `docs/quickstart.md` and `docs/backup-and-upgrade.md` and
-  the Caddy files of `docs/security.md`. What a provider or a tool does, such as the names in
-  its dashboard, comes from its current documentation. A command or a file of a guide is tried
-  as it stands, on a Compose project of its own, before it goes in.
+  `ProvidersGuideTests` what `docs/providers.md` says about the verifiers,
+  `DeployFilesTests` the commands of `docs/quickstart.md` and `docs/backup-and-upgrade.md`, the
+  Caddy files of `docs/security.md` and the Ollama of `docs/ai.md`, and `AiGuideTests` and
+  `RedactionGuideTests` the settings of `docs/ai.md` and what it shows of a body. What a
+  provider or a tool does, such as the names in its dashboard, comes from its current
+  documentation. A command or a file of a guide is tried as it stands, on a Compose project of
+  its own, before it goes in.
 - When unsure about a provider's signature format, a library version or an API, check the
   current official documentation instead of guessing. Use the latest stable versions.
 - A new provider verifier follows `docs/adding-a-verifier.md`. Keep that guide accurate when
@@ -149,13 +151,15 @@ Whole stack, built from the checkout:
   (`LOCK TABLE`), the note that a session was used (it must not fail when the session is gone),
   the note of an acknowledgement on its attempt (`noteAck`), the count of failed sign-ins for
   an email address (a sum over groups), the counts of the activity (`width_bucket`, the parts
-  of a period) and the two changes of an API key (written back as an entity, the note of its
-  use could undo its revocation). Don't turn one into changes of an entity.
+  of a period), the two changes of an API key (written back as an entity, the note of its
+  use could undo its revocation) and the count of the requests to a model on a day
+  (`AiUsageRepository.reserve`, `ON CONFLICT DO UPDATE ... WHERE`). Don't turn one into changes
+  of an entity.
 - An entity that Hibernate never updates is `@Immutable`: `Event`, `Delivery`,
-  `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry`, `InstanceSetting` and
-  `McpConfirmation`. A delivery changes only through the statements in `DeliveryRepository`, a
-  session only through those in `SessionRepository`, an API key only through those in
-  `ApiKeyRepository`, and an attempt only by the note of its acknowledgement.
+  `DeliveryAttempt`, `Session`, `SignInAttempt`, `ApiKey`, `AuditEntry`, `InstanceSetting`,
+  `McpConfirmation` and `AiUsage`. A delivery changes only through the statements in
+  `DeliveryRepository`, a session only through those in `SessionRepository`, an API key only
+  through those in `ApiKeyRepository`, and an attempt only by the note of its acknowledgement.
 - The limits of a destination hold in the claim (`DeliveryRepository.claimDue`), which takes no
   more of its deliveries than they leave room for: the deliveries under way at the instance
   (`max_concurrency`), and the ones that the instance claimed for it in the last 60 seconds
@@ -325,6 +329,10 @@ Whole stack, built from the checkout:
   `InvalidInputException` for a value that cannot be used and `ApiException` for anything else
   that is the caller's to fix. `ApiErrorResolver` writes the answer. The words of any other
   exception never go into a response.
+- A fault of Postfly is a `500`, which is logged with its trace and noted as `error`
+  (`AuditFaults`). An `ApiException` with a `502`, `503` or `504` says that a server that Postfly
+  asked failed, such as the provider of a model (`AiErrors`): what asked it logs and notes that,
+  in words of its own, and it is neither logged nor noted as a fault.
 - A request that changes something needs the CSRF token: the value of the cookie `XSRF-TOKEN`,
   sent back in the header `X-XSRF-TOKEN`. A test sends both, as the web app does. Don't use
   Spring Security's `csrf()` test helper: it swaps the token store of the application that all
@@ -592,6 +600,69 @@ Whole stack, built from the checkout:
   where it is no UTF-8 (`ShownBody`). The calls are counted in `postfly_mcp_tool_calls_total`,
   by tool and result (`ToolCallMetrics`).
 
+### AI
+
+- `org.postfly.ai` has the AI features. They are off unless `POSTFLY_AI_ENABLED` is `true`
+  (`AiSettings`), and while they are off, Postfly reads none of the other settings `POSTFLY_AI_*`
+  and nothing of the features starts: no bean can ask a model (`AiDisabledTests`). With them on,
+  a setting that cannot be used stops the start (`InvalidAiSettingException`), with words that
+  never repeat the base URL.
+- Spring AI's modules of OpenAI and Anthropic are on the classpath without their Boot starters,
+  so no auto-configuration can start a model from stray properties. `AiDisabledTests` fails when
+  one of Spring AI is there.
+- A feature asks a model through `AiClient` and nothing else (`DefaultAiClient`, on Spring AI's
+  `ChatClient`). `AiConfig` makes the model, while the features are on, with every setting that
+  it has: an SDK that is given no base URL or no key looks for them in variables of its own, such
+  as `OPENAI_API_KEY`. The SDKs try nothing again by themselves (`maxRetries(0)`) and report to no
+  registry. Neither the model nor the `ChatClient` is a bean.
+- An answer is JSON held to the schema of its feature (`AnswerSchema`): the provider is given it
+  as structured output, and Postfly checks the answer itself. An answer that cannot be used is
+  asked for once more, with the same prompt, so that what was sent is what the disclosure shows.
+  An error is said in Postfly's words (`AiException`, `ModelErrors`), never in those of the
+  provider, which can repeat a part of the key.
+- A system prompt is a file, `ai/prompts/<name>.v<n>.md` (`SystemPrompt`): a change of its text is
+  a new version. What came from outside goes into the message in blocks that start and end with a
+  random word (`UserContent`), and the message says that they are data only. The texts of a
+  prompt go as they are, never through a template. The log of Spring AI and of the SDKs is at
+  `warn`: their lines of debug have prompts in them.
+- `POSTFLY_AI_DAILY_REQUEST_LIMIT` is held against a count in the database (`ai_usage`, a row for
+  each day of UTC), for all instances together and across restarts.
+- A question of a feature goes through its guards (`AiGuards`, `AiRequests`): 20 a minute for
+  each feature at an instance (`AiFeatureLimit`, in memory), then a place of the daily limit for
+  each request, the one asked again too, taken by one statement before it goes (`reserve`). A
+  feature asks outside any transaction, so that no connection is held while the model thinks.
+- A question that went is noted as `ai.request` when it is over, whatever came of it, by whoever
+  asked it: the feature, the provider and the model of the settings, the version of the prompt,
+  the requests, the time and the tokens, and never what was sent or answered. It changes nothing
+  of Postfly, so its entry has a transaction of its own. One that a limit held back asked no
+  model, and is counted in the metrics alone (`AiMetrics`). These are there only while the
+  features are on: `MetricsDocumentationTests` reads them from a registry of their own
+  (`AiMeters`).
+- `GET /api/ai/status` answers while the features are off too, and asks no model. It shows the
+  host of the base URL alone (`baseUrlHost`): a gateway can have a token in the path.
+- A request of the API that asks the model names `ai.request` (`@Audited`), so that a refusal is
+  noted as the question would be. It answers `409` (`ai_disabled`) while the features are off,
+  and an `AiException` as `AiErrors` says: a limit of Postfly is `429`, and a provider that failed
+  `502`, `503` or `504`. `POST /api/ai/test` asks for a word, with no data of a webhook, and
+  answers what went to the model (`AiDisclosure`), which is made of the prompt that went and never
+  built again.
+- `@AiIntegrationTest` is an application with the features on, with a database of its own, whose
+  model is a fake of the API of OpenAI on this machine (`ModelFake`). Its tests share the limit of
+  a feature, 20 questions a minute, so each asks as seldom as it can. `AiSecretsTests` sends a
+  webhook and an answer with a secret of every kind through the redaction to the fake, and looks
+  for each secret in what the fake got.
+- What goes to a model of a webhook or of the answer of a destination goes through `Redactor`
+  (`org.postfly.ai.redact`) and nothing else. No header that carries a secret goes: those of
+  `POSTFLY_REDACTED_HEADERS`, those in which the source checks its signature, and every one whose
+  name has a word of `SECRET_WORDS`, also when the list is set to nothing. Neither does the path
+  of a webhook, which is the address of its source, nor its query string. Nothing gives it a
+  secret of a source or of a destination, or the headers that a destination is sent with.
+- A body goes as its shape (`JsonShape`: the paths of its JSON with the types of their values),
+  unless `POSTFLY_AI_INCLUDE_VALUES` is `true`. Then its values go masked (`Masks`), with the
+  places of `POSTFLY_AI_REDACT_PATHS` replaced as a whole (`JsonValues`). What a destination
+  answered is always masked, and cut at 1 KB. A text is masked before it is cut, never after: a
+  key that is cut can be too short to be found, and its start would go.
+
 ### Skills
 
 - `skills/` has the skills for coding agents, in the format of Agent Skills: a folder for each,
@@ -845,11 +916,18 @@ Whole stack, built from the checkout:
   revoked key stays in the list, as the API keeps it, without the button that revokes it.
 - The settings are pages with tabs at their top (`SETTINGS_TABS`, `SettingsTabs`). A tab is a
   link to a page of its own, not a tab of Base UI, which would have no address. `/settings` has
-  the API keys and the instance, `/settings/agents` how an AI agent connects, and
-  `/settings/activity` the audit log: a list as the events are, with its filters in the address
-  (`lib/audit/filters.ts`, `useAddressFilters`) and a page at a time by the cursor of the API.
-  The words of the actions, the actors and the results are in `lib/audit/entries.ts`, and its
-  test fails when the API has one that they lack.
+  the API keys and the instance, `/settings/ai` the AI features, `/settings/agents` how an AI
+  agent connects, and `/settings/activity` the audit log: a list as the events are, with its
+  filters in the address (`lib/audit/filters.ts`, `useAddressFilters`) and a page at a time by
+  the cursor of the API. The words of the actions, the actors and the results are in
+  `lib/audit/entries.ts`, and its test fails when the API has one that they lack.
+- The page of the AI features (`AiFeatures`) has what `/api/ai/status` says, and what goes to
+  the model of a webhook by the settings, in plain words (`lib/settings/ai.ts`). `Test
+  connection` asks the model through the API (`TestAi`), and shows what it answered and what was
+  sent to it (`sent`), as text and as nothing else: the model writes whatever it writes. A test
+  counts for the daily limit, so the status is asked for again afterwards. While the features
+  are off, the page shows how to run Ollama next to Postfly: code blocks of `docs/ai.md`, word
+  for word (`ai.test.ts`), so a change goes into both.
 - The page of the agents (`ConnectAgent`) has the address of the MCP server, a key for an
   agent (`CreateKey` with `forAnAgent`, which may only read unless its reader chooses more),
   and how each client connects (`lib/settings/agents.ts`). Those examples are code blocks of

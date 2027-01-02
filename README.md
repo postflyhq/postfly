@@ -114,6 +114,7 @@ not change payloads, send alerts or bring webhooks to a laptop through a tunnel.
 | [Security](docs/security.md) | HTTPS with Caddy, the secrets, and where Postfly may send. |
 | [Backup and upgrade](docs/backup-and-upgrade.md) | What to back up, and how to move to a new version. |
 | [The API](docs/api.md) | Everything that a program can ask and tell Postfly. |
+| [AI features](docs/ai.md) | Bring your own model: what Postfly sends it, and what it never sends. |
 | [AI agents (MCP)](docs/agents/mcp.md) | Connect an AI agent, and what its tools do. |
 | [Agent skills](docs/agents/skills.md) | The skills that teach a coding agent Postfly, and how to install them. |
 | [Trigger an AI agent from GitHub reliably](docs/agents/github.md) | An agent that runs once for each event of a repository, for as long as its work takes. |

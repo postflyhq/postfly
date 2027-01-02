@@ -79,14 +79,17 @@ export async function referenceSource() {
   return { files }
 }
 
+/** The words that the guides write in capitals. */
+const CAPITALS = new Set(["api", "ai"])
+
 /**
  * The name of an operation or of a tag in words, as the guides write it: `listApiKeys` and
- * `list-api-keys` are "List API keys".
+ * `list-api-keys` are "List API keys", and `getAiStatus` is "Get AI status".
  */
 export function titleOf(id: string) {
   const words = id
     .split(/-|(?=[A-Z])/)
-    .map((word) => (word.toLowerCase() === "api" ? "API" : word.toLowerCase()))
+    .map((word) => (CAPITALS.has(word.toLowerCase()) ? word.toUpperCase() : word.toLowerCase()))
   const title = words.join(" ")
   return title.charAt(0).toUpperCase() + title.slice(1)
 }

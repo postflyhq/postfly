@@ -66,9 +66,6 @@ class ReceiverExamplesTests {
 
     private static final Pattern NAMED = Pattern.compile("`([A-Za-z-]+)`");
 
-    private static final HttpClient CLIENT =
-            HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
-
     enum Example {
         TYPESCRIPT(
                 "receiver.mts",
@@ -336,6 +333,13 @@ class ReceiverExamplesTests {
             return send(DeliverySender.TEST_METHOD, headers, body);
         }
 
+        /**
+         * A client of the JDK for each request. The Python receivers answer as HTTP/1.0 and close
+         * the connection after the answer, with no header that says so. A client that the requests
+         * share keeps such a connection for the next request, which now and then goes out on it
+         * after it closed and gets no answer: 16 of 20,000 requests in a row on a Mac, none with a
+         * client each.
+         */
         int send(String method, List<Header> headers, byte[] body)
                 throws IOException, InterruptedException {
             HttpRequest.Builder request =
@@ -345,8 +349,11 @@ class ReceiverExamplesTests {
             for (Header header : headers) {
                 request.header(header.name(), header.value());
             }
-            return CLIENT.send(request.build(), HttpResponse.BodyHandlers.discarding())
-                    .statusCode();
+            try (HttpClient client =
+                    HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()) {
+                return client.send(request.build(), HttpResponse.BodyHandlers.discarding())
+                        .statusCode();
+            }
         }
     }
 
