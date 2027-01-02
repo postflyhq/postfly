@@ -470,6 +470,8 @@ class SecretSweepTests {
         deliverWhatIsDue();
         Exchange failed = admin(mvc.get().uri("/api/events/" + eventId));
         answerText.shownBy(failed, Part.BODY);
+        // Why one of them failed, in the words of Postfly and none of the destination.
+        admin(mvc.get().uri("/api/deliveries/" + deliveryTo(destinationA, failed) + "/diagnosis"));
         stub.answer(answered(200), answered(200));
         admin(mvc.post().uri("/api/deliveries/" + deliveryTo(destinationA, failed) + "/retry"));
         admin(

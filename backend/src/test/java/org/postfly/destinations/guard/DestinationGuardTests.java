@@ -275,6 +275,55 @@ class DestinationGuardTests {
                 .isInstanceOf(Verdict.Unresolved.class);
     }
 
+    // What the words of a verdict say, as an attempt stores them
+
+    /** The hosts that get each reason of a verdict that stops a request. */
+    @Test
+    void reasonOfEveryVerdictThatStopsARequestIsToldApart() {
+        List<Verdict> verdicts =
+                List.of(
+                        strict().check(""),
+                        strict().check("fe80::1:2:3:4:5:6:7:8"),
+                        guard(true, "hooks.example.com").check("two.example.com"),
+                        open().check("169.254.169.254"),
+                        open().check("metadata.google.internal"),
+                        strict().check("10.0.0.5"),
+                        strict().check("billing.internal"),
+                        open().check("gone.example.com"));
+
+        List<String> blocked = new ArrayList<>();
+        List<String> unresolved = new ArrayList<>();
+        for (Verdict verdict : verdicts) {
+            switch (verdict) {
+                case Verdict.Blocked stop -> blocked.add(stop.reason());
+                case Verdict.Unresolved none -> unresolved.add(none.reason());
+                case Verdict.Allowed allowed -> throw new AssertionError(allowed);
+            }
+        }
+
+        assertThat(blocked)
+                .hasSize(7)
+                .allMatch(DestinationGuard::isBlocked)
+                .noneMatch(DestinationGuard::isUnresolved);
+        assertThat(unresolved)
+                .containsExactly("The host name gone.example.com could not be resolved.")
+                .allMatch(DestinationGuard::isUnresolved)
+                .noneMatch(DestinationGuard::isBlocked);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "The destination did not answer within 400 ms.",
+                "The request failed: Connect to http://127.0.0.1:9 failed: Connection refused",
+                "The host name is missing.",
+                "The destination's URL has no host."
+            })
+    void otherWordsAreNoVerdict(String words) {
+        assertThat(DestinationGuard.isBlocked(words)).isFalse();
+        assertThat(DestinationGuard.isUnresolved(words)).isFalse();
+    }
+
     @Test
     void allowedAddressesCannotBeChangedByTheCaller() {
         Verdict.Allowed allowed = (Verdict.Allowed) open().check("hooks.example.com");

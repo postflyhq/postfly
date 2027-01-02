@@ -905,6 +905,57 @@
         ]
       }
     },
+    "/api/deliveries/{id}/diagnosis": {
+      "get": {
+        "tags": [
+          "deliveries"
+        ],
+        "operationId": "getDeliveryDiagnosis",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Diagnosis"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error. Every error of the API has this form, whatever its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
+          }
+        ]
+      }
+    },
     "/api/deliveries/{id}/retry": {
       "post": {
         "tags": [
@@ -3158,6 +3209,67 @@
           "url"
         ]
       },
+      "Diagnosis": {
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "destinationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "attemptCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "category": {
+            "$ref": "#/components/schemas/FailureCategory"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/FailureScope"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSucceededAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "attemptCount",
+          "category",
+          "deliveryId",
+          "destinationId",
+          "evidence",
+          "lastSucceededAt",
+          "scope",
+          "since",
+          "suggestions",
+          "summary"
+        ]
+      },
       "EmailAndPassword": {
         "type": "object",
         "additionalProperties": false,
@@ -3350,6 +3462,31 @@
         "required": [
           "byDestination",
           "total"
+        ]
+      },
+      "FailureCategory": {
+        "type": "string",
+        "enum": [
+          "dns_failure",
+          "connection_refused",
+          "tls_error",
+          "timeout",
+          "ssrf_blocked",
+          "auth_rejected",
+          "not_found",
+          "payload_rejected",
+          "rate_limited",
+          "server_error",
+          "ack_failed",
+          "ack_timeout",
+          "unknown"
+        ]
+      },
+      "FailureScope": {
+        "type": "string",
+        "enum": [
+          "event",
+          "destination"
         ]
       },
       "FilterDescription": {

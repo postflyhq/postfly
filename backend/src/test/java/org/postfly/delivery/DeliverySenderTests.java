@@ -551,6 +551,7 @@ class DeliverySenderTests {
         assertThat(result).isInstanceOf(Failure.class);
         Failure failure = (Failure) result;
         assertThat(failure.error()).isEqualTo("The destination did not answer within 400 ms.");
+        assertThat(categoryOf(failure)).isEqualTo(FailureCategory.TIMEOUT);
         assertThat(failure.retryable()).isTrue();
         assertThat(failure.durationMs()).isBetween(400, 5_000);
         assertThat(stub.requests()).as("the request had been sent").hasSize(1);
@@ -589,6 +590,7 @@ class DeliverySenderTests {
         assertThat(result).isInstanceOf(Failure.class);
         assertThat(((Failure) result).error())
                 .isEqualTo("The destination did not answer within 400 ms.");
+        assertThat(categoryOf(result)).isEqualTo(FailureCategory.TIMEOUT);
         assertThat(((Failure) result).retryable()).isTrue();
         assertThat(((Failure) result).durationMs()).isBetween(400, 5_000);
     }
@@ -694,6 +696,7 @@ class DeliverySenderTests {
                 .startsWith("The request failed: Connect to http://127.0.0.1:" + closedPort)
                 .contains("Connection refused")
                 .doesNotContain("s3cret");
+        assertThat(categoryOf(failure)).isEqualTo(FailureCategory.CONNECTION_REFUSED);
         assertThat(failure.retryable()).isTrue();
         assertThat(failure.durationMs()).isBetween(0, 5_000);
     }
@@ -706,6 +709,7 @@ class DeliverySenderTests {
 
         assertThat(result).isInstanceOf(Failure.class);
         assertThat(((Failure) result).error()).startsWith("The request failed: ");
+        assertThat(categoryOf(result)).isEqualTo(FailureCategory.UNKNOWN);
         assertThat(((Failure) result).retryable()).isTrue();
         assertThat(((Failure) result).durationMs()).isNotNull();
         assertThat(stub.requests()).as("Postfly's client does not try again by itself").hasSize(1);
@@ -778,6 +782,7 @@ class DeliverySenderTests {
         assertThat(result).isInstanceOf(Failure.class);
         assertThat(((Failure) result).error())
                 .startsWith("The secure connection (TLS) could not be set up: ");
+        assertThat(categoryOf(result)).isEqualTo(FailureCategory.TLS_ERROR);
         assertThat(((Failure) result).retryable()).isTrue();
         assertThat(stub.requests()).isEmpty();
     }
@@ -798,6 +803,7 @@ class DeliverySenderTests {
                                         + " such addresses.",
                                 false,
                                 null));
+        assertThat(categoryOf(result)).isEqualTo(FailureCategory.SSRF_BLOCKED);
     }
 
     @Test
@@ -813,6 +819,7 @@ class DeliverySenderTests {
         assertThat(result).isInstanceOf(Failure.class);
         assertThat(((Failure) result).error())
                 .startsWith("metadata.example.test resolves to 169.254.169.254");
+        assertThat(categoryOf(result)).isEqualTo(FailureCategory.SSRF_BLOCKED);
         assertThat(((Failure) result).retryable()).isFalse();
         assertThat(((Failure) result).durationMs()).isNull();
     }
@@ -833,6 +840,7 @@ class DeliverySenderTests {
                                         + " POSTFLY_DESTINATIONS_ALLOW_PRIVATE is false.",
                                 false,
                                 null));
+        assertThat(categoryOf(result)).isEqualTo(FailureCategory.SSRF_BLOCKED);
         assertThat(stub.connections()).isZero();
     }
 
@@ -962,6 +970,7 @@ class DeliverySenderTests {
                                 "The host name gone.example.test could not be resolved.",
                                 true,
                                 null));
+        assertThat(categoryOf(result)).isEqualTo(FailureCategory.DNS_FAILURE);
     }
 
     // Settings of a destination that cannot be used
@@ -1405,6 +1414,11 @@ class DeliverySenderTests {
     private <T extends AutoCloseable> T opened(T closeable) {
         toClose.add(closeable);
         return closeable;
+    }
+
+    /** The category that a diagnosis gives the attempt, by the words that it stores. */
+    static FailureCategory categoryOf(AttemptResult result) {
+        return FailureCategory.of(null, ((Failure) result).error(), null).orElseThrow();
     }
 
     private static String snippet(AttemptResult result) {

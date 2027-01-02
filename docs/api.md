@@ -215,7 +215,7 @@ Every error of the API has one form:
 | `409` | `destination_in_use` | A destination that a connection uses cannot be deleted. Delete its connections first. |
 | `409` | `headers_unreadable` | The headers of a destination cannot be changed one by one, because they were stored with another encryption key. Take them all away with `null` and set them again. |
 | `409` | `no_enabled_connection` | A replay of an event whose source has no enabled connection. |
-| `409` | `delivery_not_failed` | A retry of a delivery that did not fail. |
+| `409` | `delivery_not_failed` | A retry of a delivery that did not fail, or a diagnosis of a delivery whose latest attempt did not fail. |
 | `409` | `delivery_already_repeated` | A retry of a delivery that was sent again already. |
 | `409` | `ai_disabled` | A request of [an AI feature](#ai) while the AI features are off. |
 | `413` | `body_too_large` | The body has more than 1 MiB. |
@@ -484,6 +484,7 @@ A page has up to `limit` events: 50 by itself, 200 at most.
 | Request | What it does |
 |---|---|
 | `POST /api/deliveries/{id}/retry` | Sends a failed delivery again, see [Sending again](deliveries.md#sending-again). |
+| `GET /api/deliveries/{id}/diagnosis` | Says why a delivery fails, see [Why a delivery fails](deliveries.md#why-a-delivery-fails). |
 | `POST /api/deliveries/bulk-retry` | Does that for the failed deliveries to one destination, see [Retrying everything that failed at a destination](deliveries.md#retrying-everything-that-failed-at-a-destination). |
 | `GET /api/stats` | Says how many deliveries wait and how many failed, see [What waits and what failed](deliveries.md#what-waits-and-what-failed). |
 | `GET /api/stats/activity` | Counts the webhooks and the attempts of a period, see [What came in and how it went](deliveries.md#what-came-in-and-how-it-went). |

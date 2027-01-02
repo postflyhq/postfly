@@ -228,6 +228,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/deliveries/{id}/diagnosis": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations["getDeliveryDiagnosis"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/deliveries/{id}/retry": {
     parameters: {
       query?: never
@@ -799,6 +815,23 @@ export interface components {
       /** Format: date-time */
       updatedAt: string
     }
+    Diagnosis: {
+      /** Format: uuid */
+      deliveryId: string
+      /** Format: uuid */
+      destinationId: string
+      /** Format: int32 */
+      attemptCount: number
+      category: components["schemas"]["FailureCategory"]
+      summary: string
+      scope: components["schemas"]["FailureScope"]
+      /** Format: date-time */
+      since: string
+      /** Format: date-time */
+      lastSucceededAt: string | null
+      evidence: string[]
+      suggestions: string[]
+    }
     EmailAndPassword: {
       email: string
       password: string
@@ -847,6 +880,23 @@ export interface components {
       total: number
       byDestination: components["schemas"]["AtDestination"][]
     }
+    /** @enum {string} */
+    FailureCategory:
+      | "dns_failure"
+      | "connection_refused"
+      | "tls_error"
+      | "timeout"
+      | "ssrf_blocked"
+      | "auth_rejected"
+      | "not_found"
+      | "payload_rejected"
+      | "rate_limited"
+      | "server_error"
+      | "ack_failed"
+      | "ack_timeout"
+      | "unknown"
+    /** @enum {string} */
+    FailureScope: "event" | "destination"
     FilterDescription: {
       /** Format: uuid */
       sourceId: string
@@ -1642,6 +1692,37 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["BulkRetried"]
+        }
+      }
+      /** @description An error. Every error of the API has this form, whatever its status. */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ApiError"]
+        }
+      }
+    }
+  }
+  getDeliveryDiagnosis: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Diagnosis"]
         }
       }
       /** @description An error. Every error of the API has this form, whatever its status. */

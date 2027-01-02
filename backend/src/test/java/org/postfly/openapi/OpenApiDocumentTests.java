@@ -523,6 +523,8 @@ class OpenApiDocumentTests {
         expected.put("AuditEntryView.targetType", "AuditTargetType");
         expected.put("AuditEntryView.result", "AuditResult");
         expected.put("AuditEntryView.details", "AuditDetails");
+        expected.put("Diagnosis.category", "FailureCategory");
+        expected.put("Diagnosis.scope", "FailureScope");
         assertThat(pointing).isEqualTo(expected);
     }
 

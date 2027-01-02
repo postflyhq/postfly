@@ -84,6 +84,18 @@ public class DeliverySender implements DestinationSender, AutoCloseable {
 
     private static final Header TEST_CONTENT_TYPE = new Header("Content-Type", "application/json");
 
+    // The words of an attempt that got no answer, which start what it stores as what went wrong.
+    // A diagnosis of the attempt goes by them (FailureCategory).
+
+    /** The start of the words of an attempt that its timeout ended. */
+    static final String TIMED_OUT = "The destination did not answer within ";
+
+    /** The start of the words of an attempt whose secure connection failed. */
+    static final String TLS_FAILED = "The secure connection (TLS) could not be set up: ";
+
+    /** The start of the words of an attempt that failed otherwise on the network. */
+    static final String REQUEST_FAILED = "The request failed: ";
+
     /** An answer may have this many headers. One with more is not read. */
     static final int MAX_ANSWER_HEADERS = 200;
 
@@ -395,10 +407,7 @@ public class DeliverySender implements DestinationSender, AutoCloseable {
             if (timeIsUp.get()) {
                 // Whatever the client made of being stopped. It does not always call it an I/O
                 // error.
-                return new Failure(
-                        "The destination did not answer within " + timeoutMs + " ms.",
-                        true,
-                        elapsedMs(start));
+                return new Failure(TIMED_OUT + timeoutMs + " ms.", true, elapsedMs(start));
             }
             if (e instanceof IOException failed) {
                 return new Failure(describe(failed), true, elapsedMs(start));
@@ -430,9 +439,7 @@ public class DeliverySender implements DestinationSender, AutoCloseable {
         if (message == null || message.isBlank()) {
             message = e.getClass().getSimpleName();
         }
-        return e instanceof SSLException
-                ? "The secure connection (TLS) could not be set up: " + message
-                : "The request failed: " + message;
+        return e instanceof SSLException ? TLS_FAILED + message : REQUEST_FAILED + message;
     }
 
     private static int elapsedMs(long start) {

@@ -102,6 +102,7 @@ class DeliverySenderTlsTests {
                 .startsWith("The secure connection (TLS) could not be set up: ")
                 .contains("other.example.test");
         assertThat(((Failure) result).retryable()).isTrue();
+        assertThat(DeliverySenderTests.categoryOf(result)).isEqualTo(FailureCategory.TLS_ERROR);
         assertThat(stub.requests()).as("nothing was sent").isEmpty();
     }
 
@@ -115,6 +116,7 @@ class DeliverySenderTlsTests {
         assertThat(result).isInstanceOf(Failure.class);
         assertThat(((Failure) result).error())
                 .startsWith("The secure connection (TLS) could not be set up: ");
+        assertThat(DeliverySenderTests.categoryOf(result)).isEqualTo(FailureCategory.TLS_ERROR);
         assertThat(stub.requests()).as("nothing was sent").isEmpty();
     }
 
@@ -129,6 +131,7 @@ class DeliverySenderTlsTests {
         assertThat(((Failure) result).error())
                 .startsWith("The secure connection (TLS) could not be set up: ");
         assertThat(((Failure) result).retryable()).isTrue();
+        assertThat(DeliverySenderTests.categoryOf(result)).isEqualTo(FailureCategory.TLS_ERROR);
         assertThat(stub.requests()).as("nothing was sent").isEmpty();
     }
 

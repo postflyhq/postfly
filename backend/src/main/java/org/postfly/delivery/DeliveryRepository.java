@@ -154,6 +154,63 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
     List<Delivery> findLatestFailed(UUID destinationId, Limit limit);
 
     /**
+     * When the latest delivery to a destination that succeeded did so, up to a moment, through the
+     * partial index of the deliveries that succeeded. The moment that a delivery succeeded is the
+     * last time that it changed.
+     *
+     * @return the moment, or empty if Postfly keeps no such delivery
+     */
+    @Query(
+            value =
+                    """
+                    SELECT max(updated_at) FROM deliveries
+                    WHERE destination_id = :destinationId
+                      AND state = 'SUCCEEDED'
+                      AND updated_at <= :notAfter
+                    """,
+            nativeQuery = true)
+    Optional<Instant> lastSucceededAt(UUID destinationId, Instant notAfter);
+
+    /**
+     * How many deliveries to a destination succeeded after one moment and up to another, counted up
+     * to a limit, through the partial index of the deliveries that succeeded.
+     */
+    @Query(
+            value =
+                    """
+                    SELECT count(*) FROM (
+                      SELECT 1 FROM deliveries
+                      WHERE destination_id = :destinationId
+                        AND state = 'SUCCEEDED'
+                        AND updated_at > :after
+                        AND updated_at <= :upTo
+                      LIMIT :limit
+                    ) succeeded
+                    """,
+            nativeQuery = true)
+    long countSucceeded(UUID destinationId, Instant after, Instant upTo, int limit);
+
+    /**
+     * The deliveries to a destination that failed or wait for a retry, and have attempts after a
+     * moment, but one of them: how many there are for each status and words of their latest
+     * attempt, and when the first of those attempts was made. A delivery that failed counts also
+     * when a retry repeats it.
+     */
+    @Query(
+            """
+            select new org.postfly.delivery.FailingGroup(
+                d.lastStatus, d.lastError, count(distinct d), min(a.attemptedAt))
+            from DeliveryAttempt a join a.delivery d
+            where d.destination.id = :destinationId
+              and d.id <> :except
+              and d.state in (FAILED, RETRYING)
+              and d.updatedAt > :after
+              and a.attemptedAt > :after
+            group by d.lastStatus, d.lastError
+            """)
+    List<FailingGroup> failingAfter(UUID destinationId, UUID except, Instant after);
+
+    /**
      * Stores a new delivery. A pending delivery is due at once, by the database's clock, which is
      * also the clock that later decides whether it is due. A filtered delivery is never due.
      *
