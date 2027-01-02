@@ -98,6 +98,12 @@ test.describe("a description of a filter", () => {
     await signIn(page)
   })
 
+  // A suggestion asks for the status again, and that question can still be in its route when a
+  // test is over.
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "wait" })
+  })
+
   test("is not there while the AI features are off, and the rules are", async ({ page }) => {
     const source = await createSource(page.request, { name: unique("Repository") })
     const destination = await createDestination(page.request, `${NOWHERE}/hooks`)

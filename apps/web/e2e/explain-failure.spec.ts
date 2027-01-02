@@ -115,6 +115,12 @@ test.describe("the explanation of a failure", () => {
     await signIn(page)
   })
 
+  // An answer asks for the status again, and that question can still be in its route when a
+  // test is over.
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "wait" })
+  })
+
   test("is not offered while the AI features are off, and the diagnosis is there", async ({
     page,
   }) => {
