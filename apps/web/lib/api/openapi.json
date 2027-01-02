@@ -598,6 +598,57 @@
         ]
       }
     },
+    "/api/connections/test-filter": {
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "operationId": "testFilter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilterTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterPreviewView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error. Every error of the API has this form, whatever its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "csrfToken": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
+          }
+        ]
+      }
+    },
     "/api/connections/{id}": {
       "get": {
         "tags": [
@@ -3250,6 +3301,39 @@
           "total"
         ]
       },
+      "FilterPreviewView": {
+        "type": "object",
+        "properties": {
+          "evaluated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "matched": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sampleMatchedIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "sampleUnmatchedIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "evaluated",
+          "matched",
+          "sampleMatchedIds",
+          "sampleUnmatchedIds"
+        ]
+      },
       "FilterRule": {
         "type": "object",
         "additionalProperties": false,
@@ -3285,6 +3369,38 @@
         "items": {
           "$ref": "#/components/schemas/FilterRule"
         }
+      },
+      "FilterTest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "filterRules": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FilterRules"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sampleSize": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "maximum": 500,
+            "minimum": 1
+          }
+        },
+        "required": [
+          "filterRules",
+          "sourceId"
+        ]
       },
       "HeaderView": {
         "type": "object",

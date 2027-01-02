@@ -170,7 +170,8 @@ class ApiAccessDocumentTests {
 
     /**
      * A key that may read can ask every read, and a key that may write every change, apart from
-     * where anyone may ask and what takes a user. The API has no change that only reads.
+     * where anyone may ask and what takes a user. A request with {@code POST} that changes nothing
+     * is a read.
      */
     @Test
     void keyNeedsTheScopeReadToReadAndTheScopeWriteToChange() {
@@ -182,7 +183,7 @@ class ApiAccessDocumentTests {
             List<String> expected;
             if (List.of(SecurityConfig.PUBLIC_API).contains(operation.path())) {
                 expected = List.of();
-            } else if (operation.method().equals("GET")) {
+            } else if (onlyReads(operation)) {
                 expected = List.of(READ);
             } else {
                 expected = List.of(WRITE);
@@ -416,7 +417,7 @@ class ApiAccessDocumentTests {
         if (status == 403 && !outcome.equals("403 csrf_token_invalid")) {
             expected = "denied";
         } else if (status / 100 == 2
-                && !operation.method().equals("GET")
+                && !onlyReads(operation)
                 && (!operation.id().equals("logout") || shown.contains(SESSION) && !byKey)) {
             expected = "ok";
         } else {
@@ -457,6 +458,13 @@ class ApiAccessDocumentTests {
                                             .value()
                                     : null);
         }
+    }
+
+    /** Whether the operation changes nothing, so that it takes a key that may read. */
+    private static boolean onlyReads(Operation operation) {
+        return operation.method().equals("GET")
+                || operation.method().equals("POST")
+                        && ApiScopes.READS_BY_POST.contains(operation.path());
     }
 
     /** Whether the request got in, and if not, the code of the answer that turned it away. */

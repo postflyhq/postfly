@@ -26,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.postfly.audit.AuditAction;
 import org.postfly.audit.AuditEntries;
 import org.postfly.audit.AuditEntries.Noted;
+import org.postfly.auth.ApiScopes;
 import org.postfly.common.Header;
 import org.postfly.delivery.AttemptRunner;
 import org.postfly.delivery.Delivery;
@@ -440,6 +441,15 @@ class SecretSweepTests {
         bodyText.stored().sentTo(A, B);
         refused(401, ask(webhook(webhook, forged)));
         eventId = ask(webhook(webhook, signature)).json().get("id").asString();
+        // What filter rules make of the webhooks of the source: counts and ids, and nothing that
+        // a webhook brought.
+        admin(
+                json(
+                        mvc.post().uri("/api/connections/test-filter"),
+                        """
+                        {"sourceId": "%s", "filterRules": [{"path": "$.zen", "op": "exists"}]}
+                        """
+                                .formatted(sourceId)));
 
         // One for the source with a header of its own. It goes to no destination.
         String ownSignature = ApiAnswers.hmacSha256(OWN_HEADER_SOURCE_SECRET, webhook);
@@ -708,7 +718,10 @@ class SecretSweepTests {
                 continue;
             }
             Optional<Operation> operation = operationOf(exchange);
-            boolean changing = operation.isPresent() && !exchange.method().equals("GET");
+            boolean changing =
+                    operation.isPresent()
+                            && !exchange.method().equals("GET")
+                            && !ApiScopes.READS_BY_POST.contains(operation.get().path());
             boolean done = exchange.status() / 100 == 2;
             boolean signInFailed =
                     exchange.path().equals("/api/auth/login") && exchange.status() == 401;

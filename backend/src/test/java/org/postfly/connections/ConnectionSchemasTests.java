@@ -50,6 +50,17 @@ class ConnectionSchemasTests {
     }
 
     @Test
+    void testOfFilterRulesHasTheFieldsThatThePreviewReadsAndNeedsItsSourceAndItsRules() {
+        assertThat(schemas.fieldsOf(ConnectionSchemas.FILTER_TEST)).isEqualTo(FilterPreview.FIELDS);
+        assertThat(schemas.takesNoOtherFields(ConnectionSchemas.FILTER_TEST)).isTrue();
+        assertThat(schemas.requiredOf(ConnectionSchemas.FILTER_TEST))
+                .containsExactly("filterRules", "sourceId");
+        assertThat(schemas.takingNull(ConnectionSchemas.FILTER_TEST))
+                .as("no rules are rules too")
+                .containsExactly("filterRules", "sampleSize");
+    }
+
+    @Test
     void sourceAndDestinationAreNamedByTheirIds() {
         JsonNode fields = schemas.written(ConnectionSchemas.NEW).get("properties");
 
@@ -107,6 +118,7 @@ class ConnectionSchemasTests {
                         "ConnectionChange",
                         "FilterRule",
                         "FilterRules",
+                        "FilterTest",
                         "NewConnection",
                         "NewRetryPolicy",
                         "RetryPolicy");

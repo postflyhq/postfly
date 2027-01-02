@@ -276,7 +276,7 @@ public class ConnectionService {
      * @return the id, or empty if the text of the field is not the id of anything
      * @throws InvalidInputException if the field is not there, or has a value that is not text
      */
-    private static Optional<UUID> id(JsonFields fields, String field, String whenMissing) {
+    static Optional<UUID> id(JsonFields fields, String field, String whenMissing) {
         if (!fields.has(field)) {
             throw new InvalidInputException(field, whenMissing);
         }
@@ -294,7 +294,7 @@ public class ConnectionService {
      * @param rules a JSON list, or {@code null}
      * @throws InvalidFilterRulesException if the rules cannot be used
      */
-    private static JsonNode checkedRules(JsonNode rules) {
+    static JsonNode checkedRules(JsonNode rules) {
         if (rules == null || rules.isEmpty()) {
             return null;
         }

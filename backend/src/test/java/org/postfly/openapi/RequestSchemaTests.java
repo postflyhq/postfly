@@ -70,6 +70,7 @@ class RequestSchemaTests {
         operations.put("changeDestination", this::changeDestination);
         operations.put("createConnection", this::createConnection);
         operations.put("changeConnection", this::changeConnection);
+        operations.put("testFilter", this::testFilter);
         operations.put("replayEvent", this::replayEvent);
         operations.put("retryFailedDeliveries", this::retryFailedDeliveries);
     }
@@ -248,6 +249,20 @@ class RequestSchemaTests {
                                  "retryOn4xx": true},
                  "enabled": false}
                 """);
+    }
+
+    private Prepared testFilter() {
+        Source source = data.source("orders-" + ++count);
+        data.event(source);
+        ObjectNode full =
+                object(
+                        """
+                        {"filterRules": [{"path": "$.type", "op": "eq", "value": "test"},
+                                         {"header": "Content-Type", "op": "exists"}],
+                         "sampleSize": 50}
+                        """);
+        full.put("sourceId", source.getId().toString());
+        return new Prepared("/api/connections/test-filter", admin(), full);
     }
 
     private Prepared replayEvent() {

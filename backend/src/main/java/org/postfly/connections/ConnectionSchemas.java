@@ -30,6 +30,9 @@ class ConnectionSchemas implements ApiSchemas {
     /** What a change of a connection can name. */
     static final String CHANGE = "ConnectionChange";
 
+    /** What a test of filter rules against the recent events of a source names. */
+    static final String FILTER_TEST = "FilterTest";
+
     static final String FILTER_RULE = "FilterRule";
 
     /** The rules of a connection: a list, which is empty for a connection that has none. */
@@ -55,7 +58,20 @@ class ConnectionSchemas implements ApiSchemas {
                 RETRY_POLICY,
                 retryPolicy(false),
                 NEW_RETRY_POLICY,
-                retryPolicy(true));
+                retryPolicy(true),
+                FILTER_TEST,
+                filterTest());
+    }
+
+    /** The rules are named also when there are none, because they are what is tested. */
+    private static Schema<?> filterTest() {
+        return ApiSchema.fields()
+                .required(ConnectionService.SOURCE_ID, id())
+                .required(ConnectionService.FILTER_RULES, orNull(named(FILTER_RULES)))
+                .optional(
+                        FilterPreview.SAMPLE_SIZE,
+                        orNull(wholeNumber(1, FilterPreview.MAX_SAMPLE_SIZE)))
+                .schema();
     }
 
     /**

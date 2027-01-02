@@ -164,6 +164,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/connections/test-filter": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post: operations["testFilter"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/connections/{id}": {
     parameters: {
       query?: never
@@ -815,6 +831,14 @@ export interface components {
       total: number
       byDestination: components["schemas"]["AtDestination"][]
     }
+    FilterPreviewView: {
+      /** Format: int32 */
+      evaluated: number
+      /** Format: int32 */
+      matched: number
+      sampleMatchedIds: string[]
+      sampleUnmatchedIds: string[]
+    }
     FilterRule: {
       path?: string
       header?: string
@@ -823,6 +847,12 @@ export interface components {
       value?: unknown
     }
     FilterRules: components["schemas"]["FilterRule"][]
+    FilterTest: {
+      /** Format: uuid */
+      sourceId: string
+      filterRules: components["schemas"]["FilterRules"] | null
+      sampleSize?: number | null
+    }
     HeaderView: {
       name: string
       value: string | null
@@ -1381,6 +1411,39 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["ConnectionView"]
+        }
+      }
+      /** @description An error. Every error of the API has this form, whatever its status. */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ApiError"]
+        }
+      }
+    }
+  }
+  testFilter: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FilterTest"]
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["FilterPreviewView"]
         }
       }
       /** @description An error. Every error of the API has this form, whatever its status. */

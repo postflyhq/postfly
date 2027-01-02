@@ -47,10 +47,11 @@ curl -H 'Authorization: Bearer pf_...' http://localhost:8080/api/sources
   for nothing. A key that is wrong or revoked is answered with `401`, whatever the request
   asks for.
 - **A key has scopes, which say what it may do: `read`, `write` or both.** `read` lets it ask
-  for everything that only reads (`GET`). `write` lets it change things: every `POST`, `PATCH`
-  and `DELETE`. A request that takes a scope that its key does not have is answered with `403`
-  and the code `insufficient_scope`, and `details.scope` names the scope. The OpenAPI document
-  names the scope of every operation.
+  for everything that only reads: every `GET`, and
+  [the test of filter rules](#a-test-of-filter-rules), which changes nothing. `write` lets it
+  change things: every other `POST`, `PATCH` and `DELETE`. A request that takes a scope that its
+  key does not have is answered with `403` and the code `insufficient_scope`, and
+  `details.scope` names the scope. The OpenAPI document names the scope of every operation.
 - **A new key may only read, unless its request names its scopes.** The scopes of a key stay as
   they were made. For a key that may do more or less, create another one and revoke this one.
   A key that was created before keys had scopes may read and write, as it could before.
@@ -369,6 +370,7 @@ so can a destination.
 | `GET /api/connections/{id}` | Shows one connection. |
 | `PATCH /api/connections/{id}` | Changes a connection. |
 | `DELETE /api/connections/{id}` | Deletes a connection, with its deliveries. The events stay. |
+| `POST /api/connections/test-filter` | Holds filter rules against the recent events of a source, and saves nothing. See [A test of filter rules](#a-test-of-filter-rules). |
 
 ### The fields of a connection
 
@@ -387,6 +389,34 @@ so can a destination.
   deliveries of the events that came before it.
 - **The retry policy counts when an attempt has failed.** A change applies to every delivery
   of the connection that is still under way.
+
+### A test of filter rules
+
+> [!NOTE]
+> Coming in the next release: the test of filter rules.
+
+`POST /api/connections/test-filter` holds filter rules against the most recent events of a
+source, as a connection with them would, and saves nothing. The rules are checked as those of a
+connection, and matched against the headers and the body that each event was stored with, as
+when it arrived. So the test says what a connection with the rules does with these events.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `sourceId` | none, required | The source whose events are tested. |
+| `filterRules` | none, required | The rules to test, as a connection has them. `[]` or `null` is no rules, which every event matches. |
+| `sampleSize` | `100` | How many of the most recent events, from 1 to 500. |
+
+The answer has:
+
+- `evaluated`: how many events the rules were held against. That is fewer than `sampleSize`
+  when the source has fewer events.
+- `matched`: how many of them match every rule and would go to the destination. The others
+  would be filtered.
+- `sampleMatchedIds` and `sampleUnmatchedIds`: the ids of up to 10 events of each kind, the
+  most recent first.
+
+The test changes nothing, so a key that may only read may ask for it, and it is not noted in
+the audit log, as no other read is.
 
 ## Events
 
