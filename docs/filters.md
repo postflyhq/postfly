@@ -137,6 +137,41 @@ message names the rule and the problem:
 Rule 2: "op" must be one of eq, neq, in, contains, exists, gt, gte, lt, lte.
 ```
 
+## Testing rules before they are saved
+
+> [!NOTE]
+> Coming in the next release: the test of filter rules.
+
+In the form of a connection, **Test against recent events** holds the rules against the 100 most
+recent events of the source, and saves nothing. It says how many of them match and would go to
+the destination, and links up to 10 events of each kind, those that match and those that would
+be filtered. While it is open, it tests the rules again each time the typing stops.
+
+The test reads the rules as a connection does, and holds them against the headers and the body
+that each event was stored with. So it counts what a connection with these rules would do with
+these events. The deliveries of those events stay as they are: rules count when an event
+arrives.
+
+The API has the same test, [`POST /api/connections/test-filter`](api.md#a-test-of-filter-rules),
+and the MCP server has it as the tool `test_filter`.
+
+## Describing a filter
+
+> [!NOTE]
+> Coming in the next release: the suggestion of filter rules.
+
+While [the AI features](ai.md) are on, the form of a connection has **Describe the filter**
+above the rules. Describe what the connection is to deliver, such as "only the pushes to main",
+and **Suggest rules** asks the model for rules that do it. They fill the rows of the form,
+marked **AI-generated**, with what the model says they do and a test of them against the recent
+events of the source. Nothing is saved until you save the connection, and you can change the
+rows first, as any other rules.
+
+The rules of a connection all have to match. When what you describe needs one of two conditions
+at two places, such as the pushes and every issue, the model says so, fills no rows, and
+suggests two connections. [The AI features](ai.md#a-suggestion-of-filter-rules) says what the
+model is told of the webhooks of the source.
+
 ## Examples
 
 Pushes to the main branch of a GitHub repository:

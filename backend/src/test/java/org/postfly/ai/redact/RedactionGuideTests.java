@@ -8,11 +8,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.postfly.ApiGuide;
+import org.postfly.common.Header;
 import org.postfly.common.RedactedHeaders;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -70,6 +72,47 @@ class RedactionGuideTests {
                                 .body(webhook()));
 
         assertThat(sent).isEqualTo(JSON.readTree(blocks.getFirst()));
+    }
+
+    /**
+     * Two webhooks of GitHub, with the headers that it sends, the headers of its signature and the
+     * types of event that its verifier names ({@code GitHubVerifierTests}).
+     */
+    @Test
+    void sampleOfTheGuideIsWhatASuggestionIsToldOfItsWebhooks() {
+        List<String> blocks = guide.codeBlocks("## A suggestion of filter rules", "json");
+        assertThat(blocks).hasSize(1);
+        WebhookSample sample =
+                new WebhookSample(
+                        new Redactor(Redaction.shapeOnly(), RedactedHeaders.parse("")),
+                        List.of("X-Hub-Signature-256", "X-Hub-Signature"));
+        for (String[] webhook :
+                List.of(
+                        new String[] {
+                            "push",
+                            """
+                            {"ref": "refs/heads/main", "commits": [{"id": "0d1a26e", "message":
+                             "Fix the build"}], "pusher": {"email": "dana@example.com"}}
+                            """
+                        },
+                        new String[] {
+                            "issues",
+                            """
+                            {"action": "opened", "issue": {"number": 7, "title": "Broken"}}
+                            """
+                        })) {
+            List<Header> headers =
+                    List.of(
+                            new Header("Content-Type", "application/json"),
+                            new Header("User-Agent", "GitHub-Hookshot/6f2a9c1"),
+                            new Header("X-GitHub-Event", webhook[0]),
+                            new Header("X-GitHub-Delivery", "72d3162e-cc78-11e3-81ab-4c9367dc0958"),
+                            new Header("X-Hub-Signature-256", "sha256=" + "9f".repeat(32)));
+            byte[] body = webhook[1].getBytes(StandardCharsets.UTF_8);
+            sample.add(headers, body, Optional.of(webhook[0]));
+        }
+
+        assertThat(asRead(sample.toJson())).isEqualTo(JSON.readTree(blocks.getFirst()));
     }
 
     @Test

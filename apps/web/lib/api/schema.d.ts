@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+  "/api/ai/filters/suggest": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post: operations["suggestFilterRules"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/ai/status": {
     parameters: {
       query?: never
@@ -158,6 +174,22 @@ export interface paths {
     get: operations["listConnections"]
     put?: never
     post: operations["createConnection"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/connections/test-filter": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post: operations["testFilter"]
     delete?: never
     options?: never
     head?: never
@@ -815,6 +847,19 @@ export interface components {
       total: number
       byDestination: components["schemas"]["AtDestination"][]
     }
+    FilterDescription: {
+      /** Format: uuid */
+      sourceId: string
+      description: string
+    }
+    FilterPreviewView: {
+      /** Format: int32 */
+      evaluated: number
+      /** Format: int32 */
+      matched: number
+      sampleMatchedIds: string[]
+      sampleUnmatchedIds: string[]
+    }
     FilterRule: {
       path?: string
       header?: string
@@ -823,6 +868,28 @@ export interface components {
       value?: unknown
     }
     FilterRules: components["schemas"]["FilterRule"][]
+    FilterSuggestionView: {
+      filterRules: components["schemas"]["FilterRules"]
+      explanation: string
+      unsupported: string | null
+      preview: components["schemas"]["FilterPreviewView"] | null
+      model: string
+      /** Format: int64 */
+      durationMs: number
+      /** Format: int32 */
+      requests: number
+      /** Format: int64 */
+      inputTokens: number | null
+      /** Format: int64 */
+      outputTokens: number | null
+      sent: components["schemas"]["AiDisclosure"][]
+    }
+    FilterTest: {
+      /** Format: uuid */
+      sourceId: string
+      filterRules: components["schemas"]["FilterRules"] | null
+      sampleSize?: number | null
+    }
     HeaderView: {
       name: string
       value: string | null
@@ -1018,6 +1085,39 @@ export interface components {
 }
 export type $defs = Record<string, never>
 export interface operations {
+  suggestFilterRules: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FilterDescription"]
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["FilterSuggestionView"]
+        }
+      }
+      /** @description An error. Every error of the API has this form, whatever its status. */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ApiError"]
+        }
+      }
+    }
+  }
   getAiStatus: {
     parameters: {
       query?: never
@@ -1381,6 +1481,39 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["ConnectionView"]
+        }
+      }
+      /** @description An error. Every error of the API has this form, whatever its status. */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ApiError"]
+        }
+      }
+    }
+  }
+  testFilter: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FilterTest"]
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["FilterPreviewView"]
         }
       }
       /** @description An error. Every error of the API has this form, whatever its status. */

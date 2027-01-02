@@ -79,7 +79,8 @@ class ReadToolsTests {
                         GetDeliveryTool.NAME,
                         ListFailedTool.NAME,
                         ExplainFailureTool.NAME,
-                        GetStatsTool.NAME);
+                        GetStatsTool.NAME,
+                        TestFilterTool.NAME);
         assertThat(tools)
                 .allSatisfy(tool -> {
                     assertThat(tool.annotations().readOnlyHint()).isTrue();
@@ -297,6 +298,86 @@ class ReadToolsTests {
         assertThat(explained.at("/outcomes/1/outcome").asString()).isEqualTo("Connection refused");
         // The last attempt got no answer.
         assertThat(explained.get("untrustedPayload").isNull()).isTrue();
+    }
+
+    @Test
+    void filterRulesAreTestedAsTheApiTestsThemAndNothingIsSaved() {
+        Source shop = data.source("shop");
+        List<String> paid = new ArrayList<>();
+        for (String type : List.of("paid", "refunded", "paid", "paid")) {
+            UUID id =
+                    data.event(
+                                    shop,
+                                    "POST",
+                                    List.of(new Header("Content-Type", "application/json")),
+                                    "{\"type\": \"%s\"}"
+                                            .formatted(type)
+                                            .getBytes(StandardCharsets.UTF_8))
+                            .getId();
+            if (type.equals("paid")) {
+                paid.addFirst(id.toString());
+            }
+        }
+        List<Map<String, Object>> rules =
+                List.of(Map.of("path", "$.type", "op", "eq", "value", "paid"));
+
+        McpSchema.CallToolResult result =
+                client.callTool(
+                        request(
+                                TestFilterTool.NAME,
+                                Map.of("sourceId", shop.getId(), "filterRules", rules)));
+        JsonNode three =
+                call(
+                        TestFilterTool.NAME,
+                        Map.of("sourceId", shop.getId(), "filterRules", rules, "sampleSize", 3));
+
+        assertThat(result.isError()).isFalse();
+        assertThat(((McpSchema.TextContent) result.content().getFirst()).text())
+                .startsWith("The rules match 3 of the 4 most recent webhooks.");
+        JsonNode all = JSON.valueToTree(result.structuredContent());
+        assertThat(all.get("evaluated").asInt()).isEqualTo(4);
+        assertThat(all.get("matched").asInt()).isEqualTo(3);
+        List<String> shown = new ArrayList<>();
+        all.get("sampleMatchedIds").forEach(id -> shown.add(id.asString()));
+        assertThat(shown).isEqualTo(paid);
+        assertThat(three.get("evaluated").asInt()).isEqualTo(3);
+        assertThat(three.get("matched").asInt()).isEqualTo(2);
+        assertThat(jdbc.sql("SELECT count(*) FROM connections").query(Long.class).single())
+                .isZero();
+    }
+
+    @Test
+    void filterRulesThatCannotBeUsedAreRefusedAsTheApiRefusesThem() {
+        Source shop = data.source("shop");
+
+        assertThat(
+                        error(
+                                TestFilterTool.NAME,
+                                Map.of(
+                                        "sourceId",
+                                        shop.getId(),
+                                        "filterRules",
+                                        List.of(Map.of("path", "$.type", "op", "like")))))
+                .isEqualTo("invalid_input");
+        assertThat(
+                        error(
+                                TestFilterTool.NAME,
+                                Map.of("sourceId", UUID.randomUUID(), "filterRules", List.of())))
+                .isEqualTo("invalid_input");
+        assertThat(
+                        client.callTool(
+                                        request(
+                                                TestFilterTool.NAME,
+                                                Map.of(
+                                                        "sourceId",
+                                                        shop.getId(),
+                                                        "filterRules",
+                                                        List.of(),
+                                                        "sampleSize",
+                                                        501)))
+                                .isError())
+                .as("held to the schema of the tool")
+                .isTrue();
     }
 
     @Test

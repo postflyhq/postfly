@@ -43,12 +43,14 @@ public final class FilterRules {
         return ApiSchema.fields()
                 .optional(FilterRule.PATH, ApiSchema.text())
                 .optional(FilterRule.HEADER, ApiSchema.text())
-                .required(
-                        FilterRule.OP,
-                        ApiSchema.oneOf(
-                                Arrays.stream(Operator.values()).map(Operator::jsonName).toList()))
+                .required(FilterRule.OP, ApiSchema.oneOf(operators()))
                 .optional(FilterRule.VALUE, ApiSchema.anything())
                 .schema();
+    }
+
+    /** The names of the operators, as a rule has them, such as {@code gte}. */
+    public static List<String> operators() {
+        return Arrays.stream(Operator.values()).map(Operator::jsonName).toList();
     }
 
     /** No rules: every webhook matches. */

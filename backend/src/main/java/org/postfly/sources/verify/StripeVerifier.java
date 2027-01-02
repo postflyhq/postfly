@@ -110,17 +110,32 @@ class StripeVerifier implements SignatureVerifier {
     /** The {@code id} of the event: the top-level {@code id} of the JSON body. */
     @Override
     public Optional<String> providerEventId(WebhookRequest request) {
-        // Reads only as far as the id and builds no tree, so a large body costs little.
-        try (JsonParser parser = JsonMapper.shared().createParser(request.body())) {
+        return topLevelText(request.body(), "id");
+    }
+
+    /** The type of the event, such as {@code invoice.paid}, at the top of its body. */
+    @Override
+    public Optional<String> eventType(WebhookRequest request) {
+        return topLevelText(request.body(), "type");
+    }
+
+    /**
+     * The text of a property at the top of a JSON object, without the space around it, if there is
+     * one that is not empty. It reads only as far as the property and builds no tree, so a large
+     * body costs little. A property that is there twice counts the first time.
+     */
+    private static Optional<String> topLevelText(byte[] body, String property) {
+        try (JsonParser parser = JsonMapper.shared().createParser(body)) {
             if (parser.nextToken() != JsonToken.START_OBJECT) {
                 return Optional.empty();
             }
             while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
                 String name = parser.currentName();
                 JsonToken value = parser.nextToken();
-                if ("id".equals(name)) {
+                if (property.equals(name)) {
                     return value == JsonToken.VALUE_STRING
-                            ? Optional.of(parser.getString().strip()).filter(id -> !id.isEmpty())
+                            ? Optional.of(parser.getString().strip())
+                                    .filter(text -> !text.isEmpty())
                             : Optional.empty();
                 }
                 parser.skipChildren();

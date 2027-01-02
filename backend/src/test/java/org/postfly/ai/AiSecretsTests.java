@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import org.postfly.TestData;
 import org.postfly.ai.redact.RedactPath;
 import org.postfly.ai.redact.Redaction;
 import org.postfly.ai.redact.Redactor;
+import org.postfly.ai.redact.WebhookSample;
 import org.postfly.common.Header;
 import org.postfly.common.RedactedHeaders;
 import org.postfly.events.Event;
@@ -167,6 +169,60 @@ class AiSecretsTests {
         assertThat(sent.get(0).getBodyAsString())
                 .contains("customer.note")
                 .doesNotContain("[card]");
+    }
+
+    /**
+     * What a suggestion of filter rules is told of the recent webhooks of a source together: their
+     * headers and their bodies, as the same redaction leaves them.
+     */
+    @Test
+    void noSecretOfAWebhookGetsToTheModelInWhatASuggestionIsToldOfTheWebhooks() {
+        Event event = webhookWithASecretOfEveryKind();
+        Redactor withValues =
+                new Redactor(
+                        new Redaction(true, RedactPath.parseAll("$.customer.note")),
+                        redactedHeaders);
+
+        for (Redactor redaction : List.of(redactor, withValues)) {
+            WebhookSample sample =
+                    new WebhookSample(
+                            redaction, sources.signatureHeadersOf(event.getSource().getId()));
+            sample.add(event.getHeaders(), event.getBody(), Optional.of("order.paid"));
+            sample.add(event.getHeaders(), event.getBody(), Optional.empty());
+            ai.generate(
+                    AiFeature.TEST,
+                    AiPrompt.of(
+                            SystemPrompt.load("test.v1"),
+                            UserContent.builder()
+                                    .text("Suggest filter rules for the paid orders.")
+                                    .data("webhooks", sample.toJson())
+                                    .build()),
+                    SCHEMA);
+        }
+
+        List<LoggedRequest> sent = ModelFake.requests();
+        assertThat(sent).hasSize(2);
+        for (LoggedRequest request : sent) {
+            String body = request.getBodyAsString();
+            for (String secret : SECRETS) {
+                assertThat(body).as("what went to the model").doesNotContain(secret);
+            }
+            for (String left : SECRET_HEADERS) {
+                assertThat(body).as("what went to the model").doesNotContainIgnoringCase(left);
+            }
+            assertThat(body)
+                    .contains("Content-Type")
+                    .contains("X-Callback")
+                    .contains("$.customer.note")
+                    .contains("order.paid");
+        }
+        assertThat(sent.get(1).getBodyAsString())
+                .contains("[card]")
+                .contains("[email]")
+                .contains("[jwt]")
+                .contains("[redacted]")
+                .contains("[secret]");
+        assertThat(sent.get(0).getBodyAsString()).doesNotContain("[card]");
     }
 
     private Event webhookWithASecretOfEveryKind() {

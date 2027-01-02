@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.postfly.common.HeadersConverter;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -145,6 +146,27 @@ public interface EventRepository extends JpaRepository<Event, UUID> {
     /** The headers of an event, without its body. */
     @Query("select new org.postfly.events.EventHeaders(e.headers) from Event e where e.id = :id")
     Optional<EventHeaders> findHeaders(UUID id);
+
+    /**
+     * The ids of the most recent events of a source, the most recent first. They are read through
+     * the index {@code events_source_time}.
+     */
+    @Query(
+            """
+            select e.id from Event e
+            where e.source.id = :sourceId
+            order by e.receivedAt desc, e.id desc
+            """)
+    List<UUID> findRecentIds(UUID sourceId, Limit limit);
+
+    /** The headers and the bodies of the events with these ids, in no particular order. */
+    @Query(
+            """
+            select new org.postfly.events.EventContent(e.id, e.headers, e.body)
+            from Event e
+            where e.id in :ids
+            """)
+    List<EventContent> findContents(Collection<UUID> ids);
 
     /** The id of the source of an event, without loading the event. */
     @Query("select e.source.id from Event e where e.id = :id")

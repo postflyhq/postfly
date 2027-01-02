@@ -69,6 +69,8 @@ class OpenApiDocumentTests {
                     Map.entry("changeDestination", "DestinationChange"),
                     Map.entry("createConnection", "NewConnection"),
                     Map.entry("changeConnection", "ConnectionChange"),
+                    Map.entry("testFilter", "FilterTest"),
+                    Map.entry("suggestFilterRules", "FilterDescription"),
                     Map.entry("replayEvent", "Replay"),
                     Map.entry("retryFailedDeliveries", "BulkRetry"));
 
@@ -497,8 +499,14 @@ class OpenApiDocumentTests {
         }
         expected.put("SourceWithSecretView.dedupeMode", "DedupeMode");
         expected.put("SourceWithSecretView.verifierConfig", "VerifierConfig");
-        for (String connection : List.of("NewConnection", "ConnectionChange", "ConnectionView")) {
-            expected.put(connection + ".filterRules", "FilterRules");
+        for (String rules :
+                List.of(
+                        "NewConnection",
+                        "ConnectionChange",
+                        "ConnectionView",
+                        "FilterTest",
+                        "FilterSuggestionView")) {
+            expected.put(rules + ".filterRules", "FilterRules");
         }
         expected.put("NewConnection.retryPolicy", "NewRetryPolicy");
         expected.put("ConnectionChange.retryPolicy", "NewRetryPolicy");

@@ -48,9 +48,11 @@ class ConnectionController {
     static final Set<String> PARAMETERS = Set.of(OF_SOURCE, TO_DESTINATION);
 
     private final ConnectionService connections;
+    private final FilterPreview preview;
 
-    ConnectionController(ConnectionService connections) {
+    ConnectionController(ConnectionService connections, FilterPreview preview) {
         this.connections = connections;
+        this.preview = preview;
     }
 
     /**
@@ -135,6 +137,17 @@ class ConnectionController {
         if (!connections.delete(id)) {
             throw noSuchConnection();
         }
+    }
+
+    /**
+     * Holds filter rules against the most recent events of a source, as a connection with them
+     * would, and saves nothing. It changes nothing, so a key that may only read may ask it.
+     */
+    @PostMapping("/test-filter")
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            content = @Content(schema = @Schema(ref = ConnectionSchemas.FILTER_TEST)))
+    FilterPreviewView testFilter(@RequestBody JsonNode body) {
+        return preview.preview(JsonFields.of(body, FilterPreview.FIELDS));
     }
 
     /**

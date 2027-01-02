@@ -21,8 +21,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.postfly.ai.AiErrors;
 import org.postfly.ai.AiException;
+import org.postfly.auth.ApiScopes;
 import org.postfly.common.ApiError;
 import org.postfly.connections.Connection;
+import org.postfly.connections.FilterPreview;
 import org.postfly.events.Event;
 import org.postfly.openapi.ServedDocument;
 import org.postfly.sources.Source;
@@ -276,6 +278,8 @@ class ApiGuideTests {
         "The fields of a source, NewSource",
         "The fields of a destination, NewDestination",
         "The fields of a connection, NewConnection",
+        "A test of filter rules, FilterTest",
+        "A suggestion of filter rules, FilterDescription",
     })
     void fieldsOfTheGuideAreTheOnesThatTheApiTakes(String heading, String schema) {
         JsonNode taken = document.at("/components/schemas/" + schema);
@@ -392,6 +396,18 @@ class ApiGuideTests {
                                 .formatted(
                                         limit.get("default").asInt(),
                                         limit.get("maximum").asInt()));
+    }
+
+    @Test
+    void testOfFilterRulesHasTheNumbersOfTheGuide() {
+        String test = guide.section("### A test of filter rules");
+
+        assertThat(test)
+                .contains(
+                        "| `sampleSize` | `%d` |".formatted(FilterPreview.DEFAULT_SAMPLE_SIZE),
+                        "from 1 to %d.".formatted(FilterPreview.MAX_SAMPLE_SIZE),
+                        "up to %d events of each kind".formatted(FilterPreview.SAMPLE_IDS));
+        assertThat(ApiScopes.READS_BY_POST).containsExactly("/api/connections/test-filter");
     }
 
     @Test

@@ -6,12 +6,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.postfly.common.Header;
 import org.postfly.events.EventDeliveries.DeliveryCounts;
 import org.postfly.events.EventDeliveries.DeliveryView;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 
 /**
@@ -33,6 +35,9 @@ public class EventService {
             Pattern.compile(
                     "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
                     Pattern.CASE_INSENSITIVE);
+
+    /** How many events {@link #eachRecent} reads at a time, with their bodies. */
+    static final int CONTENTS_AT_A_TIME = 20;
 
     private final EventRepository events;
     private final EventDeliveries deliveries;
@@ -147,6 +152,36 @@ public class EventService {
         // Empty if the event was deleted since the line above. Then there is no event to show.
         return events.findHeaders(id)
                 .map(headers -> new Detail(event.get(), headers.headers(), deliveries.of(id)));
+    }
+
+    /**
+     * Hands the most recent events of a source to {@code each}, the most recent first, with their
+     * headers and bodies.
+     *
+     * <p>They are read {@value #CONTENTS_AT_A_TIME} at a time, one question after the other and
+     * without a transaction, so that no more bodies than that are in memory at once: a body can be
+     * as large as a webhook that Postfly takes. An event that is deleted meanwhile is left out.
+     *
+     * @param limit how many events at most
+     * @return how many events were handed over
+     */
+    public int eachRecent(UUID sourceId, int limit, Consumer<EventContent> each) {
+        List<UUID> ids = events.findRecentIds(sourceId, Limit.of(limit));
+        int handed = 0;
+        for (int start = 0; start < ids.size(); start += CONTENTS_AT_A_TIME) {
+            List<UUID> batch = ids.subList(start, Math.min(start + CONTENTS_AT_A_TIME, ids.size()));
+            Map<UUID, EventContent> read =
+                    events.findContents(batch).stream()
+                            .collect(Collectors.toMap(EventContent::id, Function.identity()));
+            for (UUID id : batch) {
+                EventContent content = read.get(id);
+                if (content != null) {
+                    each.accept(content);
+                    handed++;
+                }
+            }
+        }
+        return handed;
     }
 
     /**

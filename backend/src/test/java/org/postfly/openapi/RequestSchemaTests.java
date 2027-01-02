@@ -70,6 +70,8 @@ class RequestSchemaTests {
         operations.put("changeDestination", this::changeDestination);
         operations.put("createConnection", this::createConnection);
         operations.put("changeConnection", this::changeConnection);
+        operations.put("testFilter", this::testFilter);
+        operations.put("suggestFilterRules", this::suggestFilterRules);
         operations.put("replayEvent", this::replayEvent);
         operations.put("retryFailedDeliveries", this::retryFailedDeliveries);
     }
@@ -129,7 +131,7 @@ class RequestSchemaTests {
                 }
                 Prepared prepared = entry.getValue().get();
                 String outcome = send(operation, prepared, variant.body().apply(prepared.full()));
-                String expected = variant.taken() ? "" + walk.success : "400";
+                String expected = variant.taken() ? "" + takenAs(operation, walk) : "400";
                 if (!outcome.equals(expected)) {
                     problems.add(
                             "%s, %s: the document says %s, the API answered %s"
@@ -148,6 +150,15 @@ class RequestSchemaTests {
         assertThat(sent.get("createSource")).isGreaterThan(30);
         assertThat(sent.get("createDestination")).isGreaterThan(35);
         assertThat(sent.get("createConnection")).isGreaterThan(70);
+    }
+
+    /**
+     * What a request that the schema takes is answered. The AI features are off here, so one that
+     * asks the model is answered that they are off, once what it names has been checked. The tests
+     * of {@code AiIntegrationTest} send it where they are on.
+     */
+    private static int takenAs(Operation operation, Walk walk) {
+        return operation.path().startsWith("/api/ai/") ? 409 : walk.success;
     }
 
     /** The setup and a sign-in each need an instance of their own: one creates the admin. */
@@ -248,6 +259,27 @@ class RequestSchemaTests {
                                  "retryOn4xx": true},
                  "enabled": false}
                 """);
+    }
+
+    private Prepared testFilter() {
+        Source source = data.source("orders-" + ++count);
+        data.event(source);
+        ObjectNode full =
+                object(
+                        """
+                        {"filterRules": [{"path": "$.type", "op": "eq", "value": "test"},
+                                         {"header": "Content-Type", "op": "exists"}],
+                         "sampleSize": 50}
+                        """);
+        full.put("sourceId", source.getId().toString());
+        return new Prepared("/api/connections/test-filter", admin(), full);
+    }
+
+    private Prepared suggestFilterRules() {
+        Source source = data.source("orders-" + ++count);
+        ObjectNode full = object("{\"description\": \"Only the paid orders.\"}");
+        full.put("sourceId", source.getId().toString());
+        return new Prepared("/api/ai/filters/suggest", admin(), full);
     }
 
     private Prepared replayEvent() {

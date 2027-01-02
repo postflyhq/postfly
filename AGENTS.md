@@ -496,6 +496,14 @@ Whole stack, built from the checkout:
   held against their filter rules by `ConnectionFilter`, which is also what an arriving event
   goes by. A retry repeats a delivery that was routed, so neither the filter rules nor
   `enabled` count for it.
+- The test of filter rules (`POST /api/connections/test-filter`, `FilterPreview`) checks the
+  rules as a connection's (`FilterPreview.checked`) and matches them as routing does
+  (`FilterRules.matches`), against the headers and the body that each of the most recent events
+  was stored with. `FilterPreviewRoutingTests` holds the two to each other. It reads the events
+  20 at a time, the ids first (`EventService.eachRecent`), with no transaction, and saves
+  nothing. It is the first request with `POST` that only reads (`ApiScopes.READS_BY_POST`): a
+  key that may only read may ask for it, and it is noted only when it is refused, as a read is.
+  The MCP server has it as the tool `test_filter`.
 - A failed delivery is retried once: while no delivery repeats it. The unique index
   `deliveries_retry_of` holds that against two requests at the same moment, and it is what
   makes a bulk retry safe to ask for twice. A retry goes through `DeliveryRepository.retry`,
@@ -662,6 +670,21 @@ Whole stack, built from the checkout:
   places of `POSTFLY_AI_REDACT_PATHS` replaced as a whole (`JsonValues`). What a destination
   answered is always masked, and cut at 1 KB. A text is masked before it is cut, never after: a
   key that is cut can be too short to be found, and its start would go.
+- A feature that holds an answer to more than its schema gives `AiClient` an `AnswerCheck`. An
+  answer that fails it is asked for once more with the prompt that the check makes, which says
+  what was wrong: one question of two requests at most, noted once, by its first prompt. The
+  feature shows every prompt that went.
+- The suggestion of filter rules (`org.postfly.ai.filters`, `POST /api/ai/filters/suggest`) is
+  there only while the features are on (`@Conditional(AiEnabled.class)`); its controller checks
+  what the request names first, also while they are off. The model is told the description, the
+  name of the verifier, and what the 50 most recent webhooks of the source were like together
+  (`WebhookSample`): the names of the headers but those that never go, the paths of the bodies
+  with their types, and how many webhooks had each. A value goes only with
+  `POSTFLY_AI_INCLUDE_VALUES`, masked, but the type of event that the verifier names
+  (`SignatureVerifier.eventType`), which goes masked when it is a short name (`EVENT_TYPE`).
+  The rules are checked as a connection's (`AnswerCheck`, `FilterPreview.checked`), and a second
+  answer that fails is `502` with what was wrong. Nothing is saved: the rules come with their
+  preview, and a connection has them when they are saved as its own.
 
 ### Skills
 
@@ -911,6 +934,17 @@ Whole stack, built from the checkout:
   kept as it came, and so is a rule whose row was not changed. PostgreSQL orders the names of
   a JSON object its own way, so the form holds what was typed against what the API gave
   whatever the order of their names (`sameJson`).
+- The rules of a form are tested against the recent events of the source while they are typed
+  (`RulesTest`), once the typing has stopped for `PREVIEW_DELAY` (`useSettled`), with the last
+  answer on the screen while the next one is on its way. A rule that the form refuses, or a form
+  without a source, is said and not sent (`previewAsk`). The events of the answer open in a tab
+  of their own, so that the form keeps what was typed.
+- While `/api/ai/status` says that the features are on, the rules have a description above
+  them (`DescribeFilter`), and `Suggest rules` puts the rules of the model in the rows
+  (`withSuggestion`), in the form as it is when the answer comes. They are sent as they came
+  until a row is changed, and saved with the form or not at all. The suggestion is shown as
+  `AI-generated`, with its words and what went to the model as text and nothing else, and the
+  rows before can be put back. One that the rules cannot do (`unsupported`) changes no row.
 - The settings page has the API keys first, at `#api-keys`, so that the item of the user menu
   finds them at the top, also before the page is there. A new key is a secret, shown once. A
   revoked key stays in the list, as the API keeps it, without the button that revokes it.

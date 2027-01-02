@@ -37,6 +37,7 @@ The steps below add a verifier for an imaginary provider called Acme. Its docume
   and the request body. The key is the endpoint's secret.
 - A request that is more than five minutes old should be rejected.
 - The `Acme-Event-Id` header identifies the event. A retry has the same id.
+- The `Acme-Event` header names the type of the event, such as `order.created`.
 
 ## 1. Read the provider's documentation
 
@@ -51,6 +52,7 @@ code. Find out:
   that the signature covers counts: one in a signed header, or one in the body. A timestamp in
   a header that is not signed can be changed by anyone.
 - what identifies a webhook, so that a retry can be recognized, and whether a retry keeps it
+- where the provider names the type of a webhook, such as `order.created`, if it does
 - whether the provider publishes test values: a secret, a body and the signature they give
 
 Put a link to that documentation into the comment of the class.
@@ -81,7 +83,8 @@ import tools.jackson.databind.JsonNode;
  * v1=<hex>}. The signature is the HMAC-SHA256 of the timestamp, a colon and the request body, with
  * the endpoint's secret as the key. A request that is more than five minutes old is rejected.
  *
- * <p>The {@code Acme-Event-Id} header identifies an event. A retry has the same id.
+ * <p>The {@code Acme-Event-Id} header identifies an event. A retry has the same id. The {@code
+ * Acme-Event} header names its type.
  *
  * @see <a href="https://docs.acme.example/webhooks">Acme's webhook documentation</a>
  */
@@ -91,6 +94,7 @@ class AcmeVerifier implements SignatureVerifier {
     private static final String TIMESTAMP_HEADER = "Acme-Timestamp";
     private static final String SIGNATURE_HEADER = "Acme-Signature";
     private static final String EVENT_ID_HEADER = "Acme-Event-Id";
+    private static final String EVENT_TYPE_HEADER = "Acme-Event";
     private static final String SIGNATURE_PREFIX = "v1=";
     private static final long TOLERANCE_SECONDS = 300;
     private static final byte[] COLON = {':'};
@@ -154,6 +158,11 @@ class AcmeVerifier implements SignatureVerifier {
     }
 
     @Override
+    public Optional<String> eventType(WebhookRequest request) {
+        return request.header(EVENT_TYPE_HEADER);
+    }
+
+    @Override
     public List<String> signatureHeaders(JsonNode config) {
         return List.of(SIGNATURE_HEADER);
     }
@@ -170,6 +179,9 @@ What the parts do:
 - **`providerEventId`** returns the provider's id for the webhook. A source whose dedupe mode
   is `provider_id` stores a webhook with a known id only once. Leave the method out if the
   provider has no such id.
+- **`eventType`** returns the type of the webhook as the provider names it. When a model
+  suggests filter rules, it is told the types of the recent webhooks of a source, masked. Leave
+  the method out if the provider names no type.
 - **`signatureHeaders`** names the headers that carry a signature. The API shows such a header
   of an event by its name and leaves its value out, for the events of a source with this
   verifier. Name every header with a signature in it, also one of an older scheme that
@@ -372,6 +384,14 @@ class AcmeVerifierTests {
     }
 
     @Test
+    void typeOfTheEventIsInItsHeader() {
+        AcmeVerifier verifier = verifierAt(TIMESTAMP);
+
+        assertThat(verifier.eventType(request(BODY, SIGNATURE))).contains("order.created");
+        assertThat(verifier.eventType(new WebhookRequest(List.of(), BODY))).isEmpty();
+    }
+
+    @Test
     void namesTheHeaderThatCarriesTheSignature() {
         assertThat(verifierAt(TIMESTAMP).signatureHeaders(null)).containsExactly("Acme-Signature");
     }
@@ -390,7 +410,8 @@ class AcmeVerifierTests {
                 List.of(
                         new Header("Acme-Timestamp", Long.toString(TIMESTAMP)),
                         new Header("Acme-Signature", signature),
-                        new Header("Acme-Event-Id", "evt_1042")),
+                        new Header("Acme-Event-Id", "evt_1042"),
+                        new Header("Acme-Event", "order.created")),
                 body);
     }
 }
@@ -407,6 +428,7 @@ The tests of every verifier cover at least these cases:
 - If there is a timestamp: a request just inside the tolerance is accepted, and one just
   outside is rejected.
 - The provider's id is found, and a request without one has none.
+- The type of the event is found, and a request without one has none.
 - The headers that carry a signature are named.
 
 Then extend the tests that already exist:

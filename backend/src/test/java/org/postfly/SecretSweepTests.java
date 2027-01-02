@@ -26,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.postfly.audit.AuditAction;
 import org.postfly.audit.AuditEntries;
 import org.postfly.audit.AuditEntries.Noted;
+import org.postfly.auth.ApiScopes;
 import org.postfly.common.Header;
 import org.postfly.delivery.AttemptRunner;
 import org.postfly.delivery.Delivery;
@@ -76,7 +77,8 @@ class SecretSweepTests {
      * They are asked and refused, and AiTestEndpointTests and AiSecretsTests ask them where the
      * features are on.
      */
-    private static final Set<String> WITH_THE_AI_FEATURES_ON = Set.of("testAiConnection");
+    private static final Set<String> WITH_THE_AI_FEATURES_ON =
+            Set.of("testAiConnection", "suggestFilterRules");
 
     private static final String PASSWORD = "sweep-password-Vy4nQ8sK2mXw";
     private static final String WRONG_PASSWORD = "sweep-wrong-password-Jd7hT1bN5cRz";
@@ -440,6 +442,15 @@ class SecretSweepTests {
         bodyText.stored().sentTo(A, B);
         refused(401, ask(webhook(webhook, forged)));
         eventId = ask(webhook(webhook, signature)).json().get("id").asString();
+        // What filter rules make of the webhooks of the source: counts and ids, and nothing that
+        // a webhook brought.
+        admin(
+                json(
+                        mvc.post().uri("/api/connections/test-filter"),
+                        """
+                        {"sourceId": "%s", "filterRules": [{"path": "$.zen", "op": "exists"}]}
+                        """
+                                .formatted(sourceId)));
 
         // One for the source with a header of its own. It goes to no destination.
         String ownSignature = ApiAnswers.hmacSha256(OWN_HEADER_SOURCE_SECRET, webhook);
@@ -511,6 +522,15 @@ class SecretSweepTests {
         admin(mvc.get().uri("/api/ai/status"));
         // The AI features are off here: AiSecretsTests sends to the model where they are on.
         refused(409, admin(mvc.post().uri("/api/ai/test")));
+        refused(
+                409,
+                admin(
+                        json(
+                                mvc.post().uri("/api/ai/filters/suggest"),
+                                """
+                                {"sourceId": "%s", "description": "Only the pushes to main."}
+                                """
+                                        .formatted(sourceId))));
         admin(mvc.get().uri("/api/audit-log"));
         admin(mvc.get().uri("/api/audit-log?event=" + eventId));
         withKey(mvc.get().uri("/api/audit-log?result=denied&limit=1"), key);
@@ -535,6 +555,13 @@ class SecretSweepTests {
         bodyText.shownBy(event, Part.BODY);
         answerText.shownBy(event, Part.BODY);
         tool(agent, "get_stats", "{\"period\": \"7d\", \"timeZone\": \"Europe/Berlin\"}");
+        tool(
+                agent,
+                "test_filter",
+                """
+                {"sourceId": "%s", "filterRules": [{"path": "$.zen", "op": "exists"}]}
+                """
+                        .formatted(sourceId));
         String toA = "{\"destinationId\": \"%s\"}".formatted(destinationA);
         String toB = "{\"destinationId\": \"%s\"}".formatted(destinationB);
         tool(agent, "pause_destination", toA, "destination.pause ok");
@@ -708,7 +735,10 @@ class SecretSweepTests {
                 continue;
             }
             Optional<Operation> operation = operationOf(exchange);
-            boolean changing = operation.isPresent() && !exchange.method().equals("GET");
+            boolean changing =
+                    operation.isPresent()
+                            && !exchange.method().equals("GET")
+                            && !ApiScopes.READS_BY_POST.contains(operation.get().path());
             boolean done = exchange.status() / 100 == 2;
             boolean signInFailed =
                     exchange.path().equals("/api/auth/login") && exchange.status() == 401;

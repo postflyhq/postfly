@@ -14,6 +14,57 @@
     }
   ],
   "paths": {
+    "/api/ai/filters/suggest": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "operationId": "suggestFilterRules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilterDescription"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterSuggestionView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error. Every error of the API has this form, whatever its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "csrfToken": []
+          },
+          {
+            "apiKey": [
+              "write"
+            ]
+          }
+        ]
+      }
+    },
     "/api/ai/status": {
       "get": {
         "tags": [
@@ -593,6 +644,57 @@
           {
             "apiKey": [
               "write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/connections/test-filter": {
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "operationId": "testFilter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilterTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterPreviewView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error. Every error of the API has this form, whatever its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "csrfToken": []
+          },
+          {
+            "apiKey": [
+              "read"
             ]
           }
         ]
@@ -3250,6 +3352,56 @@
           "total"
         ]
       },
+      "FilterDescription": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "sourceId"
+        ]
+      },
+      "FilterPreviewView": {
+        "type": "object",
+        "properties": {
+          "evaluated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "matched": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sampleMatchedIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "sampleUnmatchedIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "evaluated",
+          "matched",
+          "sampleMatchedIds",
+          "sampleUnmatchedIds"
+        ]
+      },
       "FilterRule": {
         "type": "object",
         "additionalProperties": false,
@@ -3285,6 +3437,108 @@
         "items": {
           "$ref": "#/components/schemas/FilterRule"
         }
+      },
+      "FilterSuggestionView": {
+        "type": "object",
+        "properties": {
+          "filterRules": {
+            "$ref": "#/components/schemas/FilterRules"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "unsupported": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "preview": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FilterPreviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inputTokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "outputTokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "sent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiDisclosure"
+            }
+          }
+        },
+        "required": [
+          "durationMs",
+          "explanation",
+          "filterRules",
+          "inputTokens",
+          "model",
+          "outputTokens",
+          "preview",
+          "requests",
+          "sent",
+          "unsupported"
+        ]
+      },
+      "FilterTest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "filterRules": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FilterRules"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sampleSize": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "maximum": 500,
+            "minimum": 1
+          }
+        },
+        "required": [
+          "filterRules",
+          "sourceId"
+        ]
       },
       "HeaderView": {
         "type": "object",

@@ -27,16 +27,17 @@ import org.springframework.web.util.pattern.PathPatternParser;
  * <p>{@link ApiAccessDocument} goes by the same lists, so that the document says which scope an
  * operation takes, and cannot say another one than this rule asks for.
  */
-final class ApiScopes implements AuthorizationManager<RequestAuthorizationContext> {
+public final class ApiScopes implements AuthorizationManager<RequestAuthorizationContext> {
 
     /** The methods that only read, which Spring Security also lets through without a token. */
     static final Set<String> READ_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
 
     /**
      * The requests with {@code POST} that change nothing, and that a key with the scope {@code
-     * read} may send, as patterns of their paths. None so far.
+     * read} may send, as patterns of their paths. Their handlers name no action for the audit log,
+     * as those of the other reads do.
      */
-    static final List<String> READS_BY_POST = List.of();
+    public static final List<String> READS_BY_POST = List.of("/api/connections/test-filter");
 
     private static final List<PathPatternRequestMatcher> READ_REQUESTS =
             READS_BY_POST.stream()
@@ -50,6 +51,8 @@ final class ApiScopes implements AuthorizationManager<RequestAuthorizationContex
     private static final AuthorizationResult NOT_SIGNED_IN = new AuthorizationDecision(false);
 
     private final AuthenticationTrustResolver trust = new AuthenticationTrustResolverImpl();
+
+    ApiScopes() {}
 
     /**
      * A key that may not do what the request asks for. Spring Security hands it to {@link

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.postfly.IntegrationTest;
+import org.postfly.auth.ApiScopes;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -18,7 +19,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 
 /**
  * The handlers of the API, as the audit log knows them: every one that changes something names its
- * action, and no other does.
+ * action, and no other does. A request with {@code POST} that changes nothing ({@link
+ * ApiScopes#READS_BY_POST}) is a read. What asks the model names {@code ai.request}, each of them.
  */
 @IntegrationTest
 class AuditedHandlersTests {
@@ -41,7 +43,11 @@ class AuditedHandlersTests {
             Set<RequestMethod> methods = entry.getKey().getMethodsCondition().getMethods();
             Audited audited = entry.getValue().getMethodAnnotation(Audited.class);
             String handler = entry.getValue().getMethod().getName();
-            if (methods.equals(Set.of(RequestMethod.GET))) {
+            boolean readsByPost =
+                    methods.equals(Set.of(RequestMethod.POST))
+                            && ApiScopes.READS_BY_POST.containsAll(
+                                    entry.getKey().getPathPatternsCondition().getPatternValues());
+            if (methods.equals(Set.of(RequestMethod.GET)) || readsByPost) {
                 if (audited != null) {
                     problems.add(handler + " only reads, and names an action");
                 }
@@ -50,6 +56,13 @@ class AuditedHandlersTests {
             changing++;
             if (audited == null) {
                 problems.add(handler + " names no action");
+            } else if (audited.value() == AuditAction.AI_REQUEST) {
+                // What asks the model: a refusal and a fault are noted as the question would be.
+                named.add(audited.value());
+                if (entry.getKey().getPathPatternsCondition().getPatternValues().stream()
+                        .anyMatch(path -> !path.startsWith("/api/ai/"))) {
+                    problems.add(handler + " asks the model outside /api/ai/");
+                }
             } else if (!named.add(audited.value()) || audited.value() == AuditAction.READ) {
                 problems.add(handler + " names " + audited.value() + ", which is not its own");
             }

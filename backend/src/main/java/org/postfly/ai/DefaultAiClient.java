@@ -1,6 +1,7 @@
 package org.postfly.ai;
 
 import java.time.Duration;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
@@ -10,8 +11,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Asks the model, and holds what it answered to the schema. An answer that is no JSON, or does not
  * fit, is asked for once more, with the same prompt, so that what was sent is what the disclosure
- * shows. Every question goes through the guards: the limits before, and the notes after, whatever
- * came of it.
+ * shows. An answer that fits but fails the check of its feature is asked for once more with the
+ * prompt that the check makes, which the feature shows. Every question goes through the guards: the
+ * limits before, and the notes after, whatever came of it.
  */
 final class DefaultAiClient implements AiClient {
 
@@ -32,12 +34,14 @@ final class DefaultAiClient implements AiClient {
     }
 
     @Override
-    public AiAnswer generate(AiFeature feature, AiPrompt prompt, AnswerSchema schema) {
+    public AiAnswer generate(
+            AiFeature feature, AiPrompt prompt, AnswerSchema schema, AnswerCheck check) {
         long start = System.nanoTime();
         int requests = 0;
         Long inputTokens = null;
         Long outputTokens = null;
         AiAnswer answer = null;
+        AiPrompt asking = prompt;
         try {
             guards.admit(feature);
             while (answer == null) {
@@ -46,20 +50,28 @@ final class DefaultAiClient implements AiClient {
                 }
                 guards.reserve();
                 requests++;
-                ModelCall.Reply reply = call.ask(prompt, schema);
+                ModelCall.Reply reply = call.ask(asking, schema);
                 inputTokens = sum(inputTokens, reply.inputTokens());
                 outputTokens = sum(outputTokens, reply.outputTokens());
                 JsonNode value = json(reply.text());
-                if (value != null && schema.fits(value)) {
-                    answer =
-                            new AiAnswer(
-                                    value,
-                                    reply.model() == null ? model : reply.model(),
-                                    since(start),
-                                    requests,
-                                    inputTokens,
-                                    outputTokens);
+                if (value == null || !schema.fits(value)) {
+                    continue;
                 }
+                Optional<String> problem = check.problemOf(value);
+                if (problem.isPresent()) {
+                    if (requests < MOST_REQUESTS) {
+                        asking = check.again(asking, value, problem.get());
+                    }
+                    continue;
+                }
+                answer =
+                        new AiAnswer(
+                                value,
+                                reply.model() == null ? model : reply.model(),
+                                since(start),
+                                requests,
+                                inputTokens,
+                                outputTokens);
             }
         } catch (AiException e) {
             guards.over(
