@@ -9,42 +9,17 @@ import { Button } from "@workspace/ui/components/button"
 import { Field, FieldDescription, FieldLabel } from "@workspace/ui/components/field"
 import { Textarea } from "@workspace/ui/components/textarea"
 
-import { SentText } from "@/components/sent-text"
+import { SentToModel } from "@/components/sent-to-model"
 import { Warning } from "@/components/warning"
 import { messageOf } from "@/lib/api/errors"
 import { $api } from "@/lib/api/query"
 import type { ConnectionForm } from "@/lib/connections/form"
 import { previewWords } from "@/lib/connections/preview"
 import type { RuleRow } from "@/lib/connections/rules"
-import { type FilterSuggestion, sentOf, withSuggestion } from "@/lib/connections/suggestion"
-import { formatDuration } from "@/lib/format"
-import { requestsOf } from "@/lib/settings/ai"
+import { type FilterSuggestion, withSuggestion } from "@/lib/connections/suggestion"
 
 /** A key above those of every row of the form. */
 const keyAbove = (form: ConnectionForm) => Math.max(0, ...form.rules.map((row) => row.key)) + 1
-
-/** What went to the model for a suggestion, as it went, behind a summary that opens it. */
-function SentToModel({ suggestion }: { suggestion: FilterSuggestion }) {
-  const sent = sentOf(suggestion.sent)
-  return (
-    <details className="group">
-      <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
-        What&apos;s sent to the model
-      </summary>
-      <section aria-label="What's sent to the model" className="grid gap-2 pt-2">
-        <p className="text-xs text-muted-foreground">
-          The instructions, <code className="font-mono">{sent.prompt}</code>, and the message, as
-          they went to <code className="font-mono">{suggestion.model}</code>, in{" "}
-          {formatDuration(suggestion.durationMs)}: {requestsOf(suggestion.requests)}.
-        </p>
-        <SentText label="The instructions" text={sent.system} />
-        {sent.messages.map((message) => (
-          <SentText key={message.label} label={message.label} text={message.text} />
-        ))}
-      </section>
-    </details>
-  )
-}
 
 /**
  * What the model suggested: the words of the model as text and nothing else, with what the
@@ -86,7 +61,7 @@ function Suggested({
           <span className="wrap-anywhere whitespace-pre-wrap">{suggestion.unsupported}</span>
         </Warning>
       )}
-      <SentToModel suggestion={suggestion} />
+      <SentToModel answer={suggestion} />
     </section>
   )
 }

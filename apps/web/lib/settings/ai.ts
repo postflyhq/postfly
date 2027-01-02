@@ -3,6 +3,7 @@ import type { components } from "../api/schema"
 type AiStatus = components["schemas"]["AiStatusView"]
 type AiProvider = components["schemas"]["AiProvider"]
 type AiTest = components["schemas"]["AiTestView"]
+type Disclosure = components["schemas"]["AiDisclosure"]
 
 /** The providers, by the names that they give themselves. */
 export const PROVIDER_NAMES: Record<AiProvider, string> = {
@@ -48,6 +49,21 @@ export function requestsOf(requests: number): string {
   return requests === 1
     ? "1 request"
     : `${requests} requests: the first answer could not be used, so the model was asked again`
+}
+
+/**
+ * What went to the model for an answer, as its disclosure shows it: the instructions, which are
+ * the same for every prompt of a question, and the messages, the one that asked again after it.
+ */
+export function sentOf(sent: readonly Disclosure[]) {
+  return {
+    prompt: sent[0]?.prompt ?? "",
+    system: sent[0]?.system ?? "",
+    messages: sent.map((prompt, index) => ({
+      label: index === 0 ? "The message" : "The message that asked again",
+      text: prompt.user,
+    })),
+  }
 }
 
 /**

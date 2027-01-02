@@ -2,6 +2,7 @@
 
 import { Skeleton } from "@workspace/ui/components/skeleton"
 
+import { ExplainFailure } from "@/components/events/explain-failure"
 import { Problem } from "@/components/problem"
 import { $api } from "@/lib/api/query"
 import { CATEGORY_WORDS, scopeWords } from "@/lib/deliveries/diagnosis"
@@ -13,7 +14,7 @@ const WRONG = "text-red-800 dark:text-red-300"
 /**
  * Why a delivery fails, as the API diagnoses it: the category, what the failure is about and
  * since when, in a sentence, what the diagnosis goes by, and what to look at. No model writes
- * any of it.
+ * any of it. While the AI features are on, a model can explain it too, below it.
  *
  * It asks when it appears and not again by itself: the card that shows it gives it a `key` of
  * the number of attempts, so that it appears anew, and asks again, after each attempt.
@@ -79,6 +80,7 @@ export function DeliveryDiagnosis({
           ))}
         </ul>
       </details>
+      <ExplainFailure deliveryId={deliveryId} number={number} now={now} />
     </section>
   )
 }

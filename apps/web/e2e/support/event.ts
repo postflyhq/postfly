@@ -46,6 +46,15 @@ export function eventPage(page: Page) {
     /** Why a delivery fails, while its latest attempt failed. */
     diagnosis: (number: number) =>
       delivery(number).getByRole("region", { name: `Why delivery ${number} fails`, exact: true }),
+    /** The button that asks a model why a delivery fails, while the AI features are on. */
+    explain: (number: number) =>
+      delivery(number).getByRole("button", { name: "Explain this failure", exact: true }),
+    /** What the model said about a failure. */
+    explanation: (number: number) =>
+      delivery(number).getByRole("region", {
+        name: `AI explanation of delivery ${number}`,
+        exact: true,
+      }),
     /** What the audit log has about the event and its deliveries, the newest first. */
     activity: part("Activity"),
     activityRows: part("Activity")

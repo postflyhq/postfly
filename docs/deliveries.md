@@ -494,6 +494,10 @@ category has its suggestions, which are the same for every delivery of the categ
   The API answers it with `409` and `delivery_not_failed`.
 - **It is worked out when you ask.** The other deliveries that fail are read each time, so it
   takes longer the more deliveries to the destination fail.
+- **A model can explain it too.** With the AI features on, **Explain this failure** below the
+  diagnosis asks a model why the delivery fails, and shows its answer as the **AI explanation**,
+  with what went to the model: see
+  [An explanation of a failure](ai.md#an-explanation-of-a-failure). The diagnosis stays as it is.
 
 ### The failed deliveries by why they failed
 
