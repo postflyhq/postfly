@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Why a delivery fails. It only reads, and asks no model. */
+/** Why deliveries fail. It only reads, and asks no model. */
 @RestController
 @RequestMapping("/api/deliveries")
 class DiagnosisController {
@@ -25,6 +25,12 @@ class DiagnosisController {
 
     DiagnosisController(DiagnosisService diagnoses) {
         this.diagnoses = diagnoses;
+    }
+
+    /** The failed deliveries that nothing repeats, by destination, grouped by why they failed. */
+    @GetMapping("/failed")
+    FailedDeliveries listFailedDeliveries() {
+        return diagnoses.failed();
     }
 
     /** The diagnosis of a delivery whose latest attempt failed. */

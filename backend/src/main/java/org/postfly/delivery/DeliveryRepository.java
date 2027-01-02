@@ -154,6 +154,25 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
     List<Delivery> findLatestFailed(UUID destinationId, Limit limit);
 
     /**
+     * The deliveries that {@link #countFailedByDestination} counts, for each destination and each
+     * status and words of their latest attempts: how many, when the first of them was first tried,
+     * and when the first and the last of them failed. A delivery whose first attempt was cut off
+     * before it was stored counts as tried when it was created.
+     */
+    @Query(
+            """
+            select new org.postfly.delivery.FailedGroupCount(
+                d.destination.id, d.lastStatus, d.lastError, count(d),
+                min(coalesce(a.attemptedAt, d.createdAt)), min(d.updatedAt), max(d.updatedAt))
+            from Delivery d
+            left join DeliveryAttempt a on a.delivery = d and a.attemptNumber = 1
+            where d.state = FAILED
+              and not exists (select 1 from Delivery r where r.replayOf = d)
+            group by d.destination.id, d.lastStatus, d.lastError
+            """)
+    List<FailedGroupCount> countFailedByDestinationAndOutcome();
+
+    /**
      * When the latest delivery to a destination that succeeded did so, up to a moment, through the
      * partial index of the deliveries that succeeded. The moment that a delivery succeeded is the
      * last time that it changed.

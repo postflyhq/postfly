@@ -3,7 +3,11 @@ package org.postfly.delivery;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -163,6 +167,106 @@ public class DiagnosisService {
                         lastSucceeded.orElse(null),
                         evidence,
                         category.suggestions()));
+    }
+
+    /**
+     * The deliveries that failed and were not sent again, grouped by destination, category and
+     * scope. The scope of a group goes by the rules of a delivery, for its deliveries together:
+     * {@code event} if a delivery to the destination succeeded between the first attempt of the
+     * first of them and the failure of the last, otherwise {@code destination} if other deliveries
+     * to the destination failed too, in the group or in another, otherwise the category decides.
+     *
+     * <p>It reads every failed delivery that nothing repeats, as {@code /api/stats} counts them,
+     * and asks the partial index of the successes once for each group.
+     */
+    public FailedDeliveries failed() {
+        Map<UUID, Map<FailureCategory, Group>> byDestination = new LinkedHashMap<>();
+        for (FailedGroupCount row : deliveries.countFailedByDestinationAndOutcome()) {
+            // A failed delivery whose latest attempt the destination took is one whose
+            // acknowledgement failed, and its words say so. Anything else is not known.
+            FailureCategory category =
+                    FailureCategory.of(row.lastStatus(), row.lastError(), null)
+                            .orElse(FailureCategory.UNKNOWN);
+            byDestination
+                    .computeIfAbsent(
+                            row.destinationId(), id -> new EnumMap<>(FailureCategory.class))
+                    .merge(category, Group.of(row), Group::and);
+        }
+        List<FailedDeliveries.FailedAtDestination> destinations = new ArrayList<>();
+        long total = 0;
+        for (Map.Entry<UUID, Map<FailureCategory, Group>> destination : byDestination.entrySet()) {
+            UUID destinationId = destination.getKey();
+            Map<FailureCategory, Group> groups = destination.getValue();
+            List<FailedDeliveries.FailureGroup> said = new ArrayList<>();
+            long count = 0;
+            for (Map.Entry<FailureCategory, Group> group : groups.entrySet()) {
+                FailureCategory category = group.getKey();
+                Group failed = group.getValue();
+                boolean ofTheEvent;
+                if (deliveries.countSucceeded(
+                                destinationId, failed.firstTriedAt(), failed.lastFailedAt(), 1)
+                        > 0) {
+                    ofTheEvent = true;
+                } else if (failed.count() > 1 || groups.size() > 1) {
+                    ofTheEvent = false;
+                } else {
+                    ofTheEvent = category.isOfTheEvent();
+                }
+                said.add(
+                        new FailedDeliveries.FailureGroup(
+                                category.value(),
+                                ofTheEvent ? Diagnosis.OF_THE_EVENT : Diagnosis.OF_THE_DESTINATION,
+                                failed.count(),
+                                failed.firstFailedAt(),
+                                failed.lastFailedAt()));
+                count += failed.count();
+            }
+            // The largest group first, and of two as large the category that comes first.
+            said.sort(
+                    Comparator.comparingLong(FailedDeliveries.FailureGroup::count)
+                            .reversed()
+                            .thenComparing(group -> categoryNamed(group.category()).ordinal()));
+            destinations.add(new FailedDeliveries.FailedAtDestination(destinationId, count, said));
+            total += count;
+        }
+        // In the order of the stats: the destination with the most first, then by its id, as
+        // PostgreSQL orders ids: byte by byte, as their texts are, not as UUID compares them.
+        destinations.sort(
+                Comparator.comparingLong(FailedDeliveries.FailedAtDestination::count)
+                        .reversed()
+                        .thenComparing(destination -> destination.destinationId().toString()));
+        return new FailedDeliveries(total, destinations);
+    }
+
+    /** Failed deliveries of one category at one destination, as they are added up. */
+    private record Group(
+            long count, Instant firstTriedAt, Instant firstFailedAt, Instant lastFailedAt) {
+
+        static Group of(FailedGroupCount row) {
+            return new Group(
+                    row.count(), row.firstTriedAt(), row.firstFailedAt(), row.lastFailedAt());
+        }
+
+        Group and(Group other) {
+            return new Group(
+                    count + other.count,
+                    earlier(firstTriedAt, other.firstTriedAt),
+                    earlier(firstFailedAt, other.firstFailedAt),
+                    lastFailedAt.isAfter(other.lastFailedAt) ? lastFailedAt : other.lastFailedAt);
+        }
+
+        private static Instant earlier(Instant one, Instant other) {
+            return one.isBefore(other) ? one : other;
+        }
+    }
+
+    private static FailureCategory categoryNamed(String value) {
+        for (FailureCategory category : FailureCategory.values()) {
+            if (category.value().equals(value)) {
+                return category;
+            }
+        }
+        throw new IllegalArgumentException("No category is named " + value);
     }
 
     static Optional<FailureCategory> categoryOf(AttemptView attempt) {

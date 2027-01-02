@@ -495,6 +495,61 @@ category has its suggestions, which are the same for every delivery of the categ
 - **It is worked out when you ask.** The other deliveries that fail are read each time, so it
   takes longer the more deliveries to the destination fail.
 
+### The failed deliveries by why they failed
+
+The page of the failed deliveries has, for each destination, the failed deliveries grouped by
+their category and their scope. The API has them at `GET /api/deliveries/failed`:
+
+```json
+{
+  "total": 41,
+  "byDestination": [
+    {
+      "destinationId": "019b1f6c-9d3e-7a10-b2c4-5d6e7f8091a2",
+      "count": 38,
+      "groups": [
+        {
+          "category": "auth_rejected",
+          "scope": "destination",
+          "count": 37,
+          "firstFailedAt": "2026-03-01T14:02:11.408Z",
+          "lastFailedAt": "2026-03-01T14:49:30.277Z"
+        },
+        {
+          "category": "payload_rejected",
+          "scope": "event",
+          "count": 1,
+          "firstFailedAt": "2026-03-01T14:05:02.913Z",
+          "lastFailedAt": "2026-03-01T14:05:02.913Z"
+        }
+      ]
+    },
+    {
+      "destinationId": "019b1f6d-0b7e-7c20-9a41-2e3f4a5b6c7d",
+      "count": 3,
+      "groups": [
+        {
+          "category": "timeout",
+          "scope": "destination",
+          "count": 3,
+          "firstFailedAt": "2026-03-01T13:20:45.016Z",
+          "lastFailedAt": "2026-03-01T13:31:12.550Z"
+        }
+      ]
+    }
+  ]
+}
+```
+
+- **It counts the deliveries that `GET /api/stats` counts as failed,** which a retry or a replay
+  has not repeated, with the destinations in the same order. A delivery is in the group of the
+  category of its latest attempt, and the group with the most comes first.
+- **The `scope` of a group is that of its deliveries together.** It is `event` if a delivery to
+  the destination succeeded between the first attempt of one of them and the time the last of
+  them failed. Otherwise, if other deliveries to the destination failed too, in the group or in
+  another one, it is `destination`. Otherwise the category says, as for one delivery.
+- **`firstFailedAt` and `lastFailedAt` say when the first and the last of them failed.**
+
 ## What came in and how it went
 
 `GET /api/stats/activity` counts the webhooks that arrived and the attempts that were made in a

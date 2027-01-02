@@ -228,6 +228,22 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/deliveries/failed": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: operations["listFailedDeliveries"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/deliveries/{id}/diagnosis": {
     parameters: {
       query?: never
@@ -880,6 +896,18 @@ export interface components {
       total: number
       byDestination: components["schemas"]["AtDestination"][]
     }
+    FailedAtDestination: {
+      /** Format: uuid */
+      destinationId: string
+      /** Format: int64 */
+      count: number
+      groups: components["schemas"]["FailureGroup"][]
+    }
+    FailedDeliveries: {
+      /** Format: int64 */
+      total: number
+      byDestination: components["schemas"]["FailedAtDestination"][]
+    }
     /** @enum {string} */
     FailureCategory:
       | "dns_failure"
@@ -895,6 +923,16 @@ export interface components {
       | "ack_failed"
       | "ack_timeout"
       | "unknown"
+    FailureGroup: {
+      category: components["schemas"]["FailureCategory"]
+      scope: components["schemas"]["FailureScope"]
+      /** Format: int64 */
+      count: number
+      /** Format: date-time */
+      firstFailedAt: string
+      /** Format: date-time */
+      lastFailedAt: string
+    }
     /** @enum {string} */
     FailureScope: "event" | "destination"
     FilterDescription: {
@@ -1692,6 +1730,35 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["BulkRetried"]
+        }
+      }
+      /** @description An error. Every error of the API has this form, whatever its status. */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ApiError"]
+        }
+      }
+    }
+  }
+  listFailedDeliveries: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["FailedDeliveries"]
         }
       }
       /** @description An error. Every error of the API has this form, whatever its status. */

@@ -905,6 +905,46 @@
         ]
       }
     },
+    "/api/deliveries/failed": {
+      "get": {
+        "tags": [
+          "deliveries"
+        ],
+        "operationId": "listFailedDeliveries",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailedDeliveries"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error. Every error of the API has this form, whatever its status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
+          }
+        ]
+      }
+    },
     "/api/deliveries/{id}/diagnosis": {
       "get": {
         "tags": [
@@ -3464,6 +3504,49 @@
           "total"
         ]
       },
+      "FailedAtDestination": {
+        "type": "object",
+        "properties": {
+          "destinationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FailureGroup"
+            }
+          }
+        },
+        "required": [
+          "count",
+          "destinationId",
+          "groups"
+        ]
+      },
+      "FailedDeliveries": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "byDestination": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FailedAtDestination"
+            }
+          }
+        },
+        "required": [
+          "byDestination",
+          "total"
+        ]
+      },
       "FailureCategory": {
         "type": "string",
         "enum": [
@@ -3480,6 +3563,36 @@
           "ack_failed",
           "ack_timeout",
           "unknown"
+        ]
+      },
+      "FailureGroup": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/FailureCategory"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/FailureScope"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "firstFailedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastFailedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "category",
+          "count",
+          "firstFailedAt",
+          "lastFailedAt",
+          "scope"
         ]
       },
       "FailureScope": {
