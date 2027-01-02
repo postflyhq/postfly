@@ -101,9 +101,9 @@ the headers of a destination and its signing secret are set in the web UI.
 | `get_overview` | Lists the sources, with the URL that takes their webhooks, the destinations and the connections, with their ids, and how many deliveries wait, are being sent, wait for a retry and failed. A good first call. | `read` |
 | `search_events` | Finds webhooks by source, by the state of a delivery, by when they arrived, or by their id, dedupe key or the exact value of a header, the newest first, a page at a time. | `read` |
 | `get_event` | Shows one webhook, with its headers, the start of its body, and each delivery and attempt. | `read` |
-| `get_delivery` | Shows one delivery, with each attempt and what the destination answered. | `read` |
+| `get_delivery` | Shows one delivery, with each attempt and what the destination answered, and while its latest attempt failed, its diagnosis. | `read` |
 | `list_failed_deliveries` | Lists the deliveries that failed and were not sent again, by destination. | `read` |
-| `explain_failure` | Says what the attempts of a delivery came to: each status or error, how often and when. | `read` |
+| `explain_failure` | Says why a delivery fails, as [its diagnosis](../deliveries.md#why-a-delivery-fails) does, and what its attempts came to: each status or error, how often and when. | `read` |
 | `get_stats` | Gives the numbers of the dashboard, and the webhooks and attempts of the last 24 hours, 7 days or 30 days. | `read` |
 | `test_filter` | Tests filter rules against the recent webhooks of a source, as [the API](../api.md#a-test-of-filter-rules) does, and saves nothing: how many match, and which. | `read` |
 | `retry_delivery` | Sends a failed delivery again, as **Retry** on the page of an event does. | `write` |

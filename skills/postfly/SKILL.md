@@ -66,9 +66,9 @@ look for no other way.
 | `get_overview` | The sources with their URLs, the destinations, the connections, and how many deliveries wait or failed. Call it first. | `read` |
 | `search_events` | Finds webhooks by source, by the state of a delivery, by when they came, or by id, dedupe key or header. | `read` |
 | `get_event` | One webhook, with its headers, the start of its body, and its deliveries and attempts. | `read` |
-| `get_delivery` | One delivery, with each attempt and what the destination answered. | `read` |
+| `get_delivery` | One delivery, with each attempt, what the destination answered, and why it fails. | `read` |
 | `list_failed_deliveries` | The deliveries that failed and were not sent again, by destination, the latest first. | `read` |
-| `explain_failure` | What the attempts of a delivery came to: each status or error, how often and when. | `read` |
+| `explain_failure` | Why a delivery fails, and what its attempts came to: each status or error, how often and when. | `read` |
 | `get_stats` | The numbers of the dashboard, and the webhooks and attempts of the last day, week or month. | `read` |
 | `test_filter` | Tests filter rules against the recent webhooks of a source, and saves nothing: how many match, and which. | `read` |
 | `retry_delivery` | Sends a failed delivery again. | `write` |
@@ -197,8 +197,10 @@ and the errors of an acknowledgement.
 
 1. `get_overview`: how many deliveries failed, and at which destination.
 2. `list_failed_deliveries`: the failed deliveries of a destination, the latest first.
-3. `explain_failure` with a delivery: each status or error that the destination gave.
-   `get_delivery` shows what it answered.
+3. `explain_failure` with a delivery: why it fails (`diagnosis`: the category, whether it is
+   about the delivery or about everything to its destination, the evidence and what to look
+   at), and each status or error that the destination gave. `get_delivery` shows what it
+   answered.
 4. Tell the user what you found, and fix the cause with them: a destination that is down, a
    wrong URL, a signing secret that the app does not have, or a bug in the app.
 5. Then, when the user agrees, send again what failed: `retry_delivery` for one delivery, and

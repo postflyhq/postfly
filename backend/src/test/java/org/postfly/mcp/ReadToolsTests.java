@@ -1,6 +1,7 @@
 package org.postfly.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.postfly.ApiAnswers.bodyOf;
 
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -27,8 +28,10 @@ import org.postfly.events.Event;
 import org.postfly.sources.Source;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -41,6 +44,9 @@ class ReadToolsTests {
 
     private static final JsonMapper JSON = JsonMapper.shared();
 
+    /** What the delivery sender says when nothing takes the connection. */
+    private static final String REFUSED = "The request failed: Connection refused";
+
     @LocalServerPort private int port;
 
     @Autowired private MockMvcTester mvc;
@@ -49,13 +55,14 @@ class ReadToolsTests {
 
     @Autowired private TestData data;
 
+    private Cookie session;
     private String key;
     private McpSyncClient client;
 
     @BeforeEach
     void setUp() {
         data.deleteEverything();
-        Cookie session = TestAdmin.setUp(mvc);
+        session = TestAdmin.setUp(mvc);
         key = TestAdmin.createKey(mvc, session, "read");
         client = McpClients.handshake(port, key);
     }
@@ -265,6 +272,31 @@ class ReadToolsTests {
         assertThat(result.at("/delivery/attempts/1/error").asString())
                 .isEqualTo("Connection refused");
         assertThat(result.at("/delivery/attempts/1/untrustedPayload").isNull()).isTrue();
+        assertThat(result.get("diagnosis")).isEqualTo(diagnosisOf(delivery));
+    }
+
+    @Test
+    void deliveryWhoseLatestAttemptDidNotFailHasNoDiagnosis() {
+        Source billing = data.source("billing");
+        Destination ledger = data.destination();
+        UUID delivery =
+                failed(
+                        data.event(billing),
+                        data.connection(billing, ledger),
+                        Instant.now(),
+                        List.of(attempt(500, "no"), attempt(200, "ok")));
+        jdbc.sql("UPDATE deliveries SET state = 'SUCCEEDED' WHERE id = ?").param(delivery).update();
+
+        McpSchema.CallToolResult got =
+                client.callTool(request(GetDeliveryTool.NAME, Map.of("deliveryId", delivery)));
+        JsonNode explained = call(ExplainFailureTool.NAME, Map.of("deliveryId", delivery));
+
+        assertThat(JSON.valueToTree(got.structuredContent()).get("diagnosis").isNull()).isTrue();
+        assertThat(((McpSchema.TextContent) got.content().getFirst()).text())
+                .isEqualTo(
+                        "A delivery to %s, SUCCEEDED, with 2 attempts."
+                                .formatted(ledger.getName()));
+        assertThat(explained.get("diagnosis").isNull()).isTrue();
     }
 
     @Test
@@ -280,22 +312,30 @@ class ReadToolsTests {
                         List.of(
                                 attempt(503, "busy"),
                                 attempt(503, "busy"),
-                                attempt(null, "Connection refused")));
+                                attempt(null, REFUSED)));
 
         McpSchema.CallToolResult result =
                 client.callTool(request(ExplainFailureTool.NAME, Map.of("deliveryId", delivery)));
 
         assertThat(result.isError()).isFalse();
+        JsonNode explained = JSON.valueToTree(result.structuredContent());
+        JsonNode diagnosis = explained.get("diagnosis");
+        assertThat(diagnosis).isEqualTo(diagnosisOf(delivery));
+        assertThat(diagnosis.get("category").asString()).isEqualTo("connection_refused");
+        assertThat(diagnosis.get("scope").asString()).isEqualTo("destination");
         assertThat(((McpSchema.TextContent) result.content().getFirst()).text())
                 .isEqualTo(
-                        "The delivery to %s failed after 3 attempts: HTTP 503 (2 times),"
-                                        .formatted(ledger.getName())
-                                + " Connection refused.");
-        JsonNode explained = JSON.valueToTree(result.structuredContent());
+                        "The delivery to %s failed after 3 attempts: HTTP 503 (2 times), %s. %s"
+                                        .formatted(
+                                                ledger.getName(),
+                                                REFUSED,
+                                                diagnosis.get("summary").asString())
+                                + " It is about the destination, since %s."
+                                        .formatted(diagnosis.get("since").asString()));
         assertThat(explained.get("outcomes")).hasSize(2);
         assertThat(explained.at("/outcomes/0/outcome").asString()).isEqualTo("HTTP 503");
         assertThat(explained.at("/outcomes/0/attempts").asInt()).isEqualTo(2);
-        assertThat(explained.at("/outcomes/1/outcome").asString()).isEqualTo("Connection refused");
+        assertThat(explained.at("/outcomes/1/outcome").asString()).isEqualTo(REFUSED);
         // The last attempt got no answer.
         assertThat(explained.get("untrustedPayload").isNull()).isTrue();
     }
@@ -458,6 +498,16 @@ class ReadToolsTests {
         assertThat(result.isError()).isFalse();
         JsonNode structured = JSON.valueToTree(result.structuredContent());
         assertThat(structured.at("/untrustedPayload/path").asString()).isEqualTo("/in/billing");
+    }
+
+    /** What the API answers as the diagnosis of a delivery. */
+    private JsonNode diagnosisOf(UUID delivery) {
+        MvcTestResult result =
+                TestAdmin.signedIn(
+                                mvc.get().uri("/api/deliveries/{id}/diagnosis", delivery), session)
+                        .exchange();
+        assertThat(result).as("the API diagnoses the delivery").hasStatus(HttpStatus.OK);
+        return bodyOf(result);
     }
 
     /** What the attempt of a delivery that this test stores came to. */
